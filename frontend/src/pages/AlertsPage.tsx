@@ -1,0 +1,132 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
+import { api, getErrorMessage } from '../services/api';
+import { Badge, Button, Card, ErrorBanner, LoadingSpinner, SuccessBanner, riskVariant } from '../components/UI';
+
+interface AlertItem {
+  id: number;
+  severity: string;
+  title: string;
+  message: string;
+  is_resolved: boolean;
+}
+
+interface AuditLogItem {
+  id: number;
+  action: string;
+  entity_type: string;
+  description: string;
+  timestamp: string;
+}
+
+export const AlertsPage: React.FC = () => {
+  const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [logs, setLogs] = useState<AuditLogItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [aRes, lRes] = await Promise.all([
+        api.get('/api/alerts'),
+        api.get('/api/audit-logs'),
+      ]);
+      setAlerts(aRes.data);
+      setLogs(lRes.data);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleResolve = async (id: number) => {
+    try {
+      await api.post(`/api/alerts/${id}/resolve`);
+      setSuccess(`Alert #${id} marked as resolved.`);
+      loadData();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  };
+
+  if (loading) return <LoadingSpinner label="Loading alerts & audit logs..." />;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Alerts &amp; Audit Trail</h1>
+        <p className="text-sm text-slate-600">
+          Real-time stockout warnings and immutable system audit log
+        </p>
+      </div>
+
+      {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
+
+      <Card className="p-5">
+        <h2 className="text-sm font-semibold text-slate-800 mb-3">Active &amp; Recent Alerts</h2>
+        <div className="space-y-3">
+          {alerts.map((a) => (
+            <div
+              key={a.id}
+              className="p-3.5 rounded-lg border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div>
+                <div className="flex items-center gap-2">
+                  <Badge variant={riskVariant(a.severity)}>{a.severity}</Badge>
+                  <span className="font-semibold text-sm text-slate-900">{a.title}</span>
+                </div>
+                <p className="text-xs text-slate-600 mt-1">{a.message}</p>
+              </div>
+              {!a.is_resolved ? (
+                <Button size="sm" variant="outline" onClick={() => handleResolve(a.id)}>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Resolve
+                </Button>
+              ) : (
+                <Badge variant="low">Resolved</Badge>
+              )}
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+          <h2 className="text-sm font-semibold text-slate-800">System Audit Logs</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+              <tr>
+                <th scope="col" className="py-2.5 px-4">Timestamp</th>
+                <th scope="col" className="py-2.5 px-4">Action</th>
+                <th scope="col" className="py-2.5 px-4">Entity</th>
+                <th scope="col" className="py-2.5 px-4">Description</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {logs.map((l) => (
+                <tr key={l.id}>
+                  <td className="py-2.5 px-4 text-slate-600 whitespace-nowrap">
+                    {new Date(l.timestamp).toLocaleString()}
+                  </td>
+                  <td className="py-2.5 px-4 font-mono font-semibold text-brand-800">{l.action}</td>
+                  <td className="py-2.5 px-4 text-slate-600">{l.entity_type}</td>
+                  <td className="py-2.5 px-4 text-slate-700">{l.description}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+};

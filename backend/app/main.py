@@ -1,0 +1,262 @@
+from contextlib import asynccontextmanager
+import logging
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.api import (
+    assistant,
+    auth,
+    batches,
+    dashboard,
+    facilities,
+    inventory,
+    medicines,
+    predictions,
+    procurement,
+    redistribution,
+    reports,
+    simulation,
+    transfers,
+)
+from app.core.config import get_settings
+from app.core.security import limiter
+from app.database.base import Base
+from app.database.session import SessionLocal, engine, get_db
+from app.models import Prediction
+from app.services.prediction_worker import prediction_worker
+from app.utils.seed import seed_database
+
+settings = get_settings()
+logger = logging.getLogger("zeroout")
+
+
+def validate_production_secret(cfg) -> None:
+    """Fail fast in production when SECRET_KEY is the dev default or too short."""
+    if cfg.ENVIRONMENT == "production" and (
+        cfg.SECRET_KEY.startswith("dev-insecure") or len(cfg.SECRET_KEY) < 32
+    ):
+        raise RuntimeError(
+            "Refusing to start in production with a default or short SECRET_KEY; "
+            "set a random SECRET_KEY of at least 32 characters."
+        )
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Ensure tables exist in local dev if alembic wasn't run manually, then seed if empty
+    validate_production_secret(settings)
+    needs_warmup = False
+    try:
+        Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            seed_database(db, force_reset=False)
+            needs_warmup = db.query(Prediction).count() == 0
+        finally:
+            db.close()
+    except Exception:
+        logger.exception("Error during application startup initialization")
+
+    if needs_warmup:
+        prediction_worker.trigger()
+
+    yield
+
+    prediction_worker.shutdown(timeout=2.0)
+
+
+def _is_production(environment: str) -> bool:
+    return environment == "production"
+
+
+_is_prod = _is_production(settings.ENVIRONMENT)
+app = FastAPI(
+    title=settings.APP_NAME,
+    description="Predictive Healthcare Medicine Supply Intelligence Network",
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url=None if _is_prod else "/docs",
+    redoc_url=None if _is_prod else "/redoc",
+    openapi_url=None if _is_prod else "/openapi.json",
+)
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+
+@app.exception_handler(IntegrityError)
+async def integrity_error_handler(_request: Request, exc: IntegrityError):
+    """Map FK/constraint violations to a clean 422 instead of an opaque 500."""
+    logger.warning("Integrity constraint violation: %s", exc.orig if hasattr(exc, "orig") else exc)
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Referenced record does not exist or violates a data constraint"},
+    )
+
+app.add_middleware(GZipMiddleware, minimum_size=500)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+if settings.ENVIRONMENT == "production":
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts_list)
+
+# Register API routers
+for router_module in [
+    auth,
+    dashboard,
+    facilities,
+    medicines,
+    inventory,
+    batches,
+    predictions,
+    redistribution,
+    transfers,
+    procurement,
+    simulation,
+    assistant,
+    reports,
+]:
+    app.include_router(router_module.router)
+
+
+@app.get("/health")
+def health_check(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+        return {"status": "healthy", "database": "connected", "app": settings.APP_NAME}
+    except Exception:
+        # CWE-209: never echo driver/DSN details to the client.
+        logger.exception("Health check database probe failed")
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unhealthy", "database": "error"},
+        )
+
+
+_CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "font-src 'self' data:; "
+    "connect-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "frame-ancestors 'none'"
+)
+
+_DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()"
+    )
+    if not request.url.path.startswith(_DOCS_PATHS):
+        response.headers.setdefault("Content-Security-Policy", _CONTENT_SECURITY_POLICY)
+    if settings.ENVIRONMENT == "production":
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
+    return response
+
+
+# Serve React production build when present
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_CANDIDATE_DISTS = [
+    _REPO_ROOT / "frontend" / "dist",
+    Path.cwd() / "frontend" / "dist",
+    Path.cwd().parent / "frontend" / "dist",
+]
+FRONTEND_DIST = next((p for p in _CANDIDATE_DISTS if (p / "index.html").exists()), _CANDIDATE_DISTS[0])
+_HAS_FRONTEND = (FRONTEND_DIST / "index.html").exists()
+
+if _HAS_FRONTEND and (FRONTEND_DIST / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST / "assets")), name="assets")
+
+
+@app.middleware("http")
+async def add_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/assets/"):
+        # Hashed JS/CSS chunks are content-addressed: cache forever.
+        response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+    elif response.headers.get("content-type", "").startswith("text/html"):
+        # The SPA shell must never be cached, or a stale index.html can point
+        # at chunk files that no longer exist after a redeploy.
+        response.headers.setdefault("Cache-Control", "no-cache, no-store, must-revalidate")
+        response.headers.setdefault("Pragma", "no-cache")
+        response.headers.setdefault("Expires", "0")
+    return response
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    for name in ("favicon.ico", "favicon.svg"):
+        icon_path = FRONTEND_DIST / name
+        if icon_path.exists() and icon_path.is_file():
+            return FileResponse(str(icon_path))
+    return Response(status_code=204)
+
+
+@app.get("/", include_in_schema=False)
+async def serve_root():
+    if _HAS_FRONTEND:
+        return FileResponse(str(FRONTEND_DIST / "index.html"))
+    return JSONResponse(
+        status_code=200,
+        content={
+            "app": settings.APP_NAME,
+            "status": "running",
+            "message": "Backend API is active. Build frontend/dist to serve the React UI from /.",
+            "docs": "/docs",
+            "health": "/health",
+        },
+    )
+
+
+def resolve_static_candidate(full_path: str):
+    """Return a resolved file inside the built frontend, or None.
+
+    Guards the SPA catch-all against path traversal (CWE-22): any path that
+    escapes ``frontend/dist`` is rejected before it can be served.
+    """
+    dist_root = FRONTEND_DIST.resolve()
+    candidate = (dist_root / full_path).resolve()
+    if full_path and candidate.is_relative_to(dist_root) and candidate.is_file():
+        return candidate
+    return None
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+async def serve_spa(request: Request, full_path: str):
+    if full_path.startswith("api/") or full_path in ("health", "docs", "openapi.json", "redoc"):
+        return JSONResponse(status_code=404, content={"detail": "Not found"})
+    if not _HAS_FRONTEND:
+        return JSONResponse(status_code=404, content={"detail": "Not found"})
+
+    candidate = resolve_static_candidate(full_path)
+    if candidate is not None:
+        return FileResponse(str(candidate))
+    return FileResponse(str(FRONTEND_DIST.resolve() / "index.html"))

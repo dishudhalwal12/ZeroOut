@@ -1,0 +1,96 @@
+"""Shared pytest fixtures for the ZeroOut backend suite.
+
+Every module gets an isolated SQLite database seeded with the deterministic
+demo dataset, and the API rate limiter is disabled unless a test explicitly
+enables it (so unrelated tests are not throttled).
+"""
+
+import os
+import tempfile
+
+# Point the application's bootstrap engine at a temp directory *before* the app
+# is imported, so `pytest` never creates zeroout.db in the repository root.
+_BOOTSTRAP_DIR = tempfile.mkdtemp(prefix="zeroout-bootstrap-")
+os.environ.setdefault(
+    "DATABASE_URL", f"sqlite:///{os.path.join(_BOOTSTRAP_DIR, 'bootstrap.db')}"
+)
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.core.security import limiter
+from app.database.base import Base
+from app.database.session import get_db
+from app.main import app
+from app.utils.seed import seed_database
+
+FACILITY_MANAGER = ("manager.a@zeroout.ai", "Facility@1234")
+NETWORK_ADMIN = ("network@zeroout.ai", "Network@1234")
+SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "Admin@1234")
+PROCUREMENT_OFFICER = ("procurement@zeroout.ai", "Procure@1234")
+
+
+@pytest.fixture(scope="module")
+def client():
+    fd, db_path = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    engine = create_engine(
+        f"sqlite:///{db_path}", connect_args={"check_same_thread": False}
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+    db = TestingSessionLocal()
+    seed_database(db, force_reset=False)
+    db.close()
+
+    def override_get_db():
+        session = TestingSessionLocal()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+    engine.dispose()
+    if os.path.exists(db_path):
+        os.remove(db_path)
+
+
+@pytest.fixture(autouse=True)
+def disable_rate_limiter():
+    """Keep unrelated tests deterministic; the limiter test re-enables it."""
+    limiter.enabled = False
+    yield
+    limiter.enabled = True
+
+
+@pytest.fixture
+def rate_limiter_enabled():
+    limiter.reset()
+    limiter.enabled = True
+    yield
+    limiter.enabled = False
+    limiter.reset()
+
+
+def login(client: TestClient, credentials) -> dict:
+    email, password = credentials
+    response = client.post("/api/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture
+def auth(client):
+    """Return a callable that logs in and returns an Authorization header."""
+
+    def _auth(credentials):
+        return login(client, credentials)
+
+    return _auth

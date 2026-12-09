@@ -1,0 +1,52 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local SQLite database
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Large artifacts / models
+*.pkl
+*.joblib
+*.h5
+
+# SQLite WAL / SHM sidecar files (never commit)
+*.db-wal
+*.db-shm
+*.sqlite-*
+
+# Coverage artifacts
+coverage/
+coverage.xml
+lcov.info
+frontend/coverage/
+frontend/coverage.xml

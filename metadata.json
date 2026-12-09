@@ -1,0 +1,177 @@
+{
+  "name": "ZeroOut",
+  "tagline": "Predictive Medicine Supply Intelligence for the Last Mile",
+  "version": "1.0.0",
+  "challenge": {
+    "program": "PromptWars x Technical Community University",
+    "problem_statement": "The Last-Mile Healthcare Crisis: Preventing Essential Medicine Stockouts Before They Happen",
+    "vertical": "Healthcare supply-chain intelligence"
+  },
+  "stack": {
+    "frontend": [
+      "React 18",
+      "TypeScript 5 (strict)",
+      "Vite 7",
+      "Tailwind CSS 3",
+      "Recharts",
+      "React Router 7",
+      "Zod 4"
+    ],
+    "backend": [
+      "Python 3.12",
+      "FastAPI",
+      "SQLAlchemy 2",
+      "Pydantic v2",
+      "Alembic",
+      "slowapi"
+    ],
+    "data": [
+      "PostgreSQL (production)",
+      "SQLite (local + tests)"
+    ],
+    "ml": [
+      "scikit-learn",
+      "NumPy",
+      "Pandas"
+    ],
+    "optimization": [
+      "Google OR-Tools CBC (with deterministic FEFO fallback)"
+    ],
+    "ai": [
+      "Gemini generateContent (header-based key, optional)",
+      "deterministic grounded fallback"
+    ]
+  },
+  "core_features": [
+    "predictive_stockout_intelligence",
+    "medicine_expiry_intelligence_with_recommended_actions",
+    "smart_resource_redistribution_or_tools_mip",
+    "intelligent_procurement_planning",
+    "ai_decision_intelligence_grounded_evidence"
+  ],
+  "verification": {
+    "backend_tests_passed": 156,
+    "backend_tests_failed": 0,
+    "backend_coverage_percent": 96.86,
+    "backend_statements": 2902,
+    "backend_statements_missed": 91,
+    "frontend_tests_passed": 59,
+    "frontend_tests_failed": 0,
+    "frontend_coverage_percent": 96.82,
+    "frontend_branch_coverage_percent": 80.18,
+    "total_tests_passed": 215,
+    "typescript_errors": 0,
+    "ruff_errors": 0,
+    "oxlint_errors": 0,
+    "oxlint_warnings": 0,
+    "measured_at_commit": "see git log -1",
+    "frontend_js_gzip_total_kb": 279.97,
+    "backend_branch_coverage_percent": 87.68,
+    "backend_branches": 698,
+    "backend_branches_partial": 86,
+    "backend_combined_coverage_percent": 95.08,
+    "production_build_vite_ms_last_run": 1020,
+    "production_build_wall_seconds_last_run": 1.93,
+    "frontend_js_gzip_bytes": 279974,
+    "frontend_js_chunks": 19,
+    "npm_audit_production_vulnerabilities": 0
+  },
+  "evidence_documents": {
+    "problem_alignment": "PROBLEM_ALIGNMENT.md",
+    "code_quality": "CODE_QUALITY.md",
+    "security": "SECURITY.md",
+    "efficiency": "EFFICIENCY.md",
+    "testing": "TESTING.md",
+    "accessibility": "ACCESSIBILITY.md",
+    "readme": "README.md"
+  },
+  "security": {
+    "password_hashing": "Argon2id",
+    "auth": "JWT HS256",
+    "rbac_roles": 4,
+    "object_level_authz": true,
+    "security_headers": true,
+    "csp": true,
+    "path_traversal_protection": true,
+    "cwe_209_safe_errors": true,
+    "rate_limited_routes": [
+      {
+        "route": "POST /api/auth/login",
+        "limit": "15/minute"
+      },
+      {
+        "route": "POST /api/assistant/chat",
+        "limit": "20/minute"
+      },
+      {
+        "route": "POST /api/admin/reset-demo",
+        "limit": "3/minute"
+      },
+      {
+        "route": "POST /api/predictions/run",
+        "limit": "10/minute"
+      },
+      {
+        "route": "POST /api/redistribution/analyze",
+        "limit": "5/minute"
+      },
+      {
+        "route": "POST /api/procurement/analyze",
+        "limit": "10/minute"
+      }
+    ],
+    "fail_closed_facility_scoping": true,
+    "production_secret_fail_fast": true,
+    "login_timing_equalization_dummy_argon2": true,
+    "audit_logs_roles": [
+      "System Administrator",
+      "Network Administrator"
+    ],
+    "redistribution_analyze_roles": [
+      "System Administrator",
+      "Network Administrator"
+    ],
+    "integrity_error_to_422": true,
+    "production_docs_disabled": true,
+    "transfer_row_locks": true,
+    "procurement_state_guards_409": true,
+    "direct_transfer_transit_buffer_and_storage_enforced": true,
+    "gemini_grounding_guard": "numeric post-generation verification with deterministic fallback"
+  },
+  "accessibility": {
+    "target": "WCAG 2.2 Level AA",
+    "accessible_charts": 7,
+    "chart_text_twins": true,
+    "dialog_focus_management": true,
+    "skip_link": true,
+    "table_scope_headers": 68,
+    "muted_text_contrast_ratio": "7.58:1",
+    "body_text_contrast_ratio": "17.85:1",
+    "brand_green_contrast_ratio": "7.68:1",
+    "slate_400_500_in_src": 0,
+    "error_boundary": true,
+    "dark_sidebar_contrast_ratio": "8.57:1",
+    "dark_pairing_floor_ratio": "5.18:1",
+    "shared_dialog_hook": true,
+    "confirm_dialog_focuses_cancel_first": true,
+    "confirm_dialog_busy_disabled": true
+  },
+  "data": {
+    "simulated": true,
+    "seed": 42,
+    "facilities": 12,
+    "medicines": 32,
+    "suppliers": 6,
+    "users": 4,
+    "inventory_pairs": 356,
+    "batches": 460,
+    "consumption_records": 24120,
+    "consumption_history": "180 days for primary facility-medicine pairs, 45 days for others"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/dishudhalwal12/ZeroOut",
+  "linting": {
+    "backend": "ruff check app tests (pyproject.toml)",
+    "frontend": "oxlint src via npm run lint"
+  }
+}

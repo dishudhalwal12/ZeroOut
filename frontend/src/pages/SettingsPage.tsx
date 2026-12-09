@@ -1,0 +1,77 @@
+import React, { useState } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { api, getErrorMessage } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
+import { Button, Card, ConfirmDialog, ErrorBanner, SuccessBanner } from '../components/UI';
+
+export const SettingsPage: React.FC = () => {
+  const { user } = useAuth();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  const handleResetDemo = async () => {
+    setActionBusy(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      await api.post('/api/admin/reset-demo');
+      setConfirmOpen(false);
+      setSuccess('Simulated dataset reset to deterministic initial seed state (seed=42).');
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 max-w-3xl">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">System Settings</h1>
+        <p className="text-sm text-slate-600">Account profile and demonstration environment controls</p>
+      </div>
+
+      {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
+
+      <Card className="p-5 space-y-2">
+        <h2 className="text-sm font-semibold text-slate-800">Active Session Profile</h2>
+        <p className="text-sm text-slate-600">
+          Name: <strong>{user?.full_name}</strong>
+        </p>
+        <p className="text-sm text-slate-600">
+          Email: <strong>{user?.email}</strong>
+        </p>
+        <p className="text-sm text-slate-600">
+          Role: <strong>{user?.role}</strong>
+        </p>
+      </Card>
+
+      {user?.role === 'System Administrator' && (
+        <Card className="p-5 space-y-3 border-amber-200 bg-amber-50/40">
+          <h2 className="text-sm font-semibold text-slate-900">Demo Dataset Reset</h2>
+          <p className="text-xs text-slate-600">
+            Restore all 12 facilities, 32 medicines, batches, transfers, and consumption history to the deterministic initial seed state.
+          </p>
+          <Button variant="danger" onClick={() => setConfirmOpen(true)}>
+            <RotateCcw className="w-4 h-4" />
+            Reset Simulated Demo Data
+          </Button>
+        </Card>
+      )}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Reset Simulated Dataset"
+        message="This will wipe current demo changes and re-seed the deterministic hackathon dataset. Continue?"
+        confirmLabel="Reset Demo Data"
+        danger
+        busy={actionBusy}
+        onConfirm={handleResetDemo}
+        onCancel={() => setConfirmOpen(false)}
+      />
+    </div>
+  );
+};

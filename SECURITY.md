@@ -1,0 +1,196 @@
+# Security Architecture
+
+ZeroOut handles medicine-inventory decisions for a multi-facility network, so the
+security model is **defence in depth**: credential hardening, token scoping,
+object-level authorization, transport hardening, and secret custody.
+
+---
+
+## 1. Authentication
+
+| Control | Implementation |
+|---|---|
+| Password hashing | **Argon2id** via `argon2-cffi` — `backend/app/core/security.py::hash_password` / `verify_password` |
+| Token issuance | JWT HS256 with `exp` + `iat` claims — `create_access_token` |
+| Token validation | `decode_access_token` catches `PyJWTError` and fails closed |
+| Session lifetime | `ACCESS_TOKEN_EXPIRE_MINUTES = 480` (configurable via env) |
+| Login throttling | `slowapi` **15 requests/minute** on `POST /api/auth/login` — `api/auth.py` |
+| Inactive accounts | Rejected at login *and* on every request (`get_current_user`) |
+| User-enumeration timing | Unknown emails still run a full Argon2id verification against `DUMMY_PASSWORD_HASH` (`security.py`) so responses are timing-indistinguishable (CWE-208) |
+
+Passwords are never logged, never returned, and never stored in plaintext. `UserOut`
+exposes no hash field.
+
+## 2. Authorization — RBAC + Object-Level Scoping
+
+Four roles are defined in `backend/app/core/permissions.py`:
+
+```
+System Administrator · Network Administrator · Facility Manager · Procurement Officer
+```
+
+**Two independent checks are required for any facility-scoped object:**
+
+1. **Role gate** — `require_roles([...])` on the route.
+2. **Object-level gate** — `verify_facility_access(user, facility_id)` and
+   `resolve_facility_scope(user, requested_facility)`.
+
+Network-wide roles (System Admin, Network Admin, Procurement Officer) pass the object
+gate; a **Facility Manager may only touch their own facility**. Scoping is **fail-closed**:
+a Facility Manager with `facility_id is None` gets `403` from `resolve_facility_scope`
+(`utils/queries.py`) and empty list results — never unscoped network access. The same
+object gate covers prediction-by-ID/compare, alert resolution, PO receipt (role-gated to
+System/Network Admin, Procurement Officer, or the owning Facility Manager), transfer
+dispatch (source facility) and receipt (destination facility), the dashboard activity
+feed, reports summary/CSV export, and assistant evidence (scoped users never see other
+facilities' pending recommendations — including in the Gemini prompt). Global audit logs
+and network-wide redistribution analysis are restricted to System/Network Administrators.
+Proof: `tests/test_patch_regressions.py` (403 regression suite for every route above).
+
+Applied to the highest-risk route, `POST /api/transfers`:
+
+```python
+@router.post("", response_model=TransferOut, status_code=201)
+def propose_transfer(
+    payload: TransferCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles([
+        ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN,
+        ROLE_FACILITY_MANAGER, ROLE_PROCUREMENT_OFFICER,
+    ])),
+):
+    # A facility-scoped user may only propose transfers out of their own facility.
+    verify_facility_access(current_user, payload.source_facility_id)
+```
+
+Proof: `tests/test_security_controls.py::test_cross_facility_transfer_is_forbidden`
+asserts **403** when a Facility Manager targets another facility's batch.
+
+## 3. Transport & Browser Hardening
+
+`backend/app/main.py` installs a security-header middleware on **every** response,
+including errors:
+
+| Header | Value | Purpose |
+|---|---|---|
+| `X-Content-Type-Options` | `nosniff` | Blocks MIME confusion |
+| `X-Frame-Options` | `DENY` | Blocks clickjacking |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Limits referrer leakage |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` | Disables unused powerful APIs |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` | Blocks injected script/object execution |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | **Production only** |
+| `Cache-Control` (SPA shell) | `no-cache, no-store, must-revalidate` on HTML; `public, max-age=31536000, immutable` on hashed `/assets/*` | Prevents stale `index.html` referencing vanished chunks after deploy (set in `main.py::add_cache_headers`) |
+
+CSP is intentionally omitted for `/docs`, `/redoc`, and `/openapi.json` so Swagger UI
+can load its own assets. Verified against the production build: Vite emits only external
+module/CSS assets (no inline script/style), Recharts inline `style=` attributes are covered
+by `style-src 'unsafe-inline'`, inline SVG is not governed by `img-src`, no webfont is
+loaded, and the API client uses a same-origin relative `baseURL`, so `connect-src 'self'`
+never blocks application traffic. CORS is an explicit allow-list (`CORS_ORIGINS`), never `*`
+with credentials. `TrustedHostMiddleware` is enabled when `ENVIRONMENT=production`. Interactive
+Swagger/OpenAPI docs are disabled entirely in production (`docs_url=None`, `redoc_url=None`,
+`openapi_url=None` in `main.py`, gated by `_is_production()`).
+
+Proof: `test_security_headers_present_on_api_responses`,
+`test_security_headers_present_on_error_responses`, `test_csp_is_not_applied_to_openapi_docs`,
+`test_hsts_only_in_production`.
+
+## 4. Path Traversal (CWE-22)
+
+The SPA catch-all never trusts the request path. `resolve_static_candidate()` resolves
+the candidate and requires it to remain **inside** the built frontend directory:
+
+```python
+dist_root = FRONTEND_DIST.resolve()
+candidate = (dist_root / full_path).resolve()
+if full_path and candidate.is_relative_to(dist_root) and candidate.is_file():
+    return candidate
+return None    # → caller falls back to index.html
+```
+
+Proof: `test_spa_candidate_rejects_traversal` (unit, includes `nested/../../secret.txt`)
+and `test_spa_does_not_serve_files_outside_dist` (HTTP, includes `%2e%2e%2f`).
+
+## 5. Information Disclosure (CWE-209)
+
+`GET /health` previously echoed `str(exc)` — including driver and DSN details. It now
+logs the exception server-side and returns a constant payload:
+
+```json
+{ "status": "unhealthy", "database": "error" }
+```
+
+Proof: `test_health_error_is_sanitized` injects a DSN-bearing exception and asserts the
+secret never appears in the response body.
+
+## 6. Secret Custody
+
+| Secret | Storage | Notes |
+|---|---|---|
+| `SECRET_KEY` | env / Render `generateValue` | never committed; `.env` is git-ignored; **production startup fails fast** (`RuntimeError` in `main.py::validate_production_secret`) if it is still the dev default or shorter than 32 chars |
+| `GEMINI_API_KEY` | env only | optional — app degrades to deterministic mode |
+| Database URL | env | SQLite fallback for local dev only |
+| JWT | client storage | sent as `Authorization: Bearer …` |
+
+**Gemini key is transmitted in the `x-goog-api-key` header**, never in the query
+string, so it cannot leak through proxy/access logs:
+
+```python
+resp = client.post(url, json=payload, headers={"x-goog-api-key": gemini_key})
+```
+
+Proof: `.env.example` ships empty values; `test_repository_ships_no_secrets_or_databases`
+fails the build if a `.env` or SQLite database ever appears in the repository root.
+
+## 7. Abuse & Cost Control
+
+| Route | Limit | Rationale |
+|---|---|---|
+| `POST /api/auth/login` | 15/min | credential stuffing |
+| `POST /api/assistant/chat` | 20/min | paid LLM invocations |
+| `POST /api/admin/reset-demo` | 3/min | full reseed + re-forecast (expensive) |
+| `POST /api/predictions/run` | 10/min | ML retrain over up to 356 facility-medicine pairs |
+| `POST /api/redistribution/analyze` | 5/min | MIP solve + pending-recommendation rewrite |
+| `POST /api/procurement/analyze` | 10/min | network procurement recomputation |
+
+Proof: `test_rate_limiter_registry_covers_sensitive_routes` (all six registered) and
+`test_login_rate_limit_returns_429` (real 429 after the 15th attempt).
+Object-level authorization proof: `tests/test_patch_regressions.py` asserts 403 for
+cross-facility alert resolve, PO receive, prediction-by-ID/compare, redistribution
+analyze, audit-log reads, and transfer dispatch/receive, plus the fail-closed
+facility-less-manager case.
+
+## 8. Data Integrity
+
+- **Parameterised SQL only** — SQLAlchemy ORM/Core expressions; no string-built SQL.
+- **Atomic stock mutations** — transfer approve/reject/dispatch/receive and PO receive lock the
+  transfer/PO row with `with_for_update()` (enforced on PostgreSQL, no-op on SQLite) and reconcile batches.
+  Procurement approve/reject only transition from `pending` (otherwise **409 Conflict**).
+  Direct transfer creation and dispatch both enforce the solver's rules: batch must survive
+  `ceil(transit) + 7d` and its storage must match the medicine's requirement
+  (`transfer_service.py::_validate_batch_transferable`).
+- **Immutable audit trail** — `AuditLog` rows for login, CRUD, transfers, procurement,
+  redistribution, and reseeds (`utils/audit.py`).
+- **Input constraints** — `quantity > 0`, coordinates bounded, `min_length` on text,
+  enums validated in the router, `planning_period_days` bounded 7–180.
+- **Referential integrity** — FK targets are existence-checked on writes (user register/
+  update, PO create, transfer destination) and any remaining `IntegrityError` maps to a
+  clean sanitized **422** (`main.py::integrity_error_handler`), never a 500 with driver detail.
+- **Worker status (CWE-209)** — prediction-worker failures log full detail server-side;
+  `/api/predictions/status` exposes only the generic string
+  `"Prediction warmup failed; see server logs"`.
+
+## 9. OWASP Top 10 (2021) Mapping
+
+| Risk | Control |
+|---|---|
+| A01 Broken Access Control | RBAC + `verify_facility_access` on every facility-scoped route |
+| A02 Cryptographic Failures | Argon2id, HS256 JWT, HSTS in production |
+| A03 Injection | Pydantic validation + SQLAlchemy parameterisation |
+| A04 Insecure Design | Human-in-the-loop approvals, safety-stock invariants |
+| A05 Security Misconfiguration | Explicit CORS, TrustedHost, CSP, no debug in prod |
+| A06 Vulnerable Components | Lockfile-pinned installs (`package-lock.json`, `npm ci` in CI/Docker/Render); production `npm audit --omit=dev` = **0 vulnerabilities** on the final run (React Router 7 / Zod 4 upgrades); backend direct dependencies exact-pinned cross-platform in `requirements.txt`; `ruff` + `oxlint` gates in CI. Remaining full-audit advisories are dev-toolchain-only (Vite/Vitest transitive packages, not in the production bundle) |
+| A07 Auth Failures | Argon2 + login throttling + inactive-account rejection |
+| A08 Data Integrity Failures | Audit log + reconciliation on every stock mutation |
+| A09 Logging Failures | Server-side `logger.exception`, no client-side detail |
+| A10 SSRF | No user-supplied URLs are fetched; Gemini host is fixed |

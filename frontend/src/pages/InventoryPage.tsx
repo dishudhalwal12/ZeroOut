@@ -1,0 +1,183 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Search } from 'lucide-react';
+import { api, getErrorMessage } from '../services/api';
+import { Badge, Button, Card, ErrorBanner, LoadingSpinner, SuccessBanner } from '../components/UI';
+
+interface InventoryRow {
+  id: number;
+  facility_id: number;
+  facility_name: string;
+  medicine_id: number;
+  medicine_name: string;
+  medicine_code: string;
+  unit: string;
+  criticality: string;
+  minimum_safety_stock: number;
+  total_quantity: number;
+  reserved_quantity: number;
+  available_quantity: number;
+}
+
+export const InventoryPage: React.FC = () => {
+  const [rows, setRows] = useState<InventoryRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editTotal, setEditTotal] = useState<number>(0);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  const loadInventory = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.get('/api/inventory?limit=1000');
+      setRows(res.data);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadInventory();
+  }, [loadInventory]);
+
+  const handleSave = async (id: number) => {
+    setError(null);
+    setSuccess(null);
+    try {
+      await api.put(`/api/inventory/${id}`, { total_quantity: editTotal });
+      setSuccess(`Updated inventory #${id} total quantity to ${editTotal}.`);
+      setEditingId(null);
+      loadInventory();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  };
+
+  const filtered = rows.filter(
+    (r) =>
+      r.facility_name.toLowerCase().includes(search.toLowerCase()) ||
+      r.medicine_name.toLowerCase().includes(search.toLowerCase()) ||
+      r.medicine_code.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Network Inventory</h1>
+        <p className="text-sm text-slate-600">
+          Real-time usable, reserved, and total stock across all monitored healthcare facilities
+        </p>
+      </div>
+
+      {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
+
+      <Card className="p-4">
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
+          <input aria-label="Search inventory"
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by facility, medicine, or code..."
+            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg"
+          />
+        </div>
+      </Card>
+
+      {loading ? (
+        <LoadingSpinner label="Loading inventory..." />
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                <tr>
+                  <th scope="col" className="py-3 px-4">Facility</th>
+                  <th scope="col" className="py-3 px-4">Medicine</th>
+                  <th scope="col" className="py-3 px-4">Total</th>
+                  <th scope="col" className="py-3 px-4">Reserved</th>
+                  <th scope="col" className="py-3 px-4">Usable</th>
+                  <th scope="col" className="py-3 px-4">Safety Stock</th>
+                  <th scope="col" className="py-3 px-4">Status</th>
+                  <th scope="col" className="py-3 px-4 text-right">Adjust</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {filtered.slice(0, 100).map((r) => {
+                  const low = r.available_quantity <= r.minimum_safety_stock;
+                  return (
+                    <tr key={r.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4 text-xs font-medium text-slate-800">
+                        {r.facility_name}
+                      </td>
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-slate-900">{r.medicine_name}</p>
+                        <p className="text-xs text-slate-600">{r.medicine_code}</p>
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs">
+                        {editingId === r.id ? (
+                          <input aria-label="Edit total quantity"
+                            type="number"
+                            min={0}
+                            value={editTotal}
+                            onChange={(e) => setEditTotal(Number(e.target.value))}
+                            className="w-20 px-2 py-1 border border-slate-300 rounded"
+                          />
+                        ) : (
+                          r.total_quantity
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-slate-600">
+                        {r.reserved_quantity}
+                      </td>
+                      <td className="py-3 px-4 font-bold text-slate-900">
+                        {r.available_quantity} {r.unit}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs">{r.minimum_safety_stock}</td>
+                      <td className="py-3 px-4">
+                        <Badge variant={low ? 'critical' : 'low'}>
+                          {low ? 'Below Safety' : 'Healthy'}
+                        </Badge>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        {editingId === r.id ? (
+                          <div className="flex justify-end gap-1">
+                            <Button size="sm" onClick={() => handleSave(r.id)}>
+                              Save
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setEditingId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingId(r.id);
+                              setEditTotal(r.total_quantity);
+                            }}
+                          >
+                            Edit
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+};
