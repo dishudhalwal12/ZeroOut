@@ -1,0 +1,113 @@
+{
+  "name": "ZeroOut",
+  "tagline": "Predictive Medicine Supply Intelligence for the Last Mile",
+  "version": "1.0.0",
+  "challenge": {
+    "program": "PromptWars x Technical Community University",
+    "problem_statement": "The Last-Mile Healthcare Crisis: Preventing Essential Medicine Stockouts Before They Happen",
+    "vertical": "Healthcare supply-chain intelligence"
+  },
+  "stack": {
+    "frontend": [
+      "React 18",
+      "TypeScript 5 (strict)",
+      "Vite 5",
+      "Tailwind CSS 3",
+      "Recharts",
+      "React Router 6"
+    ],
+    "backend": [
+      "Python 3.12",
+      "FastAPI",
+      "SQLAlchemy 2",
+      "Pydantic v2",
+      "Alembic",
+      "slowapi"
+    ],
+    "data": [
+      "PostgreSQL (production)",
+      "SQLite (local + tests)"
+    ],
+    "ml": [
+      "scikit-learn",
+      "NumPy",
+      "Pandas"
+    ],
+    "optimization": [
+      "Google OR-Tools CBC (with deterministic FEFO fallback)"
+    ],
+    "ai": [
+      "Gemini generateContent (header-based key, optional)",
+      "deterministic grounded fallback"
+    ]
+  },
+  "core_features": [
+    "predictive_stockout_intelligence",
+    "medicine_expiry_intelligence_with_recommended_actions",
+    "smart_resource_redistribution_or_tools_mip",
+    "intelligent_procurement_planning",
+    "ai_decision_intelligence_grounded_evidence"
+  ],
+  "verification": {
+    "backend_tests_passed": 110,
+    "backend_tests_failed": 0,
+    "backend_coverage_percent": 91,
+    "frontend_tests_passed": 25,
+    "frontend_tests_failed": 0,
+    "frontend_coverage_percent": 63.96,
+    "total_tests_passed": 135,
+    "typescript_errors": 0,
+    "measured_at_commit": "see git log -1",
+    "production_build_ms_last_run": 934
+  },
+  "evidence_documents": {
+    "problem_alignment": "PROBLEM_ALIGNMENT.md",
+    "code_quality": "CODE_QUALITY.md",
+    "security": "SECURITY.md",
+    "efficiency": "EFFICIENCY.md",
+    "testing": "TESTING.md",
+    "accessibility": "ACCESSIBILITY.md",
+    "readme": "README.md"
+  },
+  "security": {
+    "password_hashing": "Argon2id",
+    "auth": "JWT HS256",
+    "rbac_roles": 4,
+    "object_level_authz": true,
+    "security_headers": true,
+    "csp": true,
+    "path_traversal_protection": true,
+    "cwe_209_safe_errors": true,
+    "rate_limited_routes": [
+      {
+        "route": "POST /api/auth/login",
+        "limit": "15/minute"
+      },
+      {
+        "route": "POST /api/assistant/chat",
+        "limit": "20/minute"
+      },
+      {
+        "route": "POST /api/admin/reset-demo",
+        "limit": "3/minute"
+      }
+    ]
+  },
+  "accessibility": {
+    "target": "WCAG 2.2 Level AA",
+    "accessible_charts": 7,
+    "chart_text_twins": true,
+    "dialog_focus_management": true,
+    "skip_link": true,
+    "table_scope_headers": 68,
+    "muted_text_contrast_ratio": "7.0:1"
+  },
+  "data": {
+    "simulated": true,
+    "seed": 42,
+    "facilities": 12,
+    "medicines": 32
+  },
+  "license": "MIT",
+  "repository": "https://github.com/dishudhalwal12/ZeroOut"
+}

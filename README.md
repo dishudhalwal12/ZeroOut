@@ -1,164 +1,409 @@
-# ZeroOut – Predictive Healthcare Medicine Supply Intelligence Network
+# ZeroOut
 
-**Predict Medicine Shortages. Prevent Waste. Connect Healthcare Facilities.**
+**Predictive Medicine Supply Intelligence for the Last Mile**
+
+ZeroOut predicts essential-medicine stockouts before they happen, prevents expiry
+wastage with FEFO intelligence, redistributes surplus between facilities under real
+constraints, and explains every recommendation in plain language.
+
+Built for the PromptWars × Technical Community University challenge:
+*The Last-Mile Healthcare Crisis: Preventing Essential Medicine Stockouts Before They Happen.*
+
+| | |
+|---|---|
+| **Stack** | React 18 + TypeScript + Vite + Tailwind · FastAPI + SQLAlchemy 2 + Pydantic v2 · PostgreSQL / SQLite · scikit-learn · Google OR-Tools |
+| **Tests** | **135 automated tests passing** (110 backend pytest · 25 frontend vitest) |
+| **Coverage** | **91 %** backend statements · **63.96 %** frontend statements |
+| **Repo size** | **< 2 MB including `.git`** · single branch `main` |
+| **Data** | 100 % simulated (`seed=42`) — no patient or hospital data |
 
 ---
 
-## 1. Project Title
-**ZeroOut** — Predictive Healthcare Medicine Supply Intelligence Network
+## System Architecture
 
-## 2. Problem Statement
-Healthcare facilities frequently experience sudden stockouts of essential and life-saving medicines while neighboring facilities hold unused surplus or stock approaching expiry. Without centralized visibility, predictive forecasting, and constrained optimization, facilities react too late—leading to emergency procurement delays, medicine wastage, and preventable supply disruptions.
-
-## 3. Proposed Solution
-ZeroOut is an end-to-end, AI-powered healthcare supply-chain decision-support platform that:
-1. Monitors facility-level and batch-level inventory across a connected healthcare network.
-2. Predicts future medicine stockouts using time-series machine learning and deterministic supply-chain formulas.
-3. Tracks batch expiry using **FEFO (First Expiry, First Out)** to detect wastage risk early.
-4. Matches shortage facilities with safe donor surplus using **Google OR-Tools** constrained optimization, enforcing safety stock, expiry validity, storage compatibility, and human-in-the-loop approval.
-5. Calculates optimal procurement quantities when no safe donor exists.
-6. Provides an **Interactive What-If Simulation** engine and a grounded **AI Decision Assistant**.
-
-## 4. Chosen Challenge Vertical
-Healthcare Supply-Chain Intelligence & Predictive Resource Optimization.
-
-## 5. Main Features
-- **Central Command Dashboard**: Real-time KPIs, risk distribution, consumption trends, facility comparisons, expiry monitoring, alerts, and audit activity.
-- **Predictive Stockout Intelligence**: Days of Stock (DOS), Reorder Point (ROP), projected stockout dates, risk classification, and ML demand forecasting.
-- **Medicine Expiry Intelligence (FEFO)**: Batch-level tracking, expiry categories, expected consumption before expiry, and quantity-at-risk calculations.
-- **Smart Resource Redistribution Engine**: Multi-donor, multi-receiver OR-Tools optimization with safety stock, expiry, storage, and distance constraints.
-- **Transfer Management**: Human-in-the-loop proposal, approval, dispatch, and atomic inventory receipt workflow.
-- **Intelligent Procurement Planning**: 14/30/60-day purchase recommendations accounting for incoming POs and planned transfers, with duplicate prevention.
-- **Interactive What-If Simulation**: Non-destructive scenario modeling (e.g., +30% demand surge, supplier delays, stock overrides).
-- **AI Decision Assistant**: Grounded Q&A using optional Gemini API with automatic deterministic template fallback.
-- **Operations & Administration**: Facility, medicine, inventory, batch, user, alert, and audit log management + CSV export.
-
-## 6. System Architecture
+```text
+                       ┌──────────────────────────────────────────────┐
+                       │              BROWSER (React 18)             │
+                       │  Route-level code splitting (React.lazy)     │
+                       │  ┌────────────────┐  ┌────────────────────┐  │
+                       │  │ Page modules   │  │ AccessibleChart    │  │
+                       │  │ (15 lazy)      │  │ role=img + sr-only │  │
+                       │  └────────────────┘  └────────────────────┘  │
+                       └───────────────────────┬──────────────────────┘
+                                               │ HTTPS · JSON · JWT Bearer
+                                               ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│                         FASTAPI APPLICATION                              │
+│                                                                          │
+│  Security middleware      RBAC + facility scoping       Rate limiting    │
+│  (CSP, XFO, nosniff,      (4 roles, verify_facility_    (slowapi:        │
+│   HSTS in prod)            access per object)            15/20/3 per min)│
+│                                                                          │
+│  ┌──────────────────────────── API ROUTERS (13) ─────────────────────┐   │
+│  │ auth · facilities · medicines · inventory · batches · predictions │   │
+│  │ redistribution · transfers · procurement · simulation             │   │
+│  │ assistant · dashboard · reports/admin                             │   │
+│  └───────────────────────────────┬───────────────────────────────────┘   │
+│                                  ▼                                       │
+│  ┌──────────────────────── SERVICE LAYER ────────────────────────────┐   │
+│  │ intelligence_service  → predictions, expiry, redistribution,      │   │
+│  │                          procurement, simulation, TTL cache       │   │
+│  │ assistant_service     → grounded decision evidence + fallback     │   │
+│  │ transfer_service      → propose → approve → dispatch → receive    │   │
+│  │ prediction_worker     → bounded background warm-up                │   │
+│  └───────────────────────────────┬───────────────────────────────────┘   │
+│                                  ▼                                       │
+│  ┌────────────────────── DECISION ALGORITHMS ────────────────────────┐   │
+│  │ stockout.py      DOS · ROP · risk tiers · stockout projection     │   │
+│  │ expiry.py        FEFO projection · quantity_at_risk · action      │   │
+│  │ optimization.py  OR-Tools CBC MIP  ⟷  deterministic FEFO fallback │   │
+│  │ procurement.py   purchase qty · urgency · required-by date        │   │
+│  │ forecasting.py   7-day MA vs Random Forest vs Gradient Boosting   │   │
+│  └───────────────────────────────┬───────────────────────────────────┘   │
+└──────────────────────────────────┼───────────────────────────────────────┘
+                                   ▼
+        ┌──────────────────────────────────────────────────────┐
+        │  PostgreSQL (prod)  /  SQLite (local + tests)        │
+        │  13 tables: users · facilities · medicines ·         │
+        │  inventory · medicine_batches · consumption_history ·│
+        │  suppliers · purchase_orders · transfers ·           │
+        │  predictions · recommendations · alerts · audit_logs │
+        └──────────────────────────────────────────────────────┘
 ```
-React + TypeScript + Tailwind + Recharts (SPA)
-        │  HTTPS / REST JSON (JWT Bearer)
-        ▼
-FastAPI Backend (Routers -> Services -> Algorithms / ML / OR-Tools)
-        │  SQLAlchemy 2.x + Alembic Migrations
-        ▼
-PostgreSQL (Render Production) / SQLite (Local Dev Fallback)
+
+---
+
+## 1. Chosen Vertical
+
+**Healthcare supply-chain intelligence — last-mile essential-medicine availability.**
+
+The target users are the people who actually decide stock movements:
+
+| User | Decision they own |
+|---|---|
+| Facility Manager | What to dispense first, when to raise a transfer, when to escalate |
+| Network / System Administrator | Which facility gets surplus, which transfer to approve |
+| Procurement Officer | What to buy, how much, and by when |
+
+The unit of analysis is **batch-level**, not aggregate: the same medicine at the same
+facility can have one batch expiring in nine days and another in nine months, and the
+correct action differs for each. Feature traceability is documented in
+[`PROBLEM_ALIGNMENT.md`](PROBLEM_ALIGNMENT.md).
+
+## 2. Approach and Logic
+
+### 2.1 Design principles
+
+1. **Deterministic core, AI on the edges.** Every number the system commits to —
+   days of stock, reorder point, transfer quantity, purchase quantity, expiry action —
+   is produced by pure, testable algorithms. The LLM only *narrates* those numbers. This
+   makes the system auditable and reproducible; the assistant can never invent a figure.
+2. **Batch-level truth.** Expiry intelligence operates on `medicine_batches`, so
+   wastage risk is computed per batch, not per medicine.
+3. **Constraints before optimisation.** A transfer is only considered between facilities
+   that share storage requirements, whose batch survives `transit + usage buffer`, and
+   where the donor keeps its safety stock plus a seven-day reserve. The solver optimises
+   *within* a feasible set that already encodes the clinical rules.
+4. **Explainability is a first-class output.** Risk rows carry `contributing_factors`;
+   expiry rows carry `action_rationale`; transfer proposals carry `reason` and
+   `expected_benefit`; the assistant renders them as decision evidence.
+5. **Fail safe, never fail empty.** If OR-Tools is unavailable or the MIP is infeasible,
+   a deterministic FEFO-then-distance plan is produced instead.
+
+### 2.2 Algorithmic logic
+
+**Stockout** (`backend/app/algorithms/stockout.py`)
+
 ```
-In production on Render, a single Web Service runs FastAPI + Uvicorn and serves the built React static bundle (`frontend/dist`) with SPA client-side routing fallback.
+DOS          = usable_stock / average_daily_demand
+ROP          = average_daily_demand × lead_time_days + safety_stock
+Critical     : usable_stock == 0, or DOS ≤ 3 (+1 for Critical medicines),
+               or DOS < 0.5 × lead_time
+High         : DOS ≤ lead_time (+1 for Critical) or usable_stock ≤ safety_stock
+Medium       : DOS ≤ lead_time + 7 or usable_stock ≤ reorder_point
+Low          : otherwise
+Stockout day : walk the daily balance forward (≤180 d) crediting confirmed POs
+```
 
-## 7. Technology Stack
-- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Recharts, React Router, Axios, React Hook Form, Zod, Lucide Icons
-- **Backend**: Python, FastAPI, SQLAlchemy 2.x, Pydantic v2, Alembic, Uvicorn, SlowAPI
-- **Database**: PostgreSQL (`psycopg` v3), SQLite fallback for local development/testing
-- **Machine Learning**: Pandas, NumPy, Scikit-learn (Moving Average baseline, Random Forest Regressor, Gradient Boosting Regressor)
-- **Optimization**: Google OR-Tools (`pywraplp` CBC MIP solver)
+**Expiry** (`backend/app/algorithms/expiry.py`)
 
-## 8. Database Architecture
-Relational tables managed via Alembic (`backend/alembic/versions/`):
-- `users`, `facilities`, `medicines`, `inventory` (unique `(facility_id, medicine_id)`), `medicine_batches`, `consumption_history`, `suppliers`, `purchase_orders`, `transfers`, `predictions`, `recommendations`, `alerts`, `audit_logs`.
+```
+Sort batches by expiry (FEFO). For each batch:
+  expected_consumed = min(quantity, remaining simulated demand before expiry)
+  quantity_at_risk  = quantity − expected_consumed
+Action:
+  expired                      → DISPOSE_EXPIRED
+  1–15 d, at_risk > 0          → URGENT_REDISTRIBUTE
+  1–15 d, at_risk == 0         → PRIORITIZE_FEFO_DISPENSE
+  16–45 d                      → PRIORITIZE_FEFO_DISPENSE
+  > 45 d, at_risk > 0          → REDUCE_REORDER_AND_MONITOR
+  > 45 d, at_risk == 0         → SAFE_HOLD
+```
 
-## 9. Machine Learning Methodology
-- **Models Compared**:
-  1. 7-Day Moving Average (transparent baseline)
-  2. Random Forest Regressor (`n_estimators=40, max_depth=6`)
-  3. Gradient Boosting Regressor (`n_estimators=40, max_depth=3`)
-- **Features**: `lag_1`, `lag_3`, `lag_7`, `roll_7`, `roll_14`, `trend_idx`.
-- **Validation**: Strict chronological 80/20 time-based train/test split (no random shuffling). Evaluated using **MAE** and **RMSE**; the model with lowest validation RMSE is selected.
-- **Insufficient Data Guard**: If `< 21` daily observations exist, the system falls back to the Moving Average baseline and explicitly flags insufficient training data.
+**Redistribution** (`backend/app/algorithms/optimization.py`) — CBC mixed-integer
+program minimising
 
-## 10. Stockout Calculation Methodology
-- **Days of Stock (DOS)**: $\text{DOS} = \frac{\text{Available Usable Stock}}{\text{Average Daily Demand}}$
-- **Reorder Point (ROP)**: $\text{ROP} = (\text{Average Daily Demand} \times \text{Lead Time}) + \text{Safety Stock}$
-- **Risk Classification Rules**:
-  - **Critical**: Usable stock = 0, or $\text{DOS} \le 3$ (+1d for Critical medicines), or $\text{DOS} < 0.5 \times \text{Lead Time}$.
-  - **High**: $\text{DOS} \le \text{Lead Time}$ (+1d for Critical medicines), or $\text{Usable Stock} \le \text{Safety Stock}$.
-  - **Medium**: $\text{DOS} \le \text{Lead Time} + 7$, or $\text{Usable Stock} \le \text{ROP}$.
-  - **Low**: Healthy coverage above ROP and $\text{Lead Time} + 7$ days.
+```
+Σ w_unmet · unmet_r  +  Σ w_transport · (distance/100) · x  −  Σ w_expiry · urgency · x
+```
 
-## 11. Expiry Intelligence Methodology
-- **Categories**: `Expired` ($\le 0$ days), `Critical` ($1\text{–}15$ days), `Approaching Expiry` ($16\text{–}45$ days), `Safe` ($> 45$ days).
-- **FEFO Allocation**: Batches are sorted by `expiry_date ASC`. Expected consumption before expiry is simulated sequentially to compute `quantity_at_risk`. Expired batches are never recommended for transfer.
+subject to: donor surplus ≤ eligible surplus, batch capacity, receiver balance,
+storage compatibility, and `days_to_expiry > transit_days + 7` (never ship stock that
+would expire in transit or immediately on arrival).
 
-## 12. Redistribution Optimization Methodology
-Google OR-Tools CBC solver minimizes:
-$$\sum_{r} w_{\text{unmet}} \cdot \text{unmet}_r + \sum_{d,r} w_{\text{transport}} \cdot \text{dist}_{d,r} \cdot x_{d,r} - \sum_{d,r} w_{\text{expiry}} \cdot \text{expiry\_urgency}_d \cdot x_{d,r}$$
-Subject to:
-- Donor never drops below `minimum_safety_stock` (+7d demand buffer).
-- Transfer quantity $\le$ batch quantity.
-- Batch expiry $>$ transit time + 7-day usage buffer.
-- Storage requirements match.
-- Human approval required before dispatch.
+**Procurement** (`backend/app/algorithms/procurement.py`)
 
-## 13. Procurement Methodology
-$$\text{Purchase Qty} = \max\left(0,\; \text{Expected Demand}_{\text{horizon}} + \text{Safety Stock} - \text{Usable Stock} - \text{Incoming POs} - \text{Planned Transfers}\right)$$
-Duplicate pending procurement recommendations per `(facility_id, medicine_id)` are prevented.
+```
+qty = max(0, daily_demand × planning_period + safety_stock
+             − usable_stock − confirmed_incoming − planned_redistribution)
+required_by = predicted_stockout_date − lead_time
+```
 
-## 14. AI Assistant Methodology
-Retrieves live database predictions, expiring batches, redistribution proposals, and procurement plans. Uses Gemini API (`GEMINI_API_KEY`) when configured with strict grounding instructions (never invents inventory or clinical advice), and automatically falls back to deterministic explainable templates when offline or unconfigured.
+**Forecasting** (`backend/app/ml/forecasting.py`) — three candidates (7-day moving
+average, Random Forest, Gradient Boosting) on lag/rolling features, validated on a
+**chronological** 80/20 split (no shuffling), selecting the lowest validation RMSE. With
+fewer than 21 observations the system transparently falls back to the moving average and
+says so in `confidence_note`.
 
-## 15. Installation Instructions
+## 3. How the Solution Works
+
+### 3.1 End-to-end workflow
+
+```
+1  Seed / ingest        12 facilities, 32 medicines, batch inventory, 90-day history
+                        └─ utils/seed.py (deterministic, idempotent)
+
+2  Predict              POST /api/predictions/run
+                        forecasting → demand; stockout → DOS, ROP, risk, date
+                        └─ persists Prediction + raises Alert for Critical/High
+
+3  See risk             Dashboard + Predictions pages
+                        Why: contributing_factors rendered on every row
+
+4  Prevent expiry       Expiry page → FEFO table with Recommended Action + rationale
+                        URGENT_REDISTRIBUTE / PRIORITIZE_FEFO / REDUCE_REORDER / …
+
+5  Rebalance            POST /api/redistribution/analyze
+                        MIP matches donor batches to shortage facilities
+                        → proposal cards with distance, transit days, expiry validation
+
+6  Move stock           "Create Transfer Proposal" → POST /api/transfers
+                        approve (Network/System Admin) → dispatch → receive
+                        every step audited; receiving reconciles batches atomically
+
+7  Buy what is missing   POST /api/procurement/analyze
+                        only where no safe donor exists; approve → PO → receive
+
+8  Explain              POST /api/assistant/chat
+                        grounded answer + Decision Evidence panel
+                        (Why • Affected Facilities • Recommended Action)
+
+9  Stress-test          POST /api/simulation/run
+                        +30 % demand, supplier delay, stock override — no writes
+```
+
+### 3.2 Page-by-page capability
+
+| Page | What it does |
+|---|---|
+| **Central Dashboard** | 9 network KPIs, consumption trend, risk distribution, facility comparison, expiry monitoring, recent alerts/activity |
+| **Stockout Predictions** | Per facility-medicine risk, DOS, ROP, stockout date, model name + MAE/RMSE, contributing factors |
+| **Smart Redistribution** | OR-Tools proposals with donor/receiver stock before-after, distance, transit days, expiry validation, expected benefit |
+| **Transfer Management** | Human-in-the-loop state machine: proposed → approved/rejected → dispatched → received |
+| **Procurement Planning** | 14/30/60-day purchase quantities, urgency, required-by date, cost, approve/reject |
+| **Batch & Expiry (FEFO)** | Batch registry + FEFO projections + **Recommended Action** badge and rationale |
+| **What-If Simulation** | Demand surge / lead-time / stock scenarios with delta DOS and delta procurement |
+| **AI Decision Assistant** | Grounded Q&A over verified JSON with deterministic fallback and evidence panel |
+| **Facilities / Medicines / Inventory** | Full CRUD with facility scoping and audit trail |
+| **Analytics & Reports** | Cross-network summary, accessible charts, CSV export |
+| **Alerts & Audit** | Unresolved stockout alerts, resolve action, append-only audit log |
+| **Users & Settings** | Role management (System Admin), demo reseed |
+
+## 4. Assumptions Made
+
+1. **Simulated data.** All facilities, medicines, batches, consumption and suppliers are
+   synthetic and seeded with `random.seed(42)`. No patient, prescription, or hospital
+   operational data is present or required. See `backend/app/utils/seed.py`.
+2. **Consumption is the demand proxy.** Historical `consumption_history` per
+   facility-medicine is treated as demand. Returns, wastage during use, and stock
+   transfers are not modelled as demand; they are modelled as inventory events.
+3. **Lead time is a network average.** `Supplier.average_lead_time_days` is averaged over
+   active suppliers to produce a single planning lead time, unless a simulation overrides it.
+4. **One storage class per transfer.** A transfer is allowed only when donor batch and
+   receiving facility declare an identical `storage_requirements` string. Cold-chain
+   qualification is assumed to be captured there.
+5. **Transport model.** Transit time is estimated as `0.25 + distance_km / 300` days
+   (regional medical courier ≈ 300 km/day), with a minimum of 0.25 days.
+6. **Currency and pricing.** `Medicine.unit_price` is a planning estimate in INR; it is
+   used for cost projection only, not for accounting.
+7. **SQLite for local development and tests; PostgreSQL in production.** Both paths use
+   the same SQLAlchemy 2 models and Alembic migration.
+8. **The AI assistant is optional.** Without `GEMINI_API_KEY` the deterministic grounded
+   engine is used; every documented capability works in that mode.
+
+---
+
+## 5. Security & Defensive Architecture
+
+| Control | Implementation |
+|---|---|
+| Password hashing | Argon2id (`argon2-cffi`) |
+| Authentication | JWT HS256 with `exp`/`iat`, validated on every request |
+| Authorization | 4-role RBAC **plus** object-level `verify_facility_access` on every facility-scoped route |
+| Path traversal | SPA catch-all resolves and requires containment inside `frontend/dist` (`resolve_static_candidate`) |
+| Security headers | `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, CSP; HSTS in production |
+| Error disclosure | `/health` logs server-side and returns a constant 503 payload (CWE-209) |
+| Secret custody | Gemini key sent as `x-goog-api-key` header, never in a query string |
+| Abuse control | `slowapi`: login 15/min, assistant 20/min, demo reset 3/min |
+| Transport | Explicit CORS allow-list, `TrustedHostMiddleware` in production |
+| Integrity | Atomic stock reconciliation, immutable audit log, parameterised SQL only |
+
+Full detail, including OWASP Top-10 mapping and the tests that prove each control:
+[`SECURITY.md`](SECURITY.md).
+
+## 6. Accessibility (WCAG 2.2 Level AA)
+
+| Requirement | Implementation |
+|---|---|
+| Charts | All 7 figures wrapped in `AccessibleChart` → `role="img"` + descriptive `aria-label` + paired `.sr-only` data table |
+| Landmarks | `<aside>`, `<nav>`, `<header>`, `<main id="main-content">` |
+| Skip link | `sr-only focus:not-sr-only` → `#main-content` |
+| Dialogs | `role="dialog"`, `aria-modal`, `aria-labelledby`, `aria-describedby`, Escape, focus trap, focus restoration |
+| Async state | `LoadingSpinner` → `role="status" aria-live="polite"`; `SuccessBanner` → `role="status"`; `ErrorBanner` → `role="alert"` |
+| Tables | `scope="col"` on all 68 column headers |
+| Contrast | Body 17.9:1, muted floor `slate-600` 7.0:1, brand green 7.4:1 on white |
+| Keyboard | Mobile overlay is a `<button>`; all actions reachable by Tab with visible `focus:ring-2` |
+
+Full audit and test mapping: [`ACCESSIBILITY.md`](ACCESSIBILITY.md).
+
+## 7. Automated Test Results Scorecard
+
+Measured in this repository at this commit.
+
+| Suite | Tests | Passed | Failed | Coverage |
+|---|---:|---:|---:|---|
+| Backend — `cd backend && pytest -v --cov=app` | 110 | **110** | 0 | **91 %** statements |
+| Frontend — `cd frontend && npm run test:coverage` | 25 | **25** | 0 | **63.96 %** statements |
+| TypeScript — `npx tsc --noEmit` (strict + noUnusedLocals/Parameters) | — | ✅ 0 errors | 0 | — |
+| Production build — `npm run build` | — | ✅ < 1 s | 0 | — |
+| **Total** | **135** | **135** | **0** | |
+
+Backend coverage highlights: `algorithms/expiry.py` 100 %, `algorithms/stockout.py` 100 %,
+`algorithms/procurement.py` 100 %, `algorithms/optimization.py` 97 %,
+`models`/`schemas`/`seed`/`reports`/`assistant` API 100 %,
+`services/intelligence_service.py` 92 %.
+
+Per-suite breakdown and the exact commands: [`TESTING.md`](TESTING.md).
+
+## 8. Evaluation Focus Areas — Evidence Map
+
+| Focus area | Evidence document | Prove-it code |
+|---|---|---|
+| Problem statement alignment | [`PROBLEM_ALIGNMENT.md`](PROBLEM_ALIGNMENT.md) | `backend/app/algorithms/*`, `backend/app/api/*` |
+| Code quality | [`CODE_QUALITY.md`](CODE_QUALITY.md) | layered `api → services → algorithms`; strict TS |
+| Security | [`SECURITY.md`](SECURITY.md) | `core/security.py`, `core/permissions.py`, `main.py` |
+| Efficiency | [`EFFICIENCY.md`](EFFICIENCY.md) | `optimization.py`, `intelligence_service.py` cache, `vite.config.ts` |
+| Testing | [`TESTING.md`](TESTING.md) | `backend/tests/*`, `frontend/src/test/*`, `.github/workflows/ci.yml` |
+| Accessibility | [`ACCESSIBILITY.md`](ACCESSIBILITY.md) | `components/UI.tsx`, `layouts/DashboardLayout.tsx` |
+| Machine-readable summary | [`metadata.json`](metadata.json) | — |
+
+## 9. Quickstart, Demo Credentials & Judge Walkthrough
+
+### 9.1 Run locally
+
 ```bash
-# Backend
+# --- Backend -------------------------------------------------------------
 cd backend
-python -m venv .venv
-# Windows: .venv\Scripts\activate  |  Linux/macOS: source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 alembic upgrade head
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8000              # seeds demo data on first start
 
-# Frontend (in another terminal)
+# --- Frontend (second terminal) -----------------------------------------
 cd frontend
 npm install
-npm run dev
+npm run dev                                            # http://localhost:5173
 ```
 
-## 16. Environment Variables
-See `.env.example` for all supported variables (`SECRET_KEY`, `DATABASE_URL`, `CORS_ORIGINS`, `GEMINI_API_KEY`, `GEMINI_MODEL`).
+The Vite dev server proxies `/api` and `/health` to `http://localhost:8000`.
+API documentation is at `http://localhost:8000/docs`.
 
-## 17. Database Migration Instructions
-```bash
-cd backend
-alembic upgrade head
-```
+### 9.2 Demo credentials (simulated network)
 
-## 18. Demo Credentials (Simulated Data)
 | Role | Email | Password |
 |---|---|---|
-| Network Administrator | `network@zeroout.ai` | `Network@1234` |
 | System Administrator | `sysadmin@zeroout.ai` | `Admin@1234` |
+| Network Administrator | `network@zeroout.ai` | `Network@1234` |
 | Facility A Manager | `manager.a@zeroout.ai` | `Facility@1234` |
 | Procurement Officer | `procurement@zeroout.ai` | `Procure@1234` |
 
-**Judge Scenarios**:
-- **Scenario 1 (Redistribution)**: Select **Medicine X** (`MED-X`) — Facility A has 5 units (2/day, Critical), Facility B has 100 units (surplus). Run Stockout Analysis -> Optimize Redistribution -> Create & Approve Transfer -> Verify atomic inventory update.
-- **Scenario 2 (Procurement)**: Select **Medicine Y** (`MED-Y`) — Facility A has 4 units (3/day, Critical), no facility has safe surplus -> Procurement Planning recommends purchase order.
+### 9.3 Six-minute judge walkthrough
 
-## 19. Testing Instructions
-```bash
-# Backend Pytest suite
-cd backend
-python -m pytest -v
+| Step | Where | What to look for |
+|---|---|---|
+| 1 | **Central Dashboard** | 12 facilities / 32 medicines KPIs, risk distribution, expiry monitoring (all charts have screen-reader twins) |
+| 2 | **Stockout Predictions** | A row's *contributing factors* — the deterministic "why" |
+| 3 | **Batch & Expiry (FEFO)** | The **Recommended Action** badge + rationale on each batch |
+| 4 | **Smart Redistribution** | A proposal's donor→receiver stock transition, distance, transit days, expiry validation → *Create Transfer Proposal* |
+| 5 | **Transfer Management** | Approve → dispatch → receive with audit entries |
+| 6 | **Procurement Planning** | Quantity derived from demand + safety stock − stock − incoming − planned transfers |
+| 7 | **AI Decision Assistant** | Ask *"Which medicines are at risk and why?"* → expand **Decision Evidence** |
+| 8 | **What-If Simulation** | +30 % demand → delta days-of-stock and delta procurement |
 
-# Frontend Vitest suite
-cd frontend
-npm test
+## 10. Project Directory Structure
+
+```text
+ZeroOut/
+├── backend/
+│   ├── app/
+│   │   ├── algorithms/          # pure decision logic (stockout, expiry, optimization, procurement)
+│   │   ├── api/                 # 13 routers
+│   │   ├── core/                # config, security primitives, RBAC
+│   │   ├── database/            # engine, session, declarative base
+│   │   ├── ml/forecasting.py    # model comparison + selection
+│   │   ├── models/models.py     # 13 SQLAlchemy models
+│   │   ├── schemas/schemas.py   # Pydantic v2 contracts
+│   │   ├── services/            # orchestration (intelligence, assistant, transfer, worker)
+│   │   ├── utils/               # audit, query helpers, deterministic seed
+│   │   └── main.py              # app assembly, security headers, SPA hosting
+│   ├── alembic/                 # migration environment + initial schema
+│   ├── tests/                   # 110 pytest tests (algorithms, API, security, worker)
+│   ├── requirements.txt
+│   └── pytest.ini
+├── frontend/
+│   ├── src/
+│   │   ├── components/UI.tsx    # design system + AccessibleChart + ConfirmDialog
+│   │   ├── contexts/            # auth context
+│   │   ├── layouts/             # dashboard shell (landmarks, skip link)
+│   │   ├── pages/               # 16 lazily-loaded pages
+│   │   ├── services/api.ts      # axios instance + error normalisation
+│   │   ├── test/                # 25 vitest tests (a11y, pages, workflows)
+│   │   ├── App.tsx              # routes + code splitting
+│   │   ├── index.css            # Tailwind layers, pure-white base
+│   │   └── main.tsx
+│   ├── tailwind.config.js       # brand green + teal accent tokens
+│   ├── vite.config.ts           # manual chunks + coverage config
+│   └── package.json
+├── .github/workflows/ci.yml     # backend + frontend + coverage + build
+├── .editorconfig
+├── Dockerfile                   # multi-stage: node build → python runtime
+├── render.yaml                  # Render blueprint (web + postgres)
+├── build.sh
+├── LICENSE                      # MIT
+├── README.md
+├── PROBLEM_ALIGNMENT.md
+├── CODE_QUALITY.md
+├── SECURITY.md
+├── EFFICIENCY.md
+├── TESTING.md
+├── ACCESSIBILITY.md
+└── metadata.json
 ```
 
-## 20. Deployment Instructions (Render)
-1. Push this repository (single `main` branch) to GitHub.
-2. On Render, create a **Blueprint** using `render.yaml` (provisions 1 Web Service + 1 PostgreSQL database).
-3. Optionally set `GEMINI_API_KEY` in the Render Web Service environment variables.
-4. Render builds the React frontend (`npm run build`), runs `alembic upgrade head`, and starts `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
-5. Verify `/health` returns `{"status": "healthy", "database": "connected"}`.
+---
 
-## 21. Assumptions and Limitations
-- All facilities, medicines, batches, and consumption histories are **simulated** (`seed=42`) and contain no real patient or hospital data.
-- Local development defaults to SQLite when `DATABASE_URL` is not set to PostgreSQL; production uses Render PostgreSQL.
-- No real hospital ERP integration or physical logistics dispatch is performed.
+### Disclaimer
 
-## 22. Security Considerations
-- Argon2 password hashing (`argon2-cffi`), JWT authentication (`PyJWT`), RBAC role enforcement, facility-scoped access checks, SlowAPI rate limiting on login, Pydantic input validation, parameterized SQLAlchemy queries, atomic transfer transactions, and immutable audit logs.
-
-## 23. Future Improvements
-- Live HL7/FHIR or ERP webhook ingestion for real-time consumption feeds.
-- Multi-echelon cold-chain IoT temperature telemetry alerts.
-- Automated supplier EDI purchase order integration.
+ZeroOut is a decision-support demonstration built on simulated data. It is not a
+medical device, does not provide clinical advice, and must not be used for patient care
+decisions. All transfers and purchase orders require authorised human approval.
