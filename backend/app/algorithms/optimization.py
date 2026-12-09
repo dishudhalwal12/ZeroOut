@@ -1,0 +1,315 @@
+from dataclasses import dataclass
+from datetime import date
+import math
+from typing import Dict, List, Tuple
+
+try:
+    from ortools.linear_solver import pywraplp
+    ORTOOLS_AVAILABLE = True
+except ImportError:
+    ORTOOLS_AVAILABLE = False
+
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+    return round(2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a)), 2)
+
+
+def estimate_transport_days(distance_km: float) -> float:
+    # Base dispatch + transit time (approx 300 km/day regional medical courier)
+    return max(0.25, round(0.25 + (distance_km / 300.0), 2))
+
+
+@dataclass
+class DonorBatchOption:
+    facility_id: int
+    facility_name: str
+    latitude: float
+    longitude: float
+    total_usable_stock: int
+    safety_stock: int
+    eligible_surplus: int
+    batch_id: int
+    batch_number: str
+    batch_quantity: int
+    batch_expiry_date: date
+    storage_requirements: str
+
+
+@dataclass
+class ReceiverNeed:
+    facility_id: int
+    facility_name: str
+    latitude: float
+    longitude: float
+    usable_stock: int
+    safety_stock: int
+    daily_demand: float
+    requirement_qty: int
+    storage_requirements: str
+
+
+@dataclass
+class OptimizedTransferPlan:
+    source_facility_id: int
+    source_facility_name: str
+    destination_facility_id: int
+    destination_facility_name: str
+    batch_id: int
+    batch_number: str
+    batch_expiry_date: date
+    recommended_quantity: int
+    distance_km: float
+    estimated_transport_days: float
+    donor_stock_before: int
+    donor_stock_after: int
+    donor_safety_stock: int
+    receiver_stock_before: int
+    receiver_stock_after: int
+    expiry_validation: str
+    expected_benefit: str
+    validation_status: str
+    reason: str
+    priority: str
+
+
+def _ortools_allocate(
+    donors: List["DonorBatchOption"],
+    receivers: List["ReceiverNeed"],
+    edges: List[tuple],
+    weight_transport_cost: float,
+    weight_unmet_demand: float,
+    weight_expiry_saving: float,
+) -> Tuple[List[tuple], bool]:
+    """Solve the redistribution MIP with CBC.
+
+    Returns ``(allocations, failed)``. ``failed`` is True whenever the engine is
+    unavailable or the solver returns a non-optimal/non-feasible status, so the
+    caller can fall back to the deterministic FEFO plan instead of silently
+    returning an empty proposal list.
+    """
+    if not ORTOOLS_AVAILABLE:
+        return [], True
+
+    solver = pywraplp.Solver.CreateSolver("CBC")
+    if solver is None:
+        return [], True
+
+    x = {}
+    for d_idx, r_idx, _dist, _transport, _days in edges:
+        ub = min(
+            donors[d_idx].eligible_surplus,
+            donors[d_idx].batch_quantity,
+            receivers[r_idx].requirement_qty,
+        )
+        x[(d_idx, r_idx)] = solver.IntVar(0, ub, f"x_{d_idx}_{r_idx}")
+
+    unmet = {
+        r_idx: solver.NumVar(0, receivers[r_idx].requirement_qty, f"unmet_{r_idx}")
+        for r_idx in range(len(receivers))
+    }
+
+    # Index edges once so each constraint is built in O(edges), not O(F*D*E).
+    edges_by_donor: Dict[int, List[tuple]] = {}
+    edges_by_receiver: Dict[int, List[tuple]] = {}
+    for edge in edges:
+        edges_by_donor.setdefault(edge[0], []).append(edge)
+        edges_by_receiver.setdefault(edge[1], []).append(edge)
+
+    # Donor facility surplus constraint: the conservative (minimum) per-facility
+    # eligible surplus bounds the sum of all of that facility's batch variables.
+    facility_batches: Dict[int, List[int]] = {}
+    for d_idx, d in enumerate(donors):
+        facility_batches.setdefault(d.facility_id, []).append(d_idx)
+
+    for _fac_id, d_indices in facility_batches.items():
+        fac_surplus = min(donors[di].eligible_surplus for di in d_indices)
+        vars_for_fac = [
+            x[(edge[0], edge[1])] for di in d_indices for edge in edges_by_donor.get(di, [])
+        ]
+        if vars_for_fac:
+            solver.Add(sum(vars_for_fac) <= fac_surplus)
+
+    # Individual batch capacity constraint
+    for d_idx, d in enumerate(donors):
+        vars_for_batch = [x[(edge[0], edge[1])] for edge in edges_by_donor.get(d_idx, [])]
+        if vars_for_batch:
+            solver.Add(sum(vars_for_batch) <= d.batch_quantity)
+
+    # Receiver demand balance
+    for r_idx, r in enumerate(receivers):
+        vars_for_rec = [x[(edge[0], edge[1])] for edge in edges_by_receiver.get(r_idx, [])]
+        solver.Add(sum(vars_for_rec) + unmet[r_idx] == r.requirement_qty)
+
+    # Objective function
+    objective = solver.Objective()
+    for r_idx in range(len(receivers)):
+        objective.SetCoefficient(unmet[r_idx], weight_unmet_demand)
+
+    for d_idx, r_idx, dist_km, _, days_to_expiry in edges:
+        dist_norm = dist_km / 100.0
+        # Higher urgency bonus if the batch expires sooner (within 60 days)
+        expiry_urgency = max(0.0, (60.0 - min(60, days_to_expiry)) / 60.0)
+        cost_coeff = (weight_transport_cost * dist_norm) - (weight_expiry_saving * expiry_urgency)
+        objective.SetCoefficient(x[(d_idx, r_idx)], cost_coeff)
+
+    objective.SetMinimization()
+    status = solver.Solve()
+
+    if status not in (pywraplp.Solver.OPTIMAL, pywraplp.Solver.FEASIBLE):
+        # INFEASIBLE / UNBOUNDED / ABNORMAL / NOT_SOLVED -> deterministic fallback
+        return [], True
+
+    allocations: List[tuple] = []
+    for d_idx, r_idx, dist_km, transport_days, _ in edges:
+        qty = int(round(x[(d_idx, r_idx)].solution_value()))
+        if qty > 0:
+            allocations.append((d_idx, r_idx, qty, dist_km, transport_days))
+    return allocations, False
+
+
+def _greedy_fefo_allocate(
+    donors: List["DonorBatchOption"],
+    receivers: List["ReceiverNeed"],
+    edges: List[tuple],
+) -> List[tuple]:
+    """Deterministic FEFO-then-distance fallback plan (no solver required)."""
+    rem_fac_surplus: Dict[int, int] = {}
+    for d in donors:
+        current = rem_fac_surplus.get(d.facility_id, d.eligible_surplus)
+        rem_fac_surplus[d.facility_id] = min(current, d.eligible_surplus)
+    rem_batch_qty = {i: d.batch_quantity for i, d in enumerate(donors)}
+    rem_req = {i: r.requirement_qty for i, r in enumerate(receivers)}
+
+    allocations: List[tuple] = []
+    for d_idx, r_idx, dist_km, transport_days, _ in sorted(edges, key=lambda e: (e[4], e[2])):
+        fac_id = donors[d_idx].facility_id
+        qty = min(rem_fac_surplus[fac_id], rem_batch_qty[d_idx], rem_req[r_idx])
+        if qty > 0:
+            allocations.append((d_idx, r_idx, qty, dist_km, transport_days))
+            rem_fac_surplus[fac_id] -= qty
+            rem_batch_qty[d_idx] -= qty
+            rem_req[r_idx] -= qty
+    return allocations
+
+
+def optimize_redistribution(
+    donors: List[DonorBatchOption],
+    receivers: List[ReceiverNeed],
+    ref_date: date,
+    weight_transport_cost: float = 1.0,
+    weight_unmet_demand: float = 10.0,
+    weight_expiry_saving: float = 3.0,
+    min_usage_buffer_days: int = 7,
+) -> List[OptimizedTransferPlan]:
+    """
+    Optimize multi-donor, multi-receiver medicine redistribution using Google OR-Tools MIP.
+    Objective:
+      Minimize:
+        w_unmet * sum(unmet_r)
+        + w_transport * sum(distance_norm_{d,r} * x_{d,r})
+        - w_expiry * sum(expiry_urgency_d * x_{d,r})
+    Constraints:
+      1. Donor cannot transfer more than its eligible_surplus (stock - safety_stock)
+      2. Donor cannot transfer more than the specific batch's available quantity
+      3. Receiver receives at most its requirement_qty
+      4. Batch must not be expired and must remain valid for transport + min_usage_buffer_days
+      5. Storage requirements must be compatible
+    """
+    if not donors or not receivers:
+        return []
+
+    # Filter eligible edges
+    edges: List[tuple] = []
+    for d_idx, d in enumerate(donors):
+        if d.eligible_surplus <= 0 or d.batch_quantity <= 0:
+            continue
+        days_to_expiry = (d.batch_expiry_date - ref_date).days
+        if days_to_expiry <= 0:
+            continue  # Never distribute expired medicines
+
+        for r_idx, r in enumerate(receivers):
+            if d.facility_id == r.facility_id or r.requirement_qty <= 0:
+                continue
+            if d.storage_requirements != r.storage_requirements:
+                continue
+
+            dist_km = haversine_km(d.latitude, d.longitude, r.latitude, r.longitude)
+            transport_days = estimate_transport_days(dist_km)
+            # Ensure medicine remains valid for expected transport + usage period
+            if days_to_expiry <= math.ceil(transport_days) + min_usage_buffer_days:
+                continue
+
+            edges.append((d_idx, r_idx, dist_km, transport_days, days_to_expiry))
+
+    if not edges:
+        return []
+
+    allocations, solver_failed = _ortools_allocate(
+        donors,
+        receivers,
+        edges,
+        weight_transport_cost,
+        weight_unmet_demand,
+        weight_expiry_saving,
+    )
+
+    # Deterministic fallback when OR-Tools is unavailable, cannot start, or the
+    # solver returns INFEASIBLE / non-optimal status.
+    if not allocations and (solver_failed or not ORTOOLS_AVAILABLE):
+        allocations = _greedy_fefo_allocate(donors, receivers, edges)
+
+    # Build rich proposal objects
+    donor_running_stock = {d.facility_id: d.total_usable_stock for d in donors}
+    receiver_running_stock = {r.facility_id: r.usable_stock for r in receivers}
+    plans: List[OptimizedTransferPlan] = []
+
+    for d_idx, r_idx, qty, dist_km, transport_days in allocations:
+        d = donors[d_idx]
+        r = receivers[r_idx]
+
+        d_before = donor_running_stock[d.facility_id]
+        d_after = d_before - qty
+        donor_running_stock[d.facility_id] = d_after
+
+        r_before = receiver_running_stock[r.facility_id]
+        r_after = r_before + qty
+        receiver_running_stock[r.facility_id] = r_after
+
+        days_to_exp = (d.batch_expiry_date - ref_date).days
+        added_days = round(qty / max(0.5, r.daily_demand), 1)
+        priority = "critical" if r.usable_stock <= r.safety_stock * 0.5 else "high"
+
+        plans.append(
+            OptimizedTransferPlan(
+                source_facility_id=d.facility_id,
+                source_facility_name=d.facility_name,
+                destination_facility_id=r.facility_id,
+                destination_facility_name=r.facility_name,
+                batch_id=d.batch_id,
+                batch_number=d.batch_number,
+                batch_expiry_date=d.batch_expiry_date,
+                recommended_quantity=qty,
+                distance_km=dist_km,
+                estimated_transport_days=transport_days,
+                donor_stock_before=d_before,
+                donor_stock_after=d_after,
+                donor_safety_stock=d.safety_stock,
+                receiver_stock_before=r_before,
+                receiver_stock_after=r_after,
+                expiry_validation=f"Valid ({days_to_exp}d remaining; exceeds {transport_days}d transit + {min_usage_buffer_days}d buffer)",
+                expected_benefit=f"Extends receiver coverage by +{added_days} days; preserves donor safety stock ({d_after} >= {d.safety_stock})",
+                validation_status="Validated",
+                reason=(
+                    f"{r.facility_name} faces shortage ({r.usable_stock} units, {r.daily_demand:.1f}/day); "
+                    f"{d.facility_name} holds {d.eligible_surplus} surplus units above safety stock."
+                ),
+                priority=priority,
+            )
+        )
+
+    return plans

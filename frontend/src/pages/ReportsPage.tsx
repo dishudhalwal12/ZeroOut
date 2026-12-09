@@ -1,0 +1,155 @@
+import React, { useEffect, useState } from 'react';
+import { Download } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { api, getErrorMessage } from '../services/api';
+import { AccessibleChart, Button, Card, ErrorBanner, LoadingSpinner, StatCard } from '../components/UI';
+
+interface ReportSummary {
+  risk_counts: Record<string, number>;
+  expiry_counts: Record<string, number>;
+  expiry_units: Record<string, number>;
+  transfers_completed: number;
+  transfers_pending: number;
+  procurement_recommendations_count: number;
+  estimated_total_procurement_cost: number;
+}
+
+export const ReportsPage: React.FC = () => {
+  const [summary, setSummary] = useState<ReportSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .get('/api/reports/summary')
+      .then((res) => setSummary(res.data))
+      .catch((err) => setError(getErrorMessage(err)))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleDownloadCsv = async () => {
+    try {
+      const res = await api.get('/api/reports/export', { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', 'zeroout_intelligence_report.csv');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  };
+
+  if (loading && !summary) return <LoadingSpinner label="Generating network analytics..." />;
+
+  const riskChart = summary
+    ? Object.entries(summary.risk_counts).map(([name, count]) => ({ name, count }))
+    : [];
+  const expiryChart = summary
+    ? Object.entries(summary.expiry_units).map(([name, units]) => ({ name, units }))
+    : [];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Analytics &amp; Reports</h1>
+          <p className="text-sm text-slate-600">
+            Executive supply-chain impact metrics, expiry wastage exposure, and CSV intelligence export
+          </p>
+        </div>
+        <Button onClick={handleDownloadCsv}>
+          <Download className="w-4 h-4" />
+          Export Predictions CSV
+        </Button>
+      </div>
+
+      {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+
+      {summary && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard
+              title="Transfers Completed"
+              value={summary.transfers_completed}
+              icon={<Download className="w-5 h-5" />}
+              accent="green"
+            />
+            <StatCard
+              title="Pending Transfers"
+              value={summary.transfers_pending}
+              icon={<Download className="w-5 h-5" />}
+              accent="amber"
+            />
+            <StatCard
+              title="Procurement Recs"
+              value={summary.procurement_recommendations_count}
+              icon={<Download className="w-5 h-5" />}
+              accent="navy"
+            />
+            <StatCard
+              title="Est. Procurement Budget"
+              value={`₹${summary.estimated_total_procurement_cost.toLocaleString()}`}
+              icon={<Download className="w-5 h-5" />}
+              accent="navy"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card className="p-5">
+              <h2 className="text-sm font-semibold text-slate-800 mb-4">
+                Stockout Risk Breakdown
+              </h2>
+              <AccessibleChart
+                label={'Stockout risk breakdown by level'}
+                heightClass="h-64"
+                summary={riskChart.map((r) => ({ label: r.name, value: r.count }))}
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={riskChart}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                    <YAxis tick={{ fontSize: 12 }} />
+                    <Tooltip />
+                    <Bar dataKey="count" fill="#065f46" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </AccessibleChart>
+            </Card>
+
+            <Card className="p-5">
+              <h2 className="text-sm font-semibold text-slate-800 mb-4">
+                Inventory Units by Expiry Category
+              </h2>
+              <AccessibleChart
+                label={'Inventory units by expiry category'}
+                heightClass="h-64"
+                summary={expiryChart.map((e) => ({ label: e.name, value: e.units }))}
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={expiryChart}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 12 }} />
+                    <Tooltip />
+                    <Bar dataKey="units" fill="#0d9488" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </AccessibleChart>
+            </Card>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
