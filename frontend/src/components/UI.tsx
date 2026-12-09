@@ -55,7 +55,7 @@ export const Button: React.FC<
     primary: 'bg-brand-800 text-white hover:bg-brand-700',
     secondary: 'bg-slate-100 text-slate-800 hover:bg-slate-200',
     danger: 'bg-red-600 text-white hover:bg-red-700',
-    outline: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+    outline: 'border border-slate-500 bg-white text-slate-700 hover:bg-slate-50',
   };
   const sizes: Record<string, string> = {
     sm: 'px-3 py-1.5 text-xs',
@@ -154,7 +154,7 @@ export const EmptyState: React.FC<{ title: string; description: string }> = ({
   title,
   description,
 }) => (
-  <div className="text-center py-12 px-4 border border-dashed border-slate-300 rounded-xl bg-slate-50">
+  <div className="text-center py-12 px-4 border border-dashed border-slate-500 rounded-xl bg-slate-50">
     <p className="text-sm font-semibold text-slate-700">{title}</p>
     <p className="mt-1 text-xs text-slate-600 max-w-md mx-auto">{description}</p>
   </div>
@@ -184,7 +184,7 @@ export const ConfirmDialog: React.FC<{
   const descriptionId = useId();
   // Initial focus lands on the first control (Cancel): pressing Enter can
   // never accidentally confirm a destructive action.
-  useAccessibleDialog(dialogRef, open, onCancel);
+  useAccessibleDialog(dialogRef, open, onCancel, { dismissible: !busy });
 
   if (!open) return null;
 
@@ -192,7 +192,7 @@ export const ConfirmDialog: React.FC<{
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onCancel();
+        if (!busy && event.target === event.currentTarget) onCancel();
       }}
     >
       <div

@@ -98,7 +98,7 @@ export const AssistantPage: React.FC = () => {
             type="button"
             onClick={() => sendQuestion(q)}
             disabled={loading}
-            className="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-300 hover:border-brand-600 hover:bg-brand-50 text-slate-700 transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+            className="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-500 hover:border-brand-600 hover:bg-brand-50 text-slate-700 transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
           >
             <Sparkles className="w-3 h-3 text-brand-700" />
             {q}
@@ -199,7 +199,7 @@ export const AssistantPage: React.FC = () => {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about stockout risks, surplus facilities, expiry, or procurement..."
-            className="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-600 outline-none"
+            className="flex-1 px-3.5 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-600 outline-none"
           />
           <Button type="submit" disabled={loading || !input.trim()}>
             <Send className="w-4 h-4" />

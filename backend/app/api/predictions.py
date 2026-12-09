@@ -130,6 +130,9 @@ def prediction_warmup_status(
     if facility_id is not None:
         pred_q = pred_q.filter(Prediction.facility_id == facility_id)
     status_info["persisted_predictions"] = pred_q.count()
+    if facility_id is not None:
+        # Scoped callers must not see the network-wide worker count.
+        status_info["last_count"] = status_info["persisted_predictions"]
     return status_info
 
 

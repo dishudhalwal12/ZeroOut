@@ -43,6 +43,8 @@ def run_redistribution_analysis(
 @router.get("/recommendations", response_model=List[RedistributionProposalOut])
 def get_redistribution_recommendations(
     medicine_id: Optional[int] = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -54,7 +56,7 @@ def get_redistribution_recommendations(
         )
     if medicine_id is not None:
         q = q.filter(Recommendation.medicine_id == medicine_id)
-    recs = q.order_by(Recommendation.id.desc()).all()
+    recs = q.order_by(Recommendation.id.desc()).offset(offset).limit(limit).all()
 
     ref_date = date.today()
     fac_map, med_map = get_facility_and_medicine_maps(db)

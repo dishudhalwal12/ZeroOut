@@ -3,5 +3,5 @@ set -euo pipefail
 
 pip install -r backend/requirements.txt
 cd frontend
-npm install
+npm ci
 npm run build

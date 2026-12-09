@@ -163,8 +163,9 @@ facility-less-manager case.
 ## 8. Data Integrity
 
 - **Parameterised SQL only** — SQLAlchemy ORM/Core expressions; no string-built SQL.
-- **Atomic stock mutations** — transfer approve/reject/dispatch/receive and PO receive lock the
-  transfer/PO row with `with_for_update()` (enforced on PostgreSQL, no-op on SQLite) and reconcile batches.
+- **Atomic stock mutations** — transfer approve/reject/dispatch/receive, PO receive and
+  procurement-recommendation approve/reject lock the transfer/PO/recommendation row with
+  `with_for_update()` (enforced on PostgreSQL, no-op on SQLite) and reconcile batches.
   Procurement approve/reject only transition from `pending` (otherwise **409 Conflict**).
   Direct transfer creation and dispatch both enforce the solver's rules: batch must survive
   `ceil(transit) + 7d` and its storage must match the medicine's requirement
@@ -178,7 +179,9 @@ facility-less-manager case.
   clean sanitized **422** (`main.py::integrity_error_handler`), never a 500 with driver detail.
 - **Worker status (CWE-209)** — prediction-worker failures log full detail server-side;
   `/api/predictions/status` exposes only the generic string
-  `"Prediction warmup failed; see server logs"`.
+  `"Prediction warmup failed; see server logs"`. Both `persisted_predictions` and
+  `last_count` are facility-scoped for facility-scoped callers (a scoped manager never
+  sees the network-wide worker count).
 
 ## 9. OWASP Top 10 (2021) Mapping
 
@@ -189,7 +192,7 @@ facility-less-manager case.
 | A03 Injection | Pydantic validation + SQLAlchemy parameterisation |
 | A04 Insecure Design | Human-in-the-loop approvals, safety-stock invariants |
 | A05 Security Misconfiguration | Explicit CORS, TrustedHost, CSP, no debug in prod |
-| A06 Vulnerable Components | Lockfile-pinned installs (`package-lock.json`, `npm ci` in CI/Docker/Render); production `npm audit --omit=dev` = **0 vulnerabilities** on the final run (React Router 7 / Zod 4 upgrades); backend direct dependencies exact-pinned cross-platform in `requirements.txt`; `ruff` + `oxlint` gates in CI. Remaining full-audit advisories are dev-toolchain-only (Vite/Vitest transitive packages, not in the production bundle) |
+| A06 Vulnerable Components | Lockfile-pinned installs (`package-lock.json`, `npm ci` in CI/Docker/Render/`build.sh`); production `npm audit --omit=dev` = **0 vulnerabilities** on the final run (exit 0). Full `npm audit` = **2 moderate** entries (exit 1): the `vitest`/`@vitest/coverage-v8` version-range advisories for GHSA-82fw-gwwq-j7x9 on the retained clean non-breaking vitest 3.2.7 line — the resolved `@vitest/mocker` 4.1.12, `tinypool` 2.2.0, `glob` 14.0.9 and `minimatch` 11.0.12 are patched via `package.json` overrides, and vitest 4/5 was rejected after live trials showed its v8 coverage accounting fell to 82.25 % statements and jsdom began reporting uncaught errors to stderr; backend direct dependencies exact-pinned cross-platform in `requirements.txt`; `ruff` + `oxlint` gates in CI. Remaining full-audit advisories are dev-toolchain-only (Vitest packages, not in the production bundle) |
 | A07 Auth Failures | Argon2 + login throttling + inactive-account rejection |
 | A08 Data Integrity Failures | Audit log + reconciliation on every stock mutation |
 | A09 Logging Failures | Server-side `logger.exception`, no client-side detail |

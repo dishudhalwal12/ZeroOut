@@ -151,7 +151,7 @@ export const FacilitiesPage: React.FC = () => {
               placeholder="Facility Name"
               value={form.facility_name}
               onChange={(e) => setForm({ ...form, facility_name: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
             <input
               required
@@ -159,7 +159,7 @@ export const FacilitiesPage: React.FC = () => {
               placeholder="Code (e.g. FAC-M)"
               value={form.facility_code}
               onChange={(e) => setForm({ ...form, facility_code: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
             <input
               required
@@ -167,7 +167,7 @@ export const FacilitiesPage: React.FC = () => {
               placeholder="Type (e.g. District Hospital)"
               value={form.facility_type}
               onChange={(e) => setForm({ ...form, facility_type: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
             <input
               required
@@ -175,7 +175,7 @@ export const FacilitiesPage: React.FC = () => {
               placeholder="Address"
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg sm:col-span-2"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg sm:col-span-2"
             />
             <input
               type="number"
@@ -185,7 +185,7 @@ export const FacilitiesPage: React.FC = () => {
               placeholder="Latitude"
               value={form.latitude}
               onChange={(e) => setForm({ ...form, latitude: Number(e.target.value) })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
             <input
               type="number"
@@ -195,7 +195,7 @@ export const FacilitiesPage: React.FC = () => {
               placeholder="Longitude"
               value={form.longitude}
               onChange={(e) => setForm({ ...form, longitude: Number(e.target.value) })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
             <input
               type="number"
@@ -204,7 +204,7 @@ export const FacilitiesPage: React.FC = () => {
               placeholder="Storage Capacity"
               value={form.minimum_storage_capacity}
               onChange={(e) => setForm({ ...form, minimum_storage_capacity: Number(e.target.value) })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
             <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
               <Button type="submit">Save Facility</Button>
@@ -224,7 +224,7 @@ export const FacilitiesPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search facilities by name, code, or city..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg"
           />
         </div>
       </Card>

@@ -152,7 +152,7 @@ export const RedistributionPage: React.FC = () => {
             max={90}
             value={planningDays}
             onChange={(e) => setPlanningDays(Number(e.target.value))}
-            className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+            className="w-full px-3 py-1.5 text-sm border border-slate-500 rounded-lg bg-white"
           />
         </div>
         <div>
@@ -165,7 +165,7 @@ export const RedistributionPage: React.FC = () => {
             max={50}
             value={weightUnmet}
             onChange={(e) => setWeightUnmet(Number(e.target.value))}
-            className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+            className="w-full px-3 py-1.5 text-sm border border-slate-500 rounded-lg bg-white"
           />
         </div>
         <div>
@@ -178,7 +178,7 @@ export const RedistributionPage: React.FC = () => {
             max={20}
             value={weightTransport}
             onChange={(e) => setWeightTransport(Number(e.target.value))}
-            className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+            className="w-full px-3 py-1.5 text-sm border border-slate-500 rounded-lg bg-white"
           />
         </div>
       </Card>

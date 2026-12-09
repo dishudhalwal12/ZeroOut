@@ -11,9 +11,12 @@ export function useAccessibleDialog(
   dialogRef: React.RefObject<HTMLDivElement | null>,
   active: boolean,
   onClose: () => void,
+  options?: { dismissible?: boolean },
 ): void {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const dismissibleRef = useRef(options?.dismissible !== false);
+  dismissibleRef.current = options?.dismissible !== false;
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -33,7 +36,7 @@ export function useAccessibleDialog(
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onCloseRef.current();
+        if (dismissibleRef.current) onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab') return;

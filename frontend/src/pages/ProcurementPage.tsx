@@ -146,7 +146,7 @@ export const ProcurementPage: React.FC = () => {
             aria-label="Default supplier for PO"
             value={selectedSupplierId}
             onChange={(e) => setSelectedSupplierId(Number(e.target.value))}
-            className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+            className="px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
           >
             {suppliers.map((s) => (
               <option key={s.id} value={s.id}>
@@ -158,7 +158,7 @@ export const ProcurementPage: React.FC = () => {
             aria-label="Planning period days"
             value={planningDays}
             onChange={(e) => setPlanningDays(Number(e.target.value))}
-            className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+            className="px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
           >
             <option value={14}>14-Day Horizon</option>
             <option value={30}>30-Day Horizon</option>

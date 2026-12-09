@@ -53,7 +53,14 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-brand-900 via-brand-800 to-slate-900 flex items-center justify-center p-4">
-      <Card className="w-full max-w-md p-8 shadow-xl">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-brand-800 focus:text-white focus:rounded-lg focus:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+      >
+        Skip to main content
+      </a>
+      <main id="main-content" className="flex w-full max-w-md justify-center">
+        <Card className="w-full p-8 shadow-xl">
         <div className="flex items-center gap-3 mb-6">
           <div className="w-10 h-10 rounded-xl bg-brand-800 text-white flex items-center justify-center">
             <FlaskConical className="w-6 h-6" />
@@ -83,7 +90,7 @@ export const LoginPage: React.FC = () => {
                 id="email"
                 type="email"
                 {...register('email')}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-600 focus:border-brand-600 outline-none"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-600 focus:border-brand-600 outline-none"
                 placeholder="network@zeroout.ai"
               />
             </div>
@@ -102,7 +109,7 @@ export const LoginPage: React.FC = () => {
                 id="password"
                 type="password"
                 {...register('password')}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-600 focus:border-brand-600 outline-none"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-600 focus:border-brand-600 outline-none"
                 placeholder="••••••••"
               />
             </div>
@@ -134,7 +141,8 @@ export const LoginPage: React.FC = () => {
             ))}
           </div>
         </div>
-      </Card>
+        </Card>
+      </main>
     </div>
   );
 };

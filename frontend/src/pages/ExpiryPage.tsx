@@ -175,7 +175,7 @@ export const ExpiryPage: React.FC = () => {
               aria-label="Select Facility and Medicine"
               value={batchForm.inventory_id}
               onChange={(e) => setBatchForm({ ...batchForm, inventory_id: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
             >
               <option value="">Select Facility &amp; Medicine...</option>
               {inventories.map((inv) => (
@@ -190,7 +190,7 @@ export const ExpiryPage: React.FC = () => {
               placeholder="Batch Number (e.g. BATCH-2026-01)"
               value={batchForm.batch_number}
               onChange={(e) => setBatchForm({ ...batchForm, batch_number: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
             <input
               type="number"
@@ -200,7 +200,7 @@ export const ExpiryPage: React.FC = () => {
               placeholder="Quantity"
               value={batchForm.quantity}
               onChange={(e) => setBatchForm({ ...batchForm, quantity: Number(e.target.value) })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
             <input
               type="date"
@@ -208,7 +208,7 @@ export const ExpiryPage: React.FC = () => {
               aria-label="Batch Expiry Date"
               value={batchForm.expiry_date}
               onChange={(e) => setBatchForm({ ...batchForm, expiry_date: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
             <input
               required
@@ -216,7 +216,7 @@ export const ExpiryPage: React.FC = () => {
               placeholder="Storage Requirements"
               value={batchForm.storage_requirements}
               onChange={(e) => setBatchForm({ ...batchForm, storage_requirements: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
             <div className="flex gap-2">
               <Button type="submit">Save Batch</Button>
@@ -272,14 +272,14 @@ export const ExpiryPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search batch number, medicine, or facility..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg"
           />
         </div>
         <select
           aria-label="Filter by expiry category"
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+          className="px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
         >
           <option value="">All At-Risk Categories</option>
           <option value="Expired">Expired</option>

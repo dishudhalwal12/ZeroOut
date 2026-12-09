@@ -98,6 +98,8 @@ def run_procurement_analysis(
 @router.get("/api/procurement/recommendations", response_model=List[ProcurementRecommendationOut])
 def list_procurement_recommendations(
     facility_id: Optional[int] = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -105,7 +107,7 @@ def list_procurement_recommendations(
     q = db.query(Recommendation).filter(Recommendation.recommendation_type == "procurement")
     if facility_id is not None:
         q = q.filter(Recommendation.facility_id == facility_id)
-    recs = q.order_by(Recommendation.id.desc()).all()
+    recs = q.order_by(Recommendation.id.desc()).offset(offset).limit(limit).all()
     lt = get_average_lead_time(db)
     fac_map, med_map = get_facility_and_medicine_maps(db)
     return [_serialize_proc_rec(r, lt, fac_map, med_map) for r in recs]
@@ -117,10 +119,15 @@ def approve_procurement_rec(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER])),
 ):
-    rec = db.query(Recommendation).filter(
-        Recommendation.id == rec_id,
-        Recommendation.recommendation_type == "procurement",
-    ).first()
+    rec = (
+        db.query(Recommendation)
+        .filter(
+            Recommendation.id == rec_id,
+            Recommendation.recommendation_type == "procurement",
+        )
+        .with_for_update()
+        .first()
+    )
     if not rec:
         raise HTTPException(status_code=404, detail="Procurement recommendation not found")
     if rec.status != "pending":
@@ -139,10 +146,15 @@ def reject_procurement_rec(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER])),
 ):
-    rec = db.query(Recommendation).filter(
-        Recommendation.id == rec_id,
-        Recommendation.recommendation_type == "procurement",
-    ).first()
+    rec = (
+        db.query(Recommendation)
+        .filter(
+            Recommendation.id == rec_id,
+            Recommendation.recommendation_type == "procurement",
+        )
+        .with_for_update()
+        .first()
+    )
     if not rec:
         raise HTTPException(status_code=404, detail="Procurement recommendation not found")
     if rec.status != "pending":

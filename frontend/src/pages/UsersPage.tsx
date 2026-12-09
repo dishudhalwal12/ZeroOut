@@ -85,7 +85,7 @@ export const UsersPage: React.FC = () => {
               placeholder="Full Name"
               value={form.full_name}
               onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
             <input
               required
@@ -94,7 +94,7 @@ export const UsersPage: React.FC = () => {
               placeholder="Email"
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
             <input
               required
@@ -104,13 +104,13 @@ export const UsersPage: React.FC = () => {
               placeholder="Password (min 8 chars)"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
             <select
               aria-label="User Role"
               value={form.role}
               onChange={(e) => setForm({ ...form, role: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
             >
               <option value="System Administrator">System Administrator</option>
               <option value="Network Administrator">Network Administrator</option>

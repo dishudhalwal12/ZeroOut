@@ -128,14 +128,14 @@ export const PredictionsPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search facility or medicine..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-600 outline-none"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-600 outline-none"
           />
         </div>
         <select
           aria-label="Filter by risk level"
           value={riskFilter}
           onChange={(e) => setRiskFilter(e.target.value)}
-          className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+          className="px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
         >
           <option value="">All Risk Levels</option>
           <option value="Critical">Critical</option>

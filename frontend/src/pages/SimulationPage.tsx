@@ -102,7 +102,7 @@ export const SimulationPage: React.FC = () => {
             <select aria-label="Select facility for simulation"
               value={facilityId}
               onChange={(e) => setFacilityId(Number(e.target.value))}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
             >
               {facilities.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -117,7 +117,7 @@ export const SimulationPage: React.FC = () => {
             <select aria-label="Select medicine for simulation"
               value={medicineId}
               onChange={(e) => setMedicineId(Number(e.target.value))}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
             >
               {medicines.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -152,7 +152,7 @@ export const SimulationPage: React.FC = () => {
               value={inventoryOverride}
               onChange={(e) => setInventoryOverride(e.target.value)}
               placeholder="Use live DB stock"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
           </div>
 
@@ -167,7 +167,7 @@ export const SimulationPage: React.FC = () => {
               value={leadTimeOverride}
               onChange={(e) => setLeadTimeOverride(e.target.value)}
               placeholder="Use avg supplier lead time"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
           </div>
 
@@ -181,7 +181,7 @@ export const SimulationPage: React.FC = () => {
               value={safetyOverride}
               onChange={(e) => setSafetyOverride(e.target.value)}
               placeholder="Use medicine safety stock"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
           </div>
 
@@ -195,7 +195,7 @@ export const SimulationPage: React.FC = () => {
               max={365}
               value={expiryShift}
               onChange={(e) => setExpiryShift(Number(e.target.value))}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg"
             />
           </div>
         </div>

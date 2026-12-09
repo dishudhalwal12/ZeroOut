@@ -31,8 +31,7 @@
     ],
     "ml": [
       "scikit-learn",
-      "NumPy",
-      "Pandas"
+      "NumPy"
     ],
     "optimization": [
       "Google OR-Tools CBC (with deterministic FEFO fallback)"
@@ -50,31 +49,34 @@
     "ai_decision_intelligence_grounded_evidence"
   ],
   "verification": {
-    "backend_tests_passed": 156,
+    "backend_tests_passed": 174,
     "backend_tests_failed": 0,
-    "backend_coverage_percent": 96.86,
-    "backend_statements": 2902,
-    "backend_statements_missed": 91,
-    "frontend_tests_passed": 59,
+    "backend_coverage_percent": 98.28,
+    "backend_statements": 2904,
+    "backend_statements_missed": 50,
+    "frontend_tests_passed": 74,
     "frontend_tests_failed": 0,
-    "frontend_coverage_percent": 96.82,
-    "frontend_branch_coverage_percent": 80.18,
-    "total_tests_passed": 215,
+    "frontend_coverage_percent": 99.01,
+    "frontend_branch_coverage_percent": 89.78,
+    "frontend_functions_coverage_percent": 81.12,
+    "total_tests_passed": 248,
     "typescript_errors": 0,
     "ruff_errors": 0,
     "oxlint_errors": 0,
     "oxlint_warnings": 0,
     "measured_at_commit": "see git log -1",
-    "frontend_js_gzip_total_kb": 279.97,
-    "backend_branch_coverage_percent": 87.68,
-    "backend_branches": 698,
-    "backend_branches_partial": 86,
-    "backend_combined_coverage_percent": 95.08,
+    "frontend_js_gzip_total_kb": 280.15,
+    "backend_branch_coverage_percent": 91.71,
+    "backend_branches": 700,
+    "backend_branches_partial": 58,
+    "backend_combined_coverage_percent": 97.00,
     "production_build_vite_ms_last_run": 1020,
-    "production_build_wall_seconds_last_run": 1.93,
-    "frontend_js_gzip_bytes": 279974,
+    "production_build_wall_seconds_last_run": 1.97,
+    "frontend_js_gzip_bytes": 280150,
     "frontend_js_chunks": 19,
-    "npm_audit_production_vulnerabilities": 0
+    "npm_audit_production_vulnerabilities": 0,
+    "npm_audit_full_vulnerabilities": 2,
+    "npm_audit_full_severity": "2 moderate (vitest/@vitest/coverage-v8 version-range entries; resolved @vitest/mocker, tinypool, glob and minimatch are patched via package.json overrides)"
   },
   "evidence_documents": {
     "problem_alignment": "PROBLEM_ALIGNMENT.md",
@@ -134,7 +136,10 @@
     "integrity_error_to_422": true,
     "production_docs_disabled": true,
     "transfer_row_locks": true,
+    "procurement_row_locks": true,
     "procurement_state_guards_409": true,
+    "scoped_prediction_status_last_count": true,
+    "bounded_recommendation_lists": true,
     "direct_transfer_transit_buffer_and_storage_enforced": true,
     "gemini_grounding_guard": "numeric post-generation verification with deterministic fallback"
   },
@@ -152,9 +157,14 @@
     "error_boundary": true,
     "dark_sidebar_contrast_ratio": "8.57:1",
     "dark_pairing_floor_ratio": "5.18:1",
+    "input_border_contrast_ratio": "4.76:1",
+    "sign_out_hover_contrast_ratio": "5.48:1",
+    "dark_focus_ring_contrast_ratio": "6.38:1",
+    "login_main_landmark": true,
     "shared_dialog_hook": true,
     "confirm_dialog_focuses_cancel_first": true,
-    "confirm_dialog_busy_disabled": true
+    "confirm_dialog_busy_disabled": true,
+    "confirm_dialog_busy_dismissal_guarded": true
   },
   "data": {
     "simulated": true,

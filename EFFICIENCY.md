@@ -50,8 +50,8 @@ Forest, Gradient Boosting) using a chronological 80/20 holdout. Measured cost pe
 facility-medicine pair with 60 days of history:
 
 ```
-python -c "…forecast_daily_demand(series)…"   →   3.88 ms / pair (measured)
-extrapolated for the seeded 356 inventory pairs →   ≈ 1.38 s
+python -c "…forecast_daily_demand(series)…"   →   3.76 ms / pair (measured, final run)
+extrapolated for the seeded 356 inventory pairs →   ≈ 1.34 s
 ```
 
 Forecasting runs in a bounded background worker at startup
@@ -66,7 +66,7 @@ training.
 | Eager loading | `joinedload` on every relationship serialized in a list response |
 | Aggregate SQL | `func.sum` / `func.count` / `case()` instead of Python-side aggregation for dashboard KPIs |
 | Expiry projection cache | 10-second in-memory TTL keyed by `facility_id`, invalidated **explicitly** on batch/inventory CRUD, every transfer step, PO receipt, `run_predictions` (demand inputs changed), facility/medicine update-or-delete, and demo reseed |
-| Bounded list endpoints | `GET /api/batches`, `/api/inventory`, `/api/transfers` accept `limit` (default 200, max 1000) + `offset` (default 0); the UI requests `?limit=1000` where completeness matters |
+| Bounded list endpoints | `GET /api/batches`, `/api/inventory`, `/api/transfers`, `/api/procurement/recommendations` and `/api/redistribution/recommendations` accept `limit` (default 200, max 1000) + `offset` (default 0); `GET /api/predictions` accepts `limit` (default 500, max 2000); the UI requests `?limit=1000` where completeness matters |
 | Dashboard aggregates | Summary KPIs use grouped `GROUP BY` queries (risk level, recommendation type/status, transfer status) instead of sequential single-status `COUNT(*)` queries (`dashboard.py`) |
 
 ### Expiry overview caching
@@ -100,12 +100,12 @@ initial shell ships only the layout, auth context, UI primitives and login page.
 | Chunk | Raw | Gzip (Vite build output, final run) |
 |---|---|---|
 | `charts` (Recharts) | 446.80 kB | 118.43 kB |
-| `index` (app shell + shared, incl. ErrorBoundary) | 206.50 kB | 68.05 kB |
+| `index` (app shell + shared, incl. ErrorBoundary) | 207.43 kB | 68.23 kB |
 | `react-vendor` | 180.16 kB | 59.37 kB |
 | `icons` (lucide, tree-shaken) | 11.08 kB | 4.05 kB |
-| `index` CSS | 22.73 kB | 4.88 kB |
+| `index` CSS | 22.86 kB | 4.91 kB |
 | per-page chunks (15) | 2.12 – 9.68 kB | 0.92 – 3.11 kB |
-| **Total JS (19 chunks, gzip)** | | **279.97 kB** |
+| **Total JS (19 chunks, gzip)** | | **280.15 kB** (sum of Vite’s per-chunk gzip figures) |
 
 Recharts is isolated in its own chunk and is only downloaded by the three pages that
 render charts (Dashboard, Reports, Facilities).
@@ -114,7 +114,7 @@ render charts (Dashboard, Reports, Facilities).
 - Dashboard issues its six reads with a single `Promise.all` — one round trip instead of six serial awaits.
 - `useCallback` memoises the loader so filter changes do not re-create handlers.
 - Tables render from already-derived arrays; no per-row API calls.
-- Production build on the final verification run: **Vite phase 1.02 s; full `npm run build` (`tsc && vite build`) wall 1.93 s**.
+- Production build on the final verification run: **Vite phase 1.02 s; full `npm run build` (`tsc && vite build`) wall 1.97 s**.
 - `index.html` is served `Cache-Control: no-cache, no-store, must-revalidate` while hashed `/assets/*` chunks are `immutable` for 1 year (`main.py::add_cache_headers`), so a redeploy can never strand a cached shell on vanished chunks; the `ErrorBoundary` is the second line of defence.
 
 ## 4. Resource Footprint
@@ -122,6 +122,6 @@ render charts (Dashboard, Reports, Facilities).
 | Resource | Value |
 |---|---|
 | Repository (incl. `.git`) | **< 2.2 MB** |
-| Frontend JS shipped (gzip, all 19 chunks) | 279.97 kB (independently gzipped total 279,974 bytes) |
-| Backend runtime deps | FastAPI, SQLAlchemy, OR-Tools, scikit-learn, NumPy, Pandas |
+| Frontend JS shipped (gzip, all 19 chunks) | 280.15 kB (sum of Vite’s per-chunk gzip figures = 280,150 bytes at Vite’s rounded precision) |
+| Backend runtime deps | FastAPI, SQLAlchemy, OR-Tools, scikit-learn, NumPy |
 | Background threads | exactly one bounded warmup worker, joined on shutdown (`prediction_worker.shutdown(timeout=2.0)`) |

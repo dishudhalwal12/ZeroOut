@@ -83,7 +83,7 @@ export const InventoryPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by facility, medicine, or code..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg"
           />
         </div>
       </Card>
@@ -125,7 +125,7 @@ export const InventoryPage: React.FC = () => {
                             min={0}
                             value={editTotal}
                             onChange={(e) => setEditTotal(Number(e.target.value))}
-                            className="w-20 px-2 py-1 border border-slate-300 rounded"
+                            className="w-20 px-2 py-1 border border-slate-500 rounded"
                           />
                         ) : (
                           r.total_quantity
