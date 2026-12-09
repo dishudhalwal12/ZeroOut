@@ -72,7 +72,7 @@ interface RecentAuditLog {
 const RISK_COLORS: Record<string, string> = {
   Critical: '#dc2626',
   High: '#0d9488',
-  Medium: '#0d9488',
+  Medium: '#b45309',
   Low: '#059669',
 };
 

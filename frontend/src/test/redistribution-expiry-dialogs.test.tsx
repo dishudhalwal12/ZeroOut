@@ -233,7 +233,7 @@ const EXPIRY_ROWS = [
     expected_consumed_before_expiry: 20,
     quantity_at_risk: 0,
     recommended_action: 'PRIORITIZE_FEFO_DISPENSE',
-    action_rationale: 'Batch enters the 45-day window and is projected to clear.',
+    action_rationale: 'Batch is in the 16–45 day approaching-expiry window with 30 day(s) remaining; monitor demand and prioritize FEFO rotation.',
     demand_source: 'prediction',
     storage_requirements: 'Room Temperature (15-25C)',
   },

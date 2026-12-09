@@ -221,6 +221,15 @@ def test_action_prioritize_fefo_for_approaching_window():
     assert action == ACTION_PRIORITIZE_FEFO
 
 
+def test_action_approaching_window_wording_for_clearing_batch():
+    action, rationale = recommend_expiry_action(30, 100, 0)
+    assert action == ACTION_PRIORITIZE_FEFO
+    assert rationale == (
+        "Batch is in the 16–45 day approaching-expiry window with 30 day(s) "
+        "remaining; monitor demand and prioritize FEFO rotation."
+    )
+
+
 def test_action_reduce_reorder_for_safe_batch_with_wastage():
     action, rationale = recommend_expiry_action(200, 500, 90)
     assert action == ACTION_REDUCE_REORDER

@@ -160,6 +160,7 @@ fails the build if a `.env` or SQLite database ever appears in the repository ro
 | `POST /api/predictions/run` | 10/min | ML retrain over up to 356 facility-medicine pairs |
 | `POST /api/redistribution/analyze` | 5/min | MIP solve + pending-recommendation rewrite |
 | `POST /api/procurement/analyze` | 10/min | network procurement recomputation |
+| `POST /api/simulation/run` | 10/min | what-if simulation recomputation |
 
 Proof: `test_rate_limiter_registry_covers_sensitive_routes` (all six registered) and
 `test_login_rate_limit_returns_429` (real 429 after the 15th attempt).

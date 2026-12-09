@@ -75,8 +75,8 @@ def recommend_expiry_action(
             )
         return (
             ACTION_PRIORITIZE_FEFO,
-            f"Batch enters the 45-day window in {days_remaining} day(s) and is projected to "
-            "clear. Keep it at the front of the dispensing queue.",
+            f"Batch is in the 16–45 day approaching-expiry window with {days_remaining} day(s) "
+            "remaining; monitor demand and prioritize FEFO rotation.",
         )
     if quantity_at_risk > 0:
         return (

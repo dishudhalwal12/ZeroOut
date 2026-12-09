@@ -67,6 +67,10 @@ describe('palette contrast (>= 4.5:1 for claimed pairings)', () => {
     expect(contrastRatio(EMERALD_300, scaleHex('brand', '800'))).toBeGreaterThanOrEqual(3);
   });
 
+  it('Medium risk chart fill amber-700 #b45309 meets AA on white (>= 4.5:1)', () => {
+    expect(contrastRatio('#b45309', WHITE)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('input border slate-500 and muted text slate-600 meet AA on white', () => {
     expect(contrastRatio(SLATE_500, WHITE)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(SLATE_600, WHITE)).toBeGreaterThanOrEqual(4.5);

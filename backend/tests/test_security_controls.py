@@ -157,6 +157,7 @@ def test_rate_limiter_registry_covers_sensitive_routes():
     assert registered["app.api.predictions.trigger_predictions"] == ["10 per 1 minute"]
     assert registered["app.api.redistribution.run_redistribution_analysis"] == ["5 per 1 minute"]
     assert registered["app.api.procurement.run_procurement_analysis"] == ["10 per 1 minute"]
+    assert registered["app.api.simulation.simulate_scenario"] == ["10 per 1 minute"]
 
 
 def test_login_rate_limit_returns_429(client: TestClient, rate_limiter_enabled):

@@ -88,8 +88,8 @@ backend/app/services/expiry_service.py
 
 `get_expiry_overview()` joins all batches with `joinedload` twice (facility + medicine);
 on a dashboard that loads summary, risk distribution, and activity in parallel this is
-the heaviest read. The version-keyed cache removes that repeat cost while atomic version bumps on every mutation keep correctness
-keeps correctness on every write path that can change batches, quantities, names, or the
+the heaviest read. The version-keyed cache removes that repeat cost while atomic version bumps on every mutation
+keep correctness on every write path that can change batches, quantities, names, or the
 demand map:
 
 Proof: `tests/test_api_features.py::test_batch_create_update_delete_invalidates_expiry_cache`
@@ -115,7 +115,7 @@ initial shell ships only the layout, auth context, UI primitives and login page.
 | `icons` (lucide, tree-shaken) | 11.08 kB | 4.05 kB |
 | `index` CSS | 23.92 kB | 5.10 kB |
 | per-page chunks (14 lazy pages + icons) | 2.16 – 11.08 kB | 0.94 – 4.05 kB |
-| **Total JS (19 chunks)** | | **292,723 bytes gzip** (measured with `gzip -c` over `dist/assets/*.js` on the final build; ≈285.9 KiB) |
+| **Total JS (19 chunks)** | | **292,736 bytes gzip** (measured with `gzip -c dist/assets/*.js | wc -c` on the final build) |
 
 Recharts is isolated in its own chunk and is only downloaded by the three pages that
 render charts (Dashboard, Reports, Facilities).
@@ -125,14 +125,14 @@ render charts (Dashboard, Reports, Facilities).
 - Predictions, Alerts, Reports and Users pages load through `useQueryResource` (TanStack Query): AbortController signals on every fetch, request deduplication by query key, and explicit cache invalidation on mutations.
 - `useCallback` memoises the loader so filter changes do not re-create handlers.
 - Tables render from already-derived arrays; no per-row API calls.
-- Production build on the final verification run: **Vite phase 1.18 s; full `npm run build` (`tsc && vite build`) wall 2.33 s; 0 bytes of stderr**.
+- Production build on the final verification run: **Vite phase 1.19 s; full `npm run build` (`tsc && vite build`) wall 2.38 s; 0 bytes of stderr**.
 - `index.html` is served `Cache-Control: no-cache, no-store, must-revalidate` while hashed `/assets/*` chunks are `immutable` for 1 year (`main.py::add_cache_headers`), so a redeploy can never strand a cached shell on vanished chunks; the `ErrorBoundary` is the second line of defence.
 
 ## 4. Resource Footprint
 
 | Resource | Value |
 |---|---|
-| Repository (incl. `.git`) | **< 3 MB** (2,492,293 bytes measured pre-commit for this change set: 1,179,412 tracked + 1,312,881 `.git`; CI hygiene job enforces < 10 MB on a fresh clone) |
-| Frontend JS shipped (gzip, all 19 chunks) | 292,723 bytes (measured `gzip -c` total over `dist/assets/*.js`, ≈285.9 KiB) |
+| Repository (incl. `.git`) | **< 3 MB** (2,594,635 bytes measured pre-commit for this change set: 1,197,431 tracked + 1,397,204 `.git`; CI hygiene job enforces < 10 MB on a fresh clone) |
+| Frontend JS shipped (gzip, all 19 chunks) | 292,736 bytes (measured `gzip -c dist/assets/*.js | wc -c` on the final build) |
 | Backend runtime deps | FastAPI, SQLAlchemy, OR-Tools, scikit-learn, NumPy |
 | Background threads | exactly one bounded warmup worker, joined on shutdown (`prediction_worker.shutdown(timeout=2.0)`) |

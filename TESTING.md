@@ -9,23 +9,23 @@ repository, at the commit being evaluated.
 
 | Suite | Command | Result | Coverage |
 |---|---|---|---|
-| Backend (pytest) | `cd backend && pytest -v --cov=app --cov-branch` | **244 passed, 0 failed, 2 skipped** (82.97 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **96.64 %** statements (3,903 stmts, 131 missed) / **88.87 %** branches (970 branches, 108 partial); combined 95 % |
-| Frontend (vitest) | `cd frontend && npm run test:coverage` | **100 passed, 0 failed** (9 files, zero stderr) | **97.99 %** statements / **87.41 %** branches / **76.47 %** funcs |
+| Backend (pytest) | `cd backend && PYTHONDONTWRITEBYTECODE=1 pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml` | **245 passed, 0 failed, 2 skipped** (80.83 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **96.62 %** statements (`coverage.xml`: 3,773 lines covered / 3,905 valid, line-rate 0.9662, 132 missed) / **86.39 %** branches (`coverage.xml`: 838 branches covered / 970 valid, branch-rate 0.8639); combined 95 % |
+| Frontend (vitest) | `cd frontend && npm run test:coverage` | **123 passed, 0 failed** (10 files, zero stderr) | **98.88 %** statements / **91.18 %** branches / **77.82 %** funcs |
 | Backend lint | `cd backend && ruff check app tests` | **All checks passed** (0 errors) | — |
 | Backend type check | `cd backend && mypy app` | **Success: no issues found in 64 source files** (strict: `disallow_untyped_defs`, `check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `warn_unused_ignores`; config in `backend/pyproject.toml`) | — |
 | Frontend lint | `cd frontend && npm run lint` (oxlint) | **0 errors, 0 warnings** (exit 0) | — |
 | Type check | `cd frontend && npx tsc --noEmit` | **0 errors** (strict + `noUnusedLocals` + `noUnusedParameters`) | — |
-| Production build | `cd frontend && npm run build` | **✓ Vite phase 1.18 s; full `tsc && vite build` wall 2.33 s; 0 bytes of stderr** (two upstream zod comment-position notices filtered in `vite.config.ts`); 19 JS chunks, 292,723 gzip bytes measured | — |
+| Production build | `cd frontend && npm run build` | **✓ Vite phase 1.19 s; full `tsc && vite build` wall 2.38 s; 0 bytes of stderr** (two upstream zod comment-position notices filtered in `vite.config.ts`); 19 JS chunks, 292,736 gzip bytes (`gzip -c dist/assets/*.js | wc -c`) | — |
 | Playwright E2E | `npx playwright test` (repo root) | **2 passed** (Chromium, local run: full workflow with API-verified stock increases + real-browser axe audit incl. color-contrast) | — |
 | PostgreSQL CI job | `alembic upgrade head` + `alembic check` + `pytest tests/test_postgres_integration.py` (CI service `postgres:16-alpine`) | **2 passed** against local PostgreSQL 16 (Docker) with `TEST_DATABASE_URL` (schema/rollback + concurrent-transfer lock); locally skipped without the env var (2 skipped above) | — |
 | Dependencies audit | `npm audit --omit=dev` / `npm audit` | **Production: 0 vulnerabilities (exit 0). Full: 2 moderate (exit 1)** — the `vitest`/`@vitest/coverage-v8` version-range entries for GHSA-82fw-gwwq-j7x9; resolved `@vitest/mocker` (4.1.12), `tinypool` (2.2.0), `glob` (14.0.9) and `minimatch` (11.0.12) are patched via `package.json` overrides on the clean non-breaking vitest 3.2.7 line (vitest 4/5 changed v8 statement accounting to 82.25 % and introduced jsdom uncaught-error reporting, so 3.2.7 + overrides is retained) | — |
-| **Total automated tests** | | **344 passed locally** (244 backend + 100 frontend), plus 2 PostgreSQL-gated tests (passing with `TEST_DATABASE_URL`) and 2 Playwright E2E tests in their own harness | |
+| **Total automated tests** | | **368 passed locally** (245 backend + 123 frontend), plus 2 PostgreSQL-gated tests (passing with `TEST_DATABASE_URL`) and 2 Playwright E2E tests in their own harness | |
 
-## 2. Backend Suite (246 collected: 244 passed + 2 PostgreSQL-gated skips locally)
+## 2. Backend Suite (247 collected: 245 passed + 2 PostgreSQL-gated skips locally)
 
 | File | Tests | What it proves |
 |---|---|---|
-| `tests/test_algorithm_edge_cases.py` | 43 (49 collected with parametrisation) | DOS/ROP edge cases (zero stock, zero demand, negative input), every risk tier, critical-medicine bonus, stockout projection with/without incoming POs, FEFO ordering, all five expiry actions, OR-Tools fallback on `INFEASIBLE` **and** on unavailability, greedy determinism, storage/expiry/same-facility exclusions, procurement math |
+| `tests/test_algorithm_edge_cases.py` | 44 (50 collected with parametrisation) | DOS/ROP edge cases (zero stock, zero demand, negative input), every risk tier, critical-medicine bonus, stockout projection with/without incoming POs, FEFO ordering, all five expiry actions, OR-Tools fallback on `INFEASIBLE` **and** on unavailability, greedy determinism, storage/expiry/same-facility exclusions, procurement math |
 | `tests/test_api_features.py` | 17 | Dashboard KPIs, prediction run + risk filter, redistribution proposals, procurement approve, simulation deltas, batch CRUD **with cache-invalidation proof**, consumption history, CSV export, alert resolution, audit log, admin-only user management, facility scoping, unauthenticated rejection |
 | `tests/test_security_controls.py` | 17 | Security headers on success **and** error responses, CSP scoping, HSTS production-only, path-traversal unit + HTTP (`%2e%2e%2f`), cross-facility transfer **403**, CWE-209 health sanitisation, rate-limiter registry (15/20/3/10/5/10 per minute), real **429** on the 16th login, expiry `recommended_action` exposure, grounded assistant evidence, deterministic fallback, admin reset RBAC, no secrets/databases in the repo |
 | `tests/test_assistant_and_crud.py` | 10 | All six deterministic assistant intents (expiry, redistribution, procurement, surge, default-with-WHY, empty-state), medicine CRUD, invalid-payload 422, facility CRUD, inventory reserved-quantity update |
@@ -44,7 +44,7 @@ repository, at the commit being evaluated.
 | `tests/test_hardening.py` | 7 | Production reset-demo -> 403 with users untouched, CSV formula-cell escaping (`= + - @ \t \r`), procurement officer cannot mutate inventory (403), dashboard activity audit logs hidden from facility managers, redistribution weights reject inf/NaN, simulation donor rule (MED-Y no donor / MED-X FAC-B donor), zero-demand prediction `days_of_stock is None` |
 | `tests/test_trusted_hosts.py` | 2 | `render.yaml` declares `TRUSTED_HOSTS` + `ADMIN_*`; production `TrustedHostMiddleware` accepts listed host (200 `/health`) and rejects untrusted host (400) |
 
-### Coverage by module (backend, combined 95 % — 3,903 statements / 131 missed = 96.64 %; 970 branches / 108 partial = 88.87 %)
+### Coverage by module (backend, combined 95 % — authoritative `coverage.xml` root: 3,773/3,905 lines = 96.62 %, 838/970 branches = 86.39 %)
 
 Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `frontend/dist` present, as in a fresh clone), per-module combined `Cover`:
 
@@ -61,7 +61,7 @@ Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `fron
 | `app/api/transfers.py` | 100 % | `app/core/config.py` | 100 % |
 | `app/core/permissions.py` | 89 % | `app/core/security.py` | 98 % |
 | `app/database/base.py` | 100 % | `app/database/session.py` | 96 % |
-| `app/main.py` | 87 % | `app/ml/forecasting.py` | 95 % |
+| `app/main.py` | 86 % | `app/ml/forecasting.py` | 95 % |
 | `app/models/models.py` | 100 % | `app/schemas/assistant.py` | 100 % |
 | `app/schemas/auth.py` | 96 % | `app/schemas/facilities.py` | 100 % |
 | `app/schemas/inventory.py` | 100 % | `app/schemas/medicines.py` | 100 % |
@@ -80,7 +80,7 @@ Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `fron
 
 Statement/branch detail per module is printed by `pytest --cov-branch --cov-report=term-missing` (e.g. `services/predictions_service.py` 92 stmts / 2 missed, 30 branches / 2 partial). The uncovered remainder is concentrated in the cookie/refresh/logout branches of `api/auth.py`, the async-dispatch branch of `api/predictions.py`, worker queue bookkeeping, and the Gemini HTTP-error branches of `services/assistant/engine.py`.
 
-## 3. Frontend Suite (100 tests)
+## 3. Frontend Suite (123 tests)
 
 | File | Tests | What it proves |
 |---|---|---|
@@ -91,18 +91,19 @@ Statement/branch detail per module is printed by `pytest --cov-branch --cov-repo
 | `src/test/redistribution-expiry-dialogs.test.tsx` | 13 | Redistribution analyze with edited weights, create-transfer-from-proposal payload, unmatched-critical → procurement navigation, analyze/create/load error branches; Expiry FEFO badges/rationale incl. `default_fallback` note, search/category filters, add-batch form success/cancel/failure, dispose confirm flow; `ConfirmDialog` Cancel-first focus + busy-disabled confirm; Predictions compare modal Escape/Tab-trap/focus-restore |
 | `src/test/interactions.test.tsx` | 17 | Facilities/Medicines create+search+delete flows, Inventory edit/save/cancel, Predictions async-run polling + compare dialog (uncertainty band + ML drivers) + risk filter, Procurement approve/reject/Create-PO/receive/analyze, Transfers approve/dispatch/receive/reject via confirm dialogs, Users create, Alerts resolve, Settings demo-reset, `ErrorBoundary` fallback, cookie-session `api.ts` interceptor (refresh-on-401, redirect) + `getErrorMessage` shapes, AuthContext cookie bootstrap/logout |
 | `src/test/axe-audit.test.tsx` | 16 | Automated `axe-core` audit across **all 16 pages** (Login, Dashboard, Predictions, Redistribution, Transfers, Procurement, Expiry, Simulation, Assistant, Facilities, Medicines, Inventory, Reports, Alerts, Users, Settings) failing on any `serious`/`critical` violation (canvas-dependent `color-contrast` rule disabled under jsdom; palette contrast covered by the contrast test and real-browser Playwright axe) |
-| `src/test/contrast.test.ts` | 7 | Palette contrast assertions computed from `tailwind.config.js`: brand-700/800/900 + accent-700 on white, white on brand/accent, dark-sidebar pairings (emerald-100 on brand-900, slate-300 on brand-800), dark focus rings, slate input borders — all claimed pairings >= 4.5:1 (focus rings >= 3:1 on dark) |
+| `src/test/contrast.test.ts` | 8 | Palette contrast assertions computed from `tailwind.config.js`: brand-700/800/900 + accent-700 on white, white on brand/accent, dark-sidebar pairings (emerald-100 on brand-900, slate-300 on brand-800), dark focus rings, slate input borders, and Medium risk fill amber-700 `#b45309` on white (5.02:1) — all claimed pairings >= 4.5:1 (focus rings >= 3:1 on dark) |
 | `src/test/coverage-lift.test.tsx` | 15 | Final-fix regressions: `ConfirmDialog` busy guard (Escape, backdrop click and empty Tab-trap all ignored while busy; dismissal works after `busy` clears), LoginPage skip link + `<main id="main-content">` landmark + successful sign-in (cached profile only; session lives in httpOnly cookies), Reports CSV export success (blob anchor) / export-failure banner / summary-failure empty charts, Simulation all-override run with both redistribution branches, null-stockout rendering and Reset Scenario, simulation-failure banner, Dashboard rich alerts/audit rows incl. unknown risk-level colour fallback, facility/window filter changes, quick-action and View-All navigation clicks, dashboard load-failure banner + dismiss, DashboardLayout open/close/backdrop/nav-link/sign-out handlers, `Dismiss error` callbacks on Alerts/Expiry/Facilities/Inventory/Medicines/Predictions/Procurement/Redistribution/Transfers/Users load failures, login and settings-reset failure dismissals, Assistant form typing/submit and failure dismiss |
+| `src/test/predictions-auth-branches.test.tsx` | 22 | Targeted branch coverage: PredictionsPage (null-DOS/band rendering, DOS-range variants, code search + empty state, compare failure/dismiss, modal backdrop vs inner-click, polling through running status, refetch-fallback count, run failure, query-error dismiss) and AuthContext (malformed/invalid cached profile, hint-cookie session restore, storage-failure tolerance, string/401 `/me` rejections, cancelled-probe after unmount, login/logout failure paths, `useAuth` outside provider) — lifts PredictionsPage branch to 98.59 % and AuthContext branch to 97.82 % |
 
 Frontend coverage by file (v8, final run — statements / branches / funcs verbatim):
 
 | File | Stmts | Branch | Funcs |
 |---|---|---|---|
-| All files | 97.99 % | 87.41 % | 76.47 % |
+| All files | 98.88 % | 91.18 % | 77.82 % |
 | `src/App.tsx` | 100 % | 88.88 % | 100 % |
 | `src/components/ErrorBoundary.tsx` | 100 % | 100 % | 80 % |
-| `src/components/UI.tsx` | 100 % | 97.67 % | 100 % |
-| `src/contexts/AuthContext.tsx` | 88.99 % | 68.57 % | 100 % |
+| `src/components/UI.tsx` | 100 % | 97.72 % | 100 % |
+| `src/contexts/AuthContext.tsx` | 99.08 % | 97.82 % | 100 % |
 | `src/hooks/useAccessibleDialog.ts` | 100 % | 92.3 % | 100 % |
 | `src/hooks/useQueryResource.ts` | 95.83 % | 84.61 % | 100 % |
 | `src/layouts/DashboardLayout.tsx` | 99.41 % | 91.42 % | 71.42 % |
@@ -114,7 +115,7 @@ Frontend coverage by file (v8, final run — statements / branches / funcs verba
 | `src/pages/InventoryPage.tsx` | 97.22 % | 79.31 % | 70 % |
 | `src/pages/LoginPage.tsx` | 98.43 % | 84.61 % | 100 % |
 | `src/pages/MedicinesPage.tsx` | 97.27 % | 77.77 % | 55 % |
-| `src/pages/PredictionsPage.tsx` | 90.9 % | 69.09 % | 66.66 % |
+| `src/pages/PredictionsPage.tsx` | 100 % | 98.59 % | 91.66 % |
 | `src/pages/ProcurementPage.tsx` | 96.88 % | 82.35 % | 78.57 % |
 | `src/pages/RedistributionPage.tsx` | 100 % | 94.59 % | 81.81 % |
 | `src/pages/ReportsPage.tsx` | 100 % | 100 % | 50 % |
@@ -175,7 +176,7 @@ coverage: {
 - `backend/app/main.py` pre-builds the OpenAPI schema at import (`app.openapi()`), so every
   route dependant is constructed single-threaded at startup instead of lazily in request
   worker threads. The backend suite therefore records **0 warnings** on a fresh clone
-  without `frontend/dist` (all 244 backend tests pass with no `warnings summary`; the 2 PostgreSQL-gated tests report as skipped without `TEST_DATABASE_URL` and pass against local PostgreSQL 16).
+  without `frontend/dist` (all 245 backend tests pass with no `warnings summary`; the 2 PostgreSQL-gated tests report as skipped without `TEST_DATABASE_URL` and pass against local PostgreSQL 16).
 
 ## 6. Continuous Integration
 
