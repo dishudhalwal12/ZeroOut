@@ -10,10 +10,10 @@ every interactive control is keyboard reachable.
 
 | Success criterion | Implementation | Location |
 |---|---|---|
-| **1.1.1 Non-text content** | All 7 Recharts figures are wrapped by `AccessibleChart`, which renders the plot as `role="img"` with a descriptive `aria-label` **and** a paired `.sr-only` `<table>` containing the same key figures | `frontend/src/components/UI.tsx::AccessibleChart`; used in `DashboardPage.tsx` (4 charts), `ReportsPage.tsx` (2), `FacilitiesPage.tsx` (1) |
+| **1.1.1 Non-text content** | All 7 Recharts figures are wrapped by `AccessibleChart`, which renders the plot as `role="img"` with a descriptive `aria-label`, the visual SVG subtree inside `aria-hidden="true"`, **and** a paired `.sr-only` `<table>` containing the same key figures | `frontend/src/components/UI.tsx::AccessibleChart`; used in `DashboardPage.tsx` (4 charts), `ReportsPage.tsx` (2), `FacilitiesPage.tsx` (1) |
 | **1.3.1 Info and relationships** | Semantic landmarks: `<aside>`, `<nav>`, `<header>`, `<main id="main-content">` on every authenticated page. Every table cell header carries `scope="col"` (68 occurrences) and the sr-only chart tables use `scope="row"` | `layouts/DashboardLayout.tsx`, `pages/*.tsx` |
 | **1.4.1 Use of colour** | Risk state is never colour-only — each risk/expiry/action value also carries a text label (`Critical`, `Expired`, `Urgent redistribute`, …) | `UI.tsx::Badge`, `riskVariant`, `ExpiryPage` `ACTION_LABELS` |
-| **1.4.3 Contrast (minimum)** | Body text `#0f172a` on `#ffffff` ≈ **17.9:1**; muted text floor is `slate-600 #475569` ≈ **7.0:1**; brand green `#065f46` ≈ **7.4:1**. The former `text-slate-400` (2.8:1) usages were raised to `text-slate-600`. All exceed the 4.5:1 AA threshold | `frontend/src/index.css`, `pages/*.tsx` |
+| **1.4.3 Contrast (minimum)** | Body text `#0f172a` on `#ffffff` = **17.85:1**; muted text floor is `text-slate-600` `#475569` = **7.58:1**; brand green `#065f46` = **7.68:1** (computed relative-luminance ratios on `#ffffff`). Verified by `git grep "text-slate-400\|text-slate-500" -- frontend/src` = **0 occurrences** — every muted text class is `slate-600`. All exceed the 4.5:1 AA threshold | `frontend/src/index.css`, `pages/*.tsx` |
 | **1.4.11 Non-text contrast** | Input borders `slate-300`, focus rings `brand-600`, badges with 200-level borders on 50-level fills | `UI.tsx`, `index.css` |
 
 ## 2. Operable (WCAG 2.x)
@@ -23,14 +23,16 @@ every interactive control is keyboard reachable.
 | **2.1.1 Keyboard** | All actions are native `<button>`, `<a>`, `<input>`, `<select>`; the previously clickable mobile backdrop `<div>` is now a `<button type="button" aria-label="Close navigation overlay">` |
 | **2.4.1 Bypass blocks** | "Skip to main content" link, visually hidden until focused (`sr-only focus:not-sr-only`), targeting `#main-content` |
 | **2.4.3 Focus order** | Dialogs move focus inside on open and restore it to the trigger on close |
-| **2.4.7 Focus visible** | Every interactive element uses `focus:ring-2 focus:ring-brand-600` (inputs also `outline-none` **only** because the ring replaces it) |
-| **2.5.3 Label in name** | Icon-only buttons carry `aria-label` (`Dismiss error`, `Dismiss notification`, `Close navigation`, `Go back`, `Dispose / remove batch`) |
+| **2.4.7 Focus visible** | Global `:focus-visible` ring in `index.css` (`2px solid #059669`, 3.77:1 non-text contrast) **plus** explicit `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2` on every raw `<button>` (UI dismiss buttons, layout nav/logout/back, assistant quick prompts, login quick-fill, delete icon-buttons); shared `Button`/inputs carry `focus:ring-2` utilities |
+| **2.5.3 Label in name** | Icon-only buttons carry `aria-label` (`Dismiss error`, `Dismiss notification`, `Close navigation`, `Go back`, `Delete facility {name}`, `Delete medicine {name}`, `Dispose / remove batch {batch_number}`) |
 
 ### Dialog focus management — `ConfirmDialog`
 
 ```
 open  → store document.activeElement, focus the last control (safe default for
-        destructive dialogs), attach keydown listener
+        destructive dialogs), attach keydown listener (callback held in a ref:
+        parent re-renders never re-steal focus; restore is guarded by
+        `previouslyFocused?.isConnected`)
 Tab   → cycle within the dialog; Shift+Tab from the first item wraps to the last
 Esc   → onCancel()
 close → remove listener and restore focus to the original trigger
@@ -69,6 +71,8 @@ on Escape and restores focus` and `::ConfirmDialog keeps Tab focus inside the di
 | Skip link, `<main>`, keyboard backdrop | `a11y.test.tsx::DashboardLayout exposes a skip link, main landmark and keyboard backdrop` |
 | `scope="col"` on data tables | `a11y.test.tsx::ExpiryPage renders Recommended Action badges, rationale and scope=col headers` |
 | Recommended Action announced as text | same test asserts the badge label and rationale text |
+| Global error recovery | `interactions.test.tsx::ErrorBoundary renders a role=alert recovery panel (reload) when a lazy/render child throws` |
+| Delete icon-button names | `interactions.test.tsx` Facilities/Medicines flows query buttons by their `aria-label` (`Delete facility …`, `Delete medicine …`) |
 
 ## 6. Known Scope Boundaries
 

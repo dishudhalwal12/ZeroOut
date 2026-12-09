@@ -62,7 +62,7 @@ export const AlertsPage: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Alerts &amp; Audit Trail</h1>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-600">
           Real-time stockout warnings and immutable system audit log
         </p>
       </div>
@@ -115,7 +115,7 @@ export const AlertsPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100 text-xs">
               {logs.map((l) => (
                 <tr key={l.id}>
-                  <td className="py-2.5 px-4 text-slate-500 whitespace-nowrap">
+                  <td className="py-2.5 px-4 text-slate-600 whitespace-nowrap">
                     {new Date(l.timestamp).toLocaleString()}
                   </td>
                   <td className="py-2.5 px-4 font-mono font-semibold text-brand-800">{l.action}</td>

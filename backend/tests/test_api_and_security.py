@@ -159,7 +159,7 @@ def test_end_to_end_redistribution_and_procurement_workflow(client: TestClient):
 
     # 7. Audit logs recorded
     logs = client.get("/api/audit-logs", headers=net_headers).json()
-    assert any(l["action"] == "TRANSFER_COMPLETED" for l in logs)
+    assert any(log["action"] == "TRANSFER_COMPLETED" for log in logs)
 
 
 def test_inventory_batch_reconciliation_and_transfer_guards(client: TestClient):

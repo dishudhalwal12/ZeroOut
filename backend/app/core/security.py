@@ -12,6 +12,10 @@ from app.core.config import get_settings
 ph = PasswordHasher()
 limiter = Limiter(key_func=get_remote_address)
 
+# Precomputed Argon2id hash verified against on unknown-email logins so the
+# response time does not reveal whether an account exists (CWE-208).
+DUMMY_PASSWORD_HASH = ph.hash("zeroout-timing-equalization-dummy-password")
+
 
 def hash_password(password: str) -> str:
     return ph.hash(password)

@@ -10,6 +10,8 @@ services:
       cd backend && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
       - key: ENVIRONMENT
         value: production
       - key: SECRET_KEY
@@ -19,7 +21,7 @@ services:
           name: zeroout-db
           property: connectionString
       - key: CORS_ORIGINS
-        value: https://zeroout-sopg.onrender.com,https://zeroout-ai.onrender.com
+        value: https://zeroout-ai.onrender.com
       - key: GEMINI_API_KEY
         sync: false
 

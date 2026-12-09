@@ -87,9 +87,9 @@ export const StatCard: React.FC<{
     <Card className="p-5">
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">{title}</p>
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-600">{title}</p>
           <p className="mt-2 text-2xl font-bold text-slate-900">{value}</p>
-          {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
+          {subtitle && <p className="mt-1 text-xs text-slate-600">{subtitle}</p>}
         </div>
         <div className={`p-2.5 rounded-lg ${accents[accent]}`}>{icon}</div>
       </div>
@@ -101,7 +101,7 @@ export const LoadingSpinner: React.FC<{ label?: string }> = ({ label = 'Loading 
   <div
     role="status"
     aria-live="polite"
-    className="flex items-center justify-center py-12 text-slate-500 gap-2"
+    className="flex items-center justify-center py-12 text-slate-600 gap-2"
   >
     <Loader2 className="w-5 h-5 animate-spin text-brand-700" aria-hidden="true" />
     <span className="text-sm">{label}</span>
@@ -121,7 +121,7 @@ export const ErrorBanner: React.FC<{ message: string; onDismiss?: () => void }> 
       <span>{message}</span>
     </div>
     {onDismiss && (
-      <button onClick={onDismiss} aria-label="Dismiss error" className="hover:opacity-70">
+      <button onClick={onDismiss} aria-label="Dismiss error" className="rounded hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2">
         <X className="w-4 h-4" />
       </button>
     )}
@@ -142,7 +142,7 @@ export const SuccessBanner: React.FC<{ message: string; onDismiss?: () => void }
       <span>{message}</span>
     </div>
     {onDismiss && (
-      <button onClick={onDismiss} aria-label="Dismiss notification" className="hover:opacity-70">
+      <button onClick={onDismiss} aria-label="Dismiss notification" className="rounded hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2">
         <X className="w-4 h-4" />
       </button>
     )}
@@ -155,7 +155,7 @@ export const EmptyState: React.FC<{ title: string; description: string }> = ({
 }) => (
   <div className="text-center py-12 px-4 border border-dashed border-slate-300 rounded-xl bg-slate-50">
     <p className="text-sm font-semibold text-slate-700">{title}</p>
-    <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">{description}</p>
+    <p className="mt-1 text-xs text-slate-600 max-w-md mx-auto">{description}</p>
   </div>
 );
 
@@ -178,6 +178,8 @@ export const ConfirmDialog: React.FC<{
 }) => {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
   const titleId = useId();
   const descriptionId = useId();
 
@@ -198,7 +200,7 @@ export const ConfirmDialog: React.FC<{
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onCancel();
+        onCancelRef.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -221,9 +223,11 @@ export const ConfirmDialog: React.FC<{
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      previouslyFocused.current?.focus?.();
+      if (previouslyFocused.current?.isConnected) {
+        previouslyFocused.current.focus();
+      }
     };
-  }, [open, onCancel]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -277,7 +281,9 @@ export const AccessibleChart: React.FC<{
 }> = ({ label, summary, heightClass = 'h-64', children }) => (
   <div>
     <div role="img" aria-label={label} className={`${heightClass} w-full`}>
-      {children}
+      <div aria-hidden="true" className="h-full w-full">
+        {children}
+      </div>
     </div>
     <table className="sr-only">
       <caption>{label}</caption>

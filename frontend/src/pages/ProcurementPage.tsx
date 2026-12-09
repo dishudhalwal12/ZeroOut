@@ -112,7 +112,7 @@ export const ProcurementPage: React.FC = () => {
     setSuccess(null);
     try {
       await api.post(`/api/procurement/recommendations/${id}/${action}`);
-      setSuccess(`Procurement recommendation #${id} ${action}d.`);
+      setSuccess(`Procurement recommendation #${id} ${action === 'approve' ? 'approved' : 'rejected'}.`);
       loadData();
     } catch (err) {
       setError(getErrorMessage(err));
@@ -136,7 +136,7 @@ export const ProcurementPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Intelligent Procurement Planning</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Forecast-driven purchase recommendations accounting for safety stock, incoming POs, and planned transfers
           </p>
         </div>
@@ -211,8 +211,8 @@ export const ProcurementPage: React.FC = () => {
                       <tr key={r.id} className="hover:bg-slate-50/70">
                         <td className="py-3 px-4">
                           <p className="font-semibold text-slate-900">{r.medicine_name}</p>
-                          <p className="text-xs text-slate-500">{r.facility_name}</p>
-                          <p className="text-[11px] text-slate-500 mt-1 max-w-md">{r.explanation}</p>
+                          <p className="text-xs text-slate-600">{r.facility_name}</p>
+                          <p className="text-[11px] text-slate-600 mt-1 max-w-md">{r.explanation}</p>
                         </td>
                         <td className="py-3 px-4 font-bold text-brand-800">
                           {r.recommended_quantity}
@@ -222,7 +222,7 @@ export const ProcurementPage: React.FC = () => {
                         </td>
                         <td className="py-3 px-4 text-xs">
                           <p className="font-medium">{r.required_by_date || 'Immediate'}</p>
-                          <p className="text-slate-500">{r.lead_time_days}d avg lead time</p>
+                          <p className="text-slate-600">{r.lead_time_days}d avg lead time</p>
                         </td>
                         <td className="py-3 px-4">
                           <Badge variant={riskVariant(r.urgency)}>{r.urgency}</Badge>

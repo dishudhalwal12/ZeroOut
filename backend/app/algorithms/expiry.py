@@ -50,12 +50,13 @@ def recommend_expiry_action(
             return (
                 ACTION_URGENT_REDISTRIBUTE,
                 f"{quantity_at_risk} of {quantity} unit(s) will expire within {days_remaining} "
-                "day(s). Redistribute to a higher-demand facility now to avoid wastage.",
+                "day(s). Candidate for inter-facility redistribution (subject to "
+                "receiving-facility demand and transport constraints) to avoid wastage.",
             )
         return (
             ACTION_PRIORITIZE_FEFO,
             f"All {quantity} unit(s) are projected to be consumed within {days_remaining} "
-            "day(s). Dispense strictly in FEFO order to guarantee consumption.",
+            "day(s). Prioritize FEFO dispensing to maximize utilization before expiry.",
         )
     if days_remaining <= 45:
         if quantity_at_risk > 0:

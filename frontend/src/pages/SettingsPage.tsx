@@ -26,7 +26,7 @@ export const SettingsPage: React.FC = () => {
     <div className="space-y-6 max-w-3xl">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">System Settings</h1>
-        <p className="text-sm text-slate-500">Account profile and demonstration environment controls</p>
+        <p className="text-sm text-slate-600">Account profile and demonstration environment controls</p>
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}

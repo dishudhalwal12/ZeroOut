@@ -13,6 +13,7 @@ from app.core.permissions import (
 from app.database.session import get_db
 from app.models import Facility, User
 from app.schemas import FacilityCreate, FacilityOut, FacilityUpdate
+from app.services.intelligence_service import invalidate_expiry_cache
 from app.utils.audit import log_audit
 
 router = APIRouter(prefix="/api/facilities", tags=["Facilities"])
@@ -24,7 +25,8 @@ def list_facilities(
     current_user: User = Depends(get_current_user),
 ):
     q = db.query(Facility)
-    if not is_network_wide_role(current_user) and current_user.facility_id:
+    if not is_network_wide_role(current_user):
+        # Fail closed: a facility-scoped user without a facility sees nothing.
         q = q.filter(Facility.id == current_user.facility_id)
     return q.order_by(Facility.id.asc()).all()
 
@@ -74,6 +76,7 @@ def update_facility(
     log_audit(db, current_user.id, "FACILITY_UPDATED", "facility", fac.id, f"Updated facility {fac.facility_code}.")
     db.commit()
     db.refresh(fac)
+    invalidate_expiry_cache()
     return fac
 
 
@@ -89,3 +92,4 @@ def delete_facility(
     log_audit(db, current_user.id, "FACILITY_DELETED", "facility", fac.id, f"Deleted facility {fac.facility_code}.")
     db.delete(fac)
     db.commit()
+    invalidate_expiry_cache()

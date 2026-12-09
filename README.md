@@ -12,9 +12,9 @@ Built for the PromptWars × Technical Community University challenge:
 | | |
 |---|---|
 | **Stack** | React 18 + TypeScript + Vite + Tailwind · FastAPI + SQLAlchemy 2 + Pydantic v2 · PostgreSQL / SQLite · scikit-learn · Google OR-Tools |
-| **Tests** | **135 automated tests passing** (110 backend pytest · 25 frontend vitest) |
-| **Coverage** | **91 %** backend statements · **63.96 %** frontend statements |
-| **Repo size** | **< 2 MB including `.git`** · single branch `main` |
+| **Tests** | **188 automated tests passing** (142 backend pytest · 46 frontend vitest) |
+| **Coverage** | **96 %** backend statements (2,825 stmts, 99 missed) · **91.02 %** frontend statements (74.84 % branches) |
+| **Repo size** | **< 2.2 MB including `.git`** · single branch `main` on `origin` |
 | **Data** | 100 % simulated (`seed=42`) — no patient or hospital data |
 
 ---
@@ -170,7 +170,7 @@ says so in `confidence_note`.
 ### 3.1 End-to-end workflow
 
 ```
-1  Seed / ingest        12 facilities, 32 medicines, batch inventory, 90-day history
+1  Seed / ingest        12 facilities, 32 medicines, batch inventory, 180-day history for primary pairs (45-day for others)
                         └─ utils/seed.py (deterministic, idempotent)
 
 2  Predict              POST /api/predictions/run
@@ -249,13 +249,13 @@ says so in `confidence_note`.
 |---|---|
 | Password hashing | Argon2id (`argon2-cffi`) |
 | Authentication | JWT HS256 with `exp`/`iat`, validated on every request |
-| Authorization | 4-role RBAC **plus** object-level `verify_facility_access` on every facility-scoped route |
+| Authorization | 4-role RBAC **plus** object-level `verify_facility_access` on every facility-scoped route; facility-less managers fail closed (403); audit logs and network-wide redistribution analysis are System/Network Admin only; transfer dispatch/receive verify source/destination facility |
 | Path traversal | SPA catch-all resolves and requires containment inside `frontend/dist` (`resolve_static_candidate`) |
 | Security headers | `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, CSP; HSTS in production |
-| Error disclosure | `/health` logs server-side and returns a constant 503 payload (CWE-209) |
+| Error disclosure | `/health` logs server-side and returns a constant 503 payload (CWE-209); prediction-worker `/status` exposes only a generic error string; FK/constraint violations map to a clean 422 |
 | Secret custody | Gemini key sent as `x-goog-api-key` header, never in a query string |
 | Abuse control | `slowapi`: login 15/min, assistant 20/min, demo reset 3/min |
-| Transport | Explicit CORS allow-list, `TrustedHostMiddleware` in production |
+| Transport | Explicit CORS allow-list, `TrustedHostMiddleware` in production; production startup **fails fast** on a default/short `SECRET_KEY`; `index.html` served `no-store`, hashed `/assets/*` immutable |
 | Integrity | Atomic stock reconciliation, immutable audit log, parameterised SQL only |
 
 Full detail, including OWASP Top-10 mapping and the tests that prove each control:
@@ -265,14 +265,14 @@ Full detail, including OWASP Top-10 mapping and the tests that prove each contro
 
 | Requirement | Implementation |
 |---|---|
-| Charts | All 7 figures wrapped in `AccessibleChart` → `role="img"` + descriptive `aria-label` + paired `.sr-only` data table |
+| Charts | All 7 figures wrapped in `AccessibleChart` → `role="img"` + descriptive `aria-label` + paired `.sr-only` data table; the visual SVG subtree is `aria-hidden="true"` |
 | Landmarks | `<aside>`, `<nav>`, `<header>`, `<main id="main-content">` |
 | Skip link | `sr-only focus:not-sr-only` → `#main-content` |
-| Dialogs | `role="dialog"`, `aria-modal`, `aria-labelledby`, `aria-describedby`, Escape, focus trap, focus restoration |
+| Dialogs | `role="dialog"`, `aria-modal`, `aria-labelledby`, `aria-describedby`, Escape, focus trap, focus restoration (callback held in a ref so parent re-renders never re-steal focus) |
 | Async state | `LoadingSpinner` → `role="status" aria-live="polite"`; `SuccessBanner` → `role="status"`; `ErrorBanner` → `role="alert"` |
 | Tables | `scope="col"` on all 68 column headers |
-| Contrast | Body 17.9:1, muted floor `slate-600` 7.0:1, brand green 7.4:1 on white |
-| Keyboard | Mobile overlay is a `<button>`; all actions reachable by Tab with visible `focus:ring-2` |
+| Contrast | Body `#0f172a` 17.85:1, muted floor `slate-600` (`#475569`) 7.58:1, brand green `#065f46` 7.68:1 on white; zero `text-slate-400/500` in `frontend/src` |
+| Keyboard | Mobile overlay is a `<button>`; all actions reachable by Tab with a global `:focus-visible` ring (`index.css`) plus explicit `focus-visible:ring-2` utilities on raw buttons |
 
 Full audit and test mapping: [`ACCESSIBILITY.md`](ACCESSIBILITY.md).
 
@@ -282,16 +282,19 @@ Measured in this repository at this commit.
 
 | Suite | Tests | Passed | Failed | Coverage |
 |---|---:|---:|---:|---|
-| Backend — `cd backend && pytest -v --cov=app` | 110 | **110** | 0 | **91 %** statements |
-| Frontend — `cd frontend && npm run test:coverage` | 25 | **25** | 0 | **63.96 %** statements |
+| Backend — `cd backend && pytest -v --cov=app` | 142 | **142** | 0 | **96 %** statements (2,825 stmts, 99 missed) |
+| Frontend — `cd frontend && npm run test:coverage` | 46 | **46** | 0 | **91.02 %** statements / 74.84 % branches |
 | TypeScript — `npx tsc --noEmit` (strict + noUnusedLocals/Parameters) | — | ✅ 0 errors | 0 | — |
-| Production build — `npm run build` | — | ✅ < 1 s | 0 | — |
-| **Total** | **135** | **135** | **0** | |
+| Lint — `ruff check app tests` · `npm run lint` (oxlint) | — | ✅ 0 errors, 0 warnings | 0 | — |
+| Production build — `npm run build` | — | ✅ 958 ms (final measured run) | 0 | — |
+| **Total** | **188** | **188** | **0** | |
 
 Backend coverage highlights: `algorithms/expiry.py` 100 %, `algorithms/stockout.py` 100 %,
 `algorithms/procurement.py` 100 %, `algorithms/optimization.py` 97 %,
-`models`/`schemas`/`seed`/`reports`/`assistant` API 100 %,
-`services/intelligence_service.py` 92 %.
+`models`/`schemas`/`seed`/`reports`/`dashboard` API/`assistant_service` 100 %,
+`services/intelligence_service.py` 94 %, `api/procurement.py` 99 %.
+Frontend highlights: `App.tsx` 100 %, `ErrorBoundary.tsx` 100 %, `api.ts` 96.96 %,
+Facilities/Medicines/Inventory/Predictions/Procurement pages 96–98 %.
 
 Per-suite breakdown and the exact commands: [`TESTING.md`](TESTING.md).
 
@@ -367,17 +370,19 @@ ZeroOut/
 │   │   ├── utils/               # audit, query helpers, deterministic seed
 │   │   └── main.py              # app assembly, security headers, SPA hosting
 │   ├── alembic/                 # migration environment + initial schema
-│   ├── tests/                   # 110 pytest tests (algorithms, API, security, worker)
+│   ├── tests/                   # 142 pytest tests (algorithms, API, security, worker, patch regressions)
 │   ├── requirements.txt
+│   ├── pyproject.toml         # ruff configuration
 │   └── pytest.ini
 ├── frontend/
 │   ├── src/
 │   │   ├── components/UI.tsx    # design system + AccessibleChart + ConfirmDialog
+│   │   ├── ErrorBoundary.tsx    # render/lazy-chunk failure recovery (role=alert)
 │   │   ├── contexts/            # auth context
 │   │   ├── layouts/             # dashboard shell (landmarks, skip link)
-│   │   ├── pages/               # 16 lazily-loaded pages
+│   │   ├── pages/               # 16 pages: 15 lazily-loaded + LoginPage (eager)
 │   │   ├── services/api.ts      # axios instance + error normalisation
-│   │   ├── test/                # 25 vitest tests (a11y, pages, workflows)
+│   │   ├── test/                # 46 vitest tests, 5 files (a11y, pages, interactions, app routes)
 │   │   ├── App.tsx              # routes + code splitting
 │   │   ├── index.css            # Tailwind layers, pure-white base
 │   │   └── main.tsx
@@ -387,6 +392,7 @@ ZeroOut/
 ├── .github/workflows/ci.yml     # backend + frontend + coverage + build
 ├── .editorconfig
 ├── Dockerfile                   # multi-stage: node build → python runtime
+├── .dockerignore                 # excludes .git/.venv/node_modules/*.db*/dist/coverage from the image
 ├── render.yaml                  # Render blueprint (web + postgres)
 ├── build.sh
 ├── LICENSE                      # MIT

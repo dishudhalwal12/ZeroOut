@@ -11,10 +11,13 @@ from app.core.permissions import (
 )
 from app.database.session import get_db
 from app.models import Medicine, User
+from app.services.intelligence_service import invalidate_expiry_cache
 from app.schemas import MedicineCreate, MedicineOut, MedicineUpdate
 from app.utils.audit import log_audit
 
 router = APIRouter(prefix="/api/medicines", tags=["Medicines"])
+
+VALID_CRITICALITY = {"Critical", "Essential", "Standard"}
 
 
 @router.get("", response_model=List[MedicineOut])
@@ -31,6 +34,8 @@ def create_medicine(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER])),
 ):
+    if payload.criticality not in VALID_CRITICALITY:
+        raise HTTPException(status_code=400, detail=f"Invalid criticality. Must be one of: {sorted(VALID_CRITICALITY)}")
     if db.query(Medicine).filter(Medicine.medicine_code == payload.medicine_code).first():
         raise HTTPException(status_code=400, detail="Medicine code already exists")
     med = Medicine(**payload.model_dump())
@@ -52,11 +57,14 @@ def update_medicine(
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")
+    if payload.criticality is not None and payload.criticality not in VALID_CRITICALITY:
+        raise HTTPException(status_code=400, detail=f"Invalid criticality. Must be one of: {sorted(VALID_CRITICALITY)}")
     for k, v in payload.model_dump(exclude_unset=True).items():
         setattr(med, k, v)
     log_audit(db, current_user.id, "MEDICINE_UPDATED", "medicine", med.id, f"Updated medicine {med.medicine_code}.")
     db.commit()
     db.refresh(med)
+    invalidate_expiry_cache()
     return med
 
 
@@ -72,3 +80,4 @@ def delete_medicine(
     log_audit(db, current_user.id, "MEDICINE_DELETED", "medicine", med.id, f"Deleted medicine {med.medicine_code}.")
     db.delete(med)
     db.commit()
+    invalidate_expiry_cache()

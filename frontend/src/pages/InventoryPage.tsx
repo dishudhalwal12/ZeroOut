@@ -67,7 +67,7 @@ export const InventoryPage: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Network Inventory</h1>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-600">
           Real-time usable, reserved, and total stock across all monitored healthcare facilities
         </p>
       </div>
@@ -116,7 +116,7 @@ export const InventoryPage: React.FC = () => {
                       </td>
                       <td className="py-3 px-4">
                         <p className="font-semibold text-slate-900">{r.medicine_name}</p>
-                        <p className="text-xs text-slate-500">{r.medicine_code}</p>
+                        <p className="text-xs text-slate-600">{r.medicine_code}</p>
                       </td>
                       <td className="py-3 px-4 font-mono text-xs">
                         {editingId === r.id ? (
@@ -131,7 +131,7 @@ export const InventoryPage: React.FC = () => {
                           r.total_quantity
                         )}
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs text-slate-500">
+                      <td className="py-3 px-4 font-mono text-xs text-slate-600">
                         {r.reserved_quantity}
                       </td>
                       <td className="py-3 px-4 font-bold text-slate-900">

@@ -16,6 +16,7 @@ object-level authorization, transport hardening, and secret custody.
 | Session lifetime | `ACCESS_TOKEN_EXPIRE_MINUTES = 480` (configurable via env) |
 | Login throttling | `slowapi` **15 requests/minute** on `POST /api/auth/login` — `api/auth.py` |
 | Inactive accounts | Rejected at login *and* on every request (`get_current_user`) |
+| User-enumeration timing | Unknown emails still run a full Argon2id verification against `DUMMY_PASSWORD_HASH` (`security.py`) so responses are timing-indistinguishable (CWE-208) |
 
 Passwords are never logged, never returned, and never stored in plaintext. `UserOut`
 exposes no hash field.
@@ -35,7 +36,16 @@ System Administrator · Network Administrator · Facility Manager · Procurement
    `resolve_facility_scope(user, requested_facility)`.
 
 Network-wide roles (System Admin, Network Admin, Procurement Officer) pass the object
-gate; a **Facility Manager may only touch their own facility**.
+gate; a **Facility Manager may only touch their own facility**. Scoping is **fail-closed**:
+a Facility Manager with `facility_id is None` gets `403` from `resolve_facility_scope`
+(`utils/queries.py`) and empty list results — never unscoped network access. The same
+object gate covers prediction-by-ID/compare, alert resolution, PO receipt (role-gated to
+System/Network Admin, Procurement Officer, or the owning Facility Manager), transfer
+dispatch (source facility) and receipt (destination facility), the dashboard activity
+feed, reports summary/CSV export, and assistant evidence (scoped users never see other
+facilities' pending recommendations — including in the Gemini prompt). Global audit logs
+and network-wide redistribution analysis are restricted to System/Network Administrators.
+Proof: `tests/test_patch_regressions.py` (403 regression suite for every route above).
 
 Applied to the highest-risk route, `POST /api/transfers`:
 
@@ -69,9 +79,14 @@ including errors:
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` | Disables unused powerful APIs |
 | `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` | Blocks injected script/object execution |
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | **Production only** |
+| `Cache-Control` (SPA shell) | `no-cache, no-store, must-revalidate` on HTML; `public, max-age=31536000, immutable` on hashed `/assets/*` | Prevents stale `index.html` referencing vanished chunks after deploy (set in `main.py::add_cache_headers`) |
 
 CSP is intentionally omitted for `/docs`, `/redoc`, and `/openapi.json` so Swagger UI
-can load its own assets. CORS is an explicit allow-list (`CORS_ORIGINS`), never `*`
+can load its own assets. Verified against the production build: Vite emits only external
+module/CSS assets (no inline script/style), Recharts inline `style=` attributes are covered
+by `style-src 'unsafe-inline'`, inline SVG is not governed by `img-src`, no webfont is
+loaded, and the API client uses a same-origin relative `baseURL`, so `connect-src 'self'`
+never blocks application traffic. CORS is an explicit allow-list (`CORS_ORIGINS`), never `*`
 with credentials. `TrustedHostMiddleware` is enabled when `ENVIRONMENT=production`.
 
 Proof: `test_security_headers_present_on_api_responses`,
@@ -110,7 +125,7 @@ secret never appears in the response body.
 
 | Secret | Storage | Notes |
 |---|---|---|
-| `SECRET_KEY` | env / Render `generateValue` | never committed; `.env` is git-ignored |
+| `SECRET_KEY` | env / Render `generateValue` | never committed; `.env` is git-ignored; **production startup fails fast** (`RuntimeError` in `main.py::validate_production_secret`) if it is still the dev default or shorter than 32 chars |
 | `GEMINI_API_KEY` | env only | optional — app degrades to deterministic mode |
 | Database URL | env | SQLite fallback for local dev only |
 | JWT | client storage | sent as `Authorization: Bearer …` |
@@ -135,6 +150,10 @@ fails the build if a `.env` or SQLite database ever appears in the repository ro
 
 Proof: `test_rate_limiter_registry_covers_sensitive_routes` (all three registered) and
 `test_login_rate_limit_returns_429` (real 429 after the 15th attempt).
+Object-level authorization proof: `tests/test_patch_regressions.py` asserts 403 for
+cross-facility alert resolve, PO receive, prediction-by-ID/compare, redistribution
+analyze, audit-log reads, and transfer dispatch/receive, plus the fail-closed
+facility-less-manager case.
 
 ## 8. Data Integrity
 
@@ -144,6 +163,12 @@ Proof: `test_rate_limiter_registry_covers_sensitive_routes` (all three registere
   redistribution, and reseeds (`utils/audit.py`).
 - **Input constraints** — `quantity > 0`, coordinates bounded, `min_length` on text,
   enums validated in the router, `planning_period_days` bounded 7–180.
+- **Referential integrity** — FK targets are existence-checked on writes (user register/
+  update, PO create, transfer destination) and any remaining `IntegrityError` maps to a
+  clean sanitized **422** (`main.py::integrity_error_handler`), never a 500 with driver detail.
+- **Worker status (CWE-209)** — prediction-worker failures log full detail server-side;
+  `/api/predictions/status` exposes only the generic string
+  `"Prediction warmup failed; see server logs"`.
 
 ## 9. OWASP Top 10 (2021) Mapping
 
@@ -154,7 +179,7 @@ Proof: `test_rate_limiter_registry_covers_sensitive_routes` (all three registere
 | A03 Injection | Pydantic validation + SQLAlchemy parameterisation |
 | A04 Insecure Design | Human-in-the-loop approvals, safety-stock invariants |
 | A05 Security Misconfiguration | Explicit CORS, TrustedHost, CSP, no debug in prod |
-| A06 Vulnerable Components | Pinned ranges in `requirements.txt` / `package-lock.json` |
+| A06 Vulnerable Components | Lockfile-pinned installs (`package-lock.json`, `npm ci` in CI/Docker); `ruff` + `oxlint` gates in CI |
 | A07 Auth Failures | Argon2 + login throttling + inactive-account rejection |
 | A08 Data Integrity Failures | Audit log + reconciliation on every stock mutation |
 | A09 Logging Failures | Server-side `logger.exception`, no client-side detail |

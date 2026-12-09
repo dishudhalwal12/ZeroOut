@@ -78,26 +78,13 @@ def get_average_lead_time(db: Session) -> int:
     return max(3, int(round(avg_lt))) if avg_lt else 7
 
 
-def _get_consumption_series(db: Session, facility_id: int, medicine_id: int) -> List[int]:
-    rows = (
-        db.query(ConsumptionHistory.quantity_consumed)
-        .filter(
-            ConsumptionHistory.facility_id == facility_id,
-            ConsumptionHistory.medicine_id == medicine_id,
-        )
-        .order_by(ConsumptionHistory.consumption_date.asc())
-        .all()
-    )
-    return [r[0] for r in rows]
-
-
 def _get_incoming_orders(db: Session, facility_id: int, medicine_id: int, ref_date: date) -> List[IncomingStock]:
     pos = (
         db.query(PurchaseOrder)
         .filter(
             PurchaseOrder.facility_id == facility_id,
             PurchaseOrder.medicine_id == medicine_id,
-            PurchaseOrder.status.in_(["confirmed", "approved"]),
+            PurchaseOrder.status.in_(["confirmed", "approved", "ordered", "in_transit"]),
             PurchaseOrder.expected_delivery_date >= ref_date,
         )
         .all()
@@ -151,7 +138,7 @@ def run_predictions(
 
     # Bulk-load incoming confirmed/approved POs
     po_q = db.query(PurchaseOrder).filter(
-        PurchaseOrder.status.in_(["confirmed", "approved"]),
+        PurchaseOrder.status.in_(["confirmed", "approved", "ordered", "in_transit"]),
         PurchaseOrder.expected_delivery_date >= ref_date,
     )
     if facility_id is not None:
@@ -240,6 +227,9 @@ def run_predictions(
             )
 
     db.commit()
+    # Predictions feed the expiry projection's demand map; drop cached payloads
+    # so expiry views never serve projections computed from stale demand.
+    invalidate_expiry_cache()
     pred_ids = [p.id for p in generated if p.id is not None]
     if pred_ids:
         return db.query(Prediction).filter(Prediction.id.in_(pred_ids)).all()
@@ -557,7 +547,7 @@ def analyze_procurement(
         PurchaseOrder.facility_id,
         PurchaseOrder.medicine_id,
         func.coalesce(func.sum(PurchaseOrder.quantity), 0),
-    ).filter(PurchaseOrder.status.in_(["pending", "approved", "confirmed"]))
+    ).filter(PurchaseOrder.status.in_(["confirmed", "approved", "ordered", "in_transit"]))
     tr_q = db.query(
         Transfer.destination_facility_id,
         Transfer.medicine_id,

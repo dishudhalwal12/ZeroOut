@@ -128,7 +128,7 @@ export const RedistributionPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Smart Resource Redistribution Engine</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             OR-Tools constrained optimization matching surplus hubs with shortage facilities while enforcing safety stock &amp; expiry rules
           </p>
         </div>
@@ -199,7 +199,7 @@ export const RedistributionPage: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={riskVariant(p.priority)}>{p.priority.toUpperCase()}</Badge>
                     <span className="font-bold text-slate-900">{p.medicine_name}</span>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-600">
                       Batch: <code className="bg-slate-100 px-1.5 py-0.5 rounded">{p.batch_number}</code> (Exp: {p.batch_expiry_date})
                     </span>
                   </div>
@@ -209,7 +209,7 @@ export const RedistributionPage: React.FC = () => {
                     <ArrowRight className="w-4 h-4 text-slate-600" />
                     <span>{p.destination_facility_name}</span>
                     <Badge variant="navy">{p.recommended_quantity} units</Badge>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-600">
                       ({p.distance_km} km · ~{p.estimated_transport_days} days transit)
                     </span>
                   </div>
@@ -218,7 +218,7 @@ export const RedistributionPage: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                      <span className="text-slate-500 block">Donor Stock Impact</span>
+                      <span className="text-slate-600 block">Donor Stock Impact</span>
                       <span className="font-semibold text-slate-800">
                         {p.donor_stock_before} → {p.donor_stock_after} units
                       </span>
@@ -227,14 +227,14 @@ export const RedistributionPage: React.FC = () => {
                       </span>
                     </div>
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                      <span className="text-slate-500 block">Receiver Stock Impact</span>
+                      <span className="text-slate-600 block">Receiver Stock Impact</span>
                       <span className="font-semibold text-slate-800">
                         {p.receiver_stock_before} → {p.receiver_stock_after} units
                       </span>
                       <span className="text-[11px] text-accent-700 block">{p.expected_benefit}</span>
                     </div>
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                      <span className="text-slate-500 block">Expiry &amp; Validation</span>
+                      <span className="text-slate-600 block">Expiry &amp; Validation</span>
                       <span className="font-semibold text-emerald-700 flex items-center gap-1">
                         <CheckCircle className="w-3.5 h-3.5" />
                         {p.validation_status}

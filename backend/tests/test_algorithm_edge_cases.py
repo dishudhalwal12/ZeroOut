@@ -208,7 +208,7 @@ def test_action_dispose_for_expired_batch():
 def test_action_urgent_redistribute_for_critical_window():
     action, rationale = recommend_expiry_action(9, 40, 25)
     assert action == ACTION_URGENT_REDISTRIBUTE
-    assert "25" in rationale and "redistribute" in rationale.lower()
+    assert "25" in rationale and "redistribution" in rationale.lower() and "subject to" in rationale.lower()
 
 
 def test_action_prioritize_fefo_when_critical_window_fully_consumed():

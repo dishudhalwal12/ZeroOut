@@ -88,7 +88,7 @@ export const SimulationPage: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Interactive What-If Simulation</h1>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-600">
           Model demand surges, supplier delays, or stock changes without modifying live database inventory
         </p>
       </div>
@@ -231,29 +231,29 @@ export const SimulationPage: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <span className="text-xs text-slate-500 block">Usable Stock</span>
+                    <span className="text-xs text-slate-600 block">Usable Stock</span>
                     <span className="font-bold text-slate-900">{col.data.usable_stock} units</span>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-500 block">Daily Demand</span>
+                    <span className="text-xs text-slate-600 block">Daily Demand</span>
                     <span className="font-bold text-slate-900">{col.data.daily_demand} /day</span>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-500 block">Days of Stock</span>
+                    <span className="text-xs text-slate-600 block">Days of Stock</span>
                     <span className="font-bold text-slate-900">{col.data.days_of_stock} days</span>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-500 block">Predicted Stockout</span>
+                    <span className="text-xs text-slate-600 block">Predicted Stockout</span>
                     <span className="font-semibold text-slate-900">
                       {col.data.predicted_stockout_date || 'None (180d+)'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-500 block">Reorder Point (ROP)</span>
+                    <span className="text-xs text-slate-600 block">Reorder Point (ROP)</span>
                     <span className="font-semibold text-slate-900">{col.data.reorder_point}</span>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-500 block">30d Procurement Need</span>
+                    <span className="text-xs text-slate-600 block">30d Procurement Need</span>
                     <span className="font-bold text-brand-800">
                       {col.data.recommended_procurement_qty} units
                     </span>

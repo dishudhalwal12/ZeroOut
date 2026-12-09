@@ -4,14 +4,16 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from sqlalchemy import or_
+
 from app.algorithms.optimization import estimate_transport_days, haversine_km
-from app.core.permissions import get_current_user
+from app.core.permissions import ROLE_NETWORK_ADMIN, ROLE_SYSTEM_ADMIN, get_current_user, require_roles
 from app.database.session import get_db
 from app.models import Inventory, MedicineBatch, Recommendation, User
 from app.schemas import RedistributionAnalyzeRequest, RedistributionProposalOut
 from app.services.intelligence_service import analyze_redistribution, get_usable_stock_map
 from app.utils.audit import log_audit
-from app.utils.queries import get_facility_and_medicine_maps
+from app.utils.queries import get_facility_and_medicine_maps, resolve_facility_scope
 
 router = APIRouter(prefix="/api/redistribution", tags=["Redistribution"])
 
@@ -20,7 +22,7 @@ router = APIRouter(prefix="/api/redistribution", tags=["Redistribution"])
 def run_redistribution_analysis(
     payload: RedistributionAnalyzeRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
 ):
     proposals = analyze_redistribution(db, payload)
     log_audit(
@@ -39,9 +41,14 @@ def run_redistribution_analysis(
 def get_redistribution_recommendations(
     medicine_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
+    facility_id = resolve_facility_scope(current_user, None)
     q = db.query(Recommendation).filter(Recommendation.recommendation_type == "redistribution")
+    if facility_id is not None:
+        q = q.filter(
+            or_(Recommendation.facility_id == facility_id, Recommendation.source_facility_id == facility_id)
+        )
     if medicine_id is not None:
         q = q.filter(Recommendation.medicine_id == medicine_id)
     recs = q.order_by(Recommendation.id.desc()).all()

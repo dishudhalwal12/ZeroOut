@@ -10,7 +10,7 @@ Every claim below is verifiable from the listed file.
 
 ```
 backend/app/
-├── main.py                 # app assembly, security headers, SPA hosting
+├── main.py                 # app assembly, security headers, SPA hosting, prod-secret fail-fast
 ├── api/                    # 13 routers — HTTP only: auth, validation, scoping
 ├── schemas/                # Pydantic v2 request/response contracts
 ├── models/                 # 13 SQLAlchemy 2.x ORM models
@@ -38,7 +38,7 @@ routers contain no business math; the services contain no SQL string building.
 
 | Layer | Mechanism | Status |
 |---|---|---|
-| Backend request/response | Pydantic v2 with `Field(min_length=…, ge=…, le=…)` on every writable field | All 60+ schemas validated |
+| Backend request/response | Pydantic v2 with `Field(min_length=…, ge=…, le=…)` constraints on quantity/length/range fields | All 42 schema classes in `backend/app/schemas/schemas.py` validated |
 | Backend ORM | SQLAlchemy 2.x typed models with explicit columns and relationships | `backend/app/models/models.py` |
 | Frontend | TypeScript `strict: true`, **`noUnusedLocals: true`**, **`noUnusedParameters: true`** | `frontend/tsconfig.json`; `tsc --noEmit` exits 0 |
 | Frontend state | Typed interfaces per page (e.g. `AtRiskBatch`, `SupportingData`, `ShortageEvidence`) | `frontend/src/pages/*.tsx` |
@@ -64,7 +64,9 @@ The audit found 12 unused Python imports; all were removed in this release:
 | `utils/seed.py` | `datetime`, `timezone` |
 
 A repository-wide AST scan (`python -c "ast"` unused-import pass) now reports **zero**
-dead imports outside intentional re-exports.
+dead imports outside intentional re-exports. The final patch additionally removed the
+unused `_get_consumption_series` helper (`services/intelligence_service.py`) and the
+unused frontend dependencies `clsx` / `tailwind-merge` (`frontend/package.json`).
 
 ## 4. Duplication Removal
 
@@ -79,9 +81,9 @@ guaranteed by construction.
 |---|---|
 | Domain errors | `HTTPException` with explicit status + human message in every router |
 | Validation errors | FastAPI 422 from Pydantic constraints (never a 500) |
-| Unexpected failures | `main.py` logs server-side; `/health` returns a *generic* 503 (CWE-209) |
+| Unexpected failures | `main.py` logs server-side; `/health` returns a *generic* 503 (CWE-209); FK/constraint violations return a clean 422 via the `IntegrityError` handler |
 | Frontend transport | `services/api.ts::getErrorMessage` normalises axios/Pydantic error shapes into a readable string |
-| Frontend render | Every page has an `ErrorBanner` + `EmptyState` + `LoadingSpinner` (role=status) path |
+| Frontend render | Every page has an `ErrorBanner` + `EmptyState` + `LoadingSpinner` (role=status) path; a global `ErrorBoundary` (`role="alert"` + reload) wraps all lazy routes so chunk-load failures never blank-screen |
 
 ## 6. Naming & Readability
 
@@ -101,4 +103,4 @@ guaranteed by construction.
 | Alembic migrations | ✅ `backend/alembic/versions/b6cf3a220292_initial_schema.py` |
 | Deterministic seed | ✅ `random.seed(42)`, idempotent (`force_reset` flag) |
 | Stale self-evaluation reports | ✅ removed (`evaluation/` deleted) |
-| CI enforcement | ✅ `.github/workflows/ci.yml` runs lint-free `tsc`, both suites, coverage, and a production build |
+| CI enforcement | ✅ `.github/workflows/ci.yml` runs `ruff check app tests`, `npm run lint` (oxlint), `tsc --noEmit`, both suites with coverage, and a production build — all at zero errors |

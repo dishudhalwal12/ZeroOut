@@ -58,7 +58,8 @@ def forecast_daily_demand(daily_quantities: List[int]) -> ForecastModelResult:
 
     series = np.asarray(daily_quantities, dtype=float)
     n = len(series)
-    ma_pred = float(max(0.0, series[-min(14, n):].mean()))
+    # The documented Moving Average baseline is a 7-day window everywhere.
+    ma_pred = float(max(0.0, series[-min(7, n):].mean()))
 
     if n < 21:
         return ForecastModelResult(

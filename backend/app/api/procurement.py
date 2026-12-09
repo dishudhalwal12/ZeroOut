@@ -5,11 +5,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.permissions import (
+    ROLE_FACILITY_MANAGER,
     ROLE_NETWORK_ADMIN,
     ROLE_PROCUREMENT_OFFICER,
     ROLE_SYSTEM_ADMIN,
     get_current_user,
     require_roles,
+    verify_facility_access,
 )
 from app.database.session import get_db
 from app.models import (
@@ -30,7 +32,7 @@ from app.schemas import (
     SupplierCreate,
     SupplierOut,
 )
-from app.services.intelligence_service import analyze_procurement, get_average_lead_time
+from app.services.intelligence_service import analyze_procurement, get_average_lead_time, invalidate_expiry_cache
 from app.utils.audit import log_audit
 from app.utils.queries import get_facility_and_medicine_maps, resolve_facility_scope
 
@@ -212,6 +214,10 @@ def create_purchase_order(
     sup = db.query(Supplier).filter(Supplier.id == payload.supplier_id).first()
     if not sup:
         raise HTTPException(status_code=404, detail="Supplier not found")
+    if not db.query(Facility).filter(Facility.id == payload.facility_id).first():
+        raise HTTPException(status_code=422, detail="Referenced facility does not exist")
+    if not db.query(Medicine).filter(Medicine.id == payload.medicine_id).first():
+        raise HTTPException(status_code=422, detail="Referenced medicine does not exist")
 
     o_date = payload.order_date or date.today()
     exp_date = payload.expected_delivery_date or (o_date + timedelta(days=sup.average_lead_time_days))
@@ -255,11 +261,14 @@ def create_purchase_order(
 def receive_purchase_order(
     po_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(
+        require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER, ROLE_FACILITY_MANAGER])
+    ),
 ):
     po = db.query(PurchaseOrder).filter(PurchaseOrder.id == po_id).first()
     if not po:
         raise HTTPException(status_code=404, detail="Purchase order not found")
+    verify_facility_access(current_user, po.facility_id)
     if po.status == "received":
         raise HTTPException(status_code=400, detail="Purchase order already received")
 
@@ -288,4 +297,5 @@ def receive_purchase_order(
     po.status = "received"
     log_audit(db, current_user.id, "PO_RECEIVED", "purchase_order", po.id, f"Received PO #{po.id} (+{po.quantity} units).")
     db.commit()
+    invalidate_expiry_cache()
     return {"status": "received", "purchase_order_id": po.id}

@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api import (
@@ -40,13 +41,23 @@ settings = get_settings()
 logger = logging.getLogger("zeroout")
 
 
+def validate_production_secret(cfg) -> None:
+    """Fail fast in production when SECRET_KEY is the dev default or too short."""
+    if cfg.ENVIRONMENT == "production" and (
+        cfg.SECRET_KEY.startswith("dev-insecure") or len(cfg.SECRET_KEY) < 32
+    ):
+        raise RuntimeError(
+            "Refusing to start in production with a default or short SECRET_KEY; "
+            "set a random SECRET_KEY of at least 32 characters."
+        )
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Ensure tables exist in local dev if alembic wasn't run manually, then seed if empty
+    validate_production_secret(settings)
     needs_warmup = False
     try:
-        if settings.ENVIRONMENT == "production" and settings.SECRET_KEY.startswith("dev-insecure"):
-            logger.critical("SECURITY WARNING: Default development SECRET_KEY is active in production!")
         Base.metadata.create_all(bind=engine)
         db = SessionLocal()
         try:
@@ -74,6 +85,16 @@ app = FastAPI(
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+
+@app.exception_handler(IntegrityError)
+async def integrity_error_handler(_request: Request, exc: IntegrityError):
+    """Map FK/constraint violations to a clean 422 instead of an opaque 500."""
+    logger.warning("Integrity constraint violation: %s", exc.orig if hasattr(exc, "orig") else exc)
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Referenced record does not exist or violates a data constraint"},
+    )
 
 app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
@@ -171,7 +192,14 @@ if _HAS_FRONTEND and (FRONTEND_DIST / "assets").exists():
 async def add_cache_headers(request: Request, call_next):
     response = await call_next(request)
     if request.url.path.startswith("/assets/"):
+        # Hashed JS/CSS chunks are content-addressed: cache forever.
         response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+    elif response.headers.get("content-type", "").startswith("text/html"):
+        # The SPA shell must never be cached, or a stale index.html can point
+        # at chunk files that no longer exist after a redeploy.
+        response.headers.setdefault("Cache-Control", "no-cache, no-store, must-revalidate")
+        response.headers.setdefault("Pragma", "no-cache")
+        response.headers.setdefault("Expires", "0")
     return response
 
 

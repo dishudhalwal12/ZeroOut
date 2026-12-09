@@ -79,7 +79,7 @@ export const TransfersPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Transfer Management</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Human-in-the-loop approval, dispatch, and atomic inventory receipt workflow
           </p>
         </div>
@@ -130,7 +130,7 @@ export const TransfersPage: React.FC = () => {
                     <td className="py-3 px-4 font-mono text-xs">#{t.id}</td>
                     <td className="py-3 px-4">
                       <p className="font-semibold text-slate-900">{t.medicine_name}</p>
-                      <p className="text-xs text-slate-500">Batch: {t.batch_number}</p>
+                      <p className="text-xs text-slate-600">Batch: {t.batch_number}</p>
                     </td>
                     <td className="py-3 px-4 text-xs">
                       <p className="text-slate-700">From: {t.source_facility_name}</p>

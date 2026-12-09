@@ -94,10 +94,12 @@ class PredictionBackgroundWorker:
                     succeeded = True
                     logger.info("Background prediction warmup completed (%d predictions).", len(preds))
                     break
-                except Exception as exc:
+                except Exception:
+                    # Raw exception detail (which may contain DSNs/driver text)
+                    # is logged server-side only; /status exposes a generic text.
                     logger.exception("Background prediction warmup attempt %d failed", attempt)
                     with self._lock:
-                        self._last_error = str(exc)
+                        self._last_error = "Prediction warmup failed; see server logs"
                         self._attempts = attempt
                         self._status = "retrying" if attempt <= max_retries else "failed"
                     if attempt <= max_retries and not self._stop_event.is_set():

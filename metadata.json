@@ -49,16 +49,23 @@
     "ai_decision_intelligence_grounded_evidence"
   ],
   "verification": {
-    "backend_tests_passed": 110,
+    "backend_tests_passed": 142,
     "backend_tests_failed": 0,
-    "backend_coverage_percent": 91,
-    "frontend_tests_passed": 25,
+    "backend_coverage_percent": 96.49,
+    "backend_statements": 2825,
+    "backend_statements_missed": 99,
+    "frontend_tests_passed": 46,
     "frontend_tests_failed": 0,
-    "frontend_coverage_percent": 63.96,
-    "total_tests_passed": 135,
+    "frontend_coverage_percent": 91.02,
+    "frontend_branch_coverage_percent": 74.84,
+    "total_tests_passed": 188,
     "typescript_errors": 0,
+    "ruff_errors": 0,
+    "oxlint_errors": 0,
+    "oxlint_warnings": 0,
     "measured_at_commit": "see git log -1",
-    "production_build_ms_last_run": 934
+    "production_build_ms_last_run": 958,
+    "frontend_js_gzip_total_kb": 259.63
   },
   "evidence_documents": {
     "problem_alignment": "PROBLEM_ALIGNMENT.md",
@@ -91,7 +98,19 @@
         "route": "POST /api/admin/reset-demo",
         "limit": "3/minute"
       }
-    ]
+    ],
+    "fail_closed_facility_scoping": true,
+    "production_secret_fail_fast": true,
+    "login_timing_equalization_dummy_argon2": true,
+    "audit_logs_roles": [
+      "System Administrator",
+      "Network Administrator"
+    ],
+    "redistribution_analyze_roles": [
+      "System Administrator",
+      "Network Administrator"
+    ],
+    "integrity_error_to_422": true
   },
   "accessibility": {
     "target": "WCAG 2.2 Level AA",
@@ -100,14 +119,28 @@
     "dialog_focus_management": true,
     "skip_link": true,
     "table_scope_headers": 68,
-    "muted_text_contrast_ratio": "7.0:1"
+    "muted_text_contrast_ratio": "7.58:1",
+    "body_text_contrast_ratio": "17.85:1",
+    "brand_green_contrast_ratio": "7.68:1",
+    "slate_400_500_in_src": 0,
+    "error_boundary": true
   },
   "data": {
     "simulated": true,
     "seed": 42,
     "facilities": 12,
-    "medicines": 32
+    "medicines": 32,
+    "suppliers": 6,
+    "users": 4,
+    "inventory_pairs": 356,
+    "batches": 460,
+    "consumption_records": 24120,
+    "consumption_history": "180 days for primary facility-medicine pairs, 45 days for others"
   },
   "license": "MIT",
-  "repository": "https://github.com/dishudhalwal12/ZeroOut"
+  "repository": "https://github.com/dishudhalwal12/ZeroOut",
+  "linting": {
+    "backend": "ruff check app tests (pyproject.toml)",
+    "frontend": "oxlint src via npm run lint"
+  }
 }

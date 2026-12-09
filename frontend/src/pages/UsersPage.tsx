@@ -65,7 +65,7 @@ export const UsersPage: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">User &amp; Role Management</h1>
-          <p className="text-sm text-slate-500">RBAC access control for administrators and facility staff</p>
+          <p className="text-sm text-slate-600">RBAC access control for administrators and facility staff</p>
         </div>
         <Button onClick={() => setShowForm((v) => !v)}>
           <UserPlus className="w-4 h-4" />

@@ -7,7 +7,6 @@ limiting, grounded assistant evidence, and expiry action exposure.
 
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app import main as main_module

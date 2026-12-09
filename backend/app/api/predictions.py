@@ -4,7 +4,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.core.permissions import get_current_user
+from app.core.permissions import get_current_user, verify_facility_access
 from app.database.session import get_db
 from app.ml.forecasting import forecast_daily_demand
 from app.models import ConsumptionHistory, Inventory, Prediction, User
@@ -94,15 +94,15 @@ def list_predictions(
     facility_id: Optional[int] = Query(default=None),
     medicine_id: Optional[int] = Query(default=None),
     risk_level: Optional[str] = Query(default=None),
+    limit: int = Query(default=500, ge=1, le=2000),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """List persisted stockout predictions ordered by lowest days of stock."""
     facility_id = resolve_facility_scope(current_user, facility_id)
 
-    if db.query(Prediction).count() == 0:
-        run_predictions(db)
-
+    # No synchronous ML retraining on GET: predictions are warmed by the
+    # background worker at startup and refreshed via POST /run.
     q = db.query(Prediction)
     if facility_id is not None:
         q = q.filter(Prediction.facility_id == facility_id)
@@ -111,7 +111,7 @@ def list_predictions(
     if risk_level:
         q = q.filter(Prediction.risk_level == risk_level)
 
-    preds = q.order_by(Prediction.days_of_stock.asc()).all()
+    preds = q.order_by(Prediction.days_of_stock.asc()).limit(limit).all()
     return _serialize_predictions(db, preds)
 
 
@@ -130,11 +130,12 @@ def prediction_warmup_status(
 def get_prediction(
     prediction_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     p = db.query(Prediction).filter(Prediction.id == prediction_id).first()
     if not p:
         raise HTTPException(status_code=404, detail="Prediction not found")
+    verify_facility_access(current_user, p.facility_id)
     return _serialize_prediction(db, p)
 
 
@@ -142,11 +143,12 @@ def get_prediction(
 def compare_prediction_models(
     prediction_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     p = db.query(Prediction).filter(Prediction.id == prediction_id).first()
     if not p:
         raise HTTPException(status_code=404, detail="Prediction not found")
+    verify_facility_access(current_user, p.facility_id)
     rows = (
         db.query(ConsumptionHistory.quantity_consumed)
         .filter(

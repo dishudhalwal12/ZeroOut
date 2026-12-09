@@ -50,8 +50,8 @@ Forest, Gradient Boosting) using a chronological 80/20 holdout. Measured cost pe
 facility-medicine pair with 60 days of history:
 
 ```
-python -c "…forecast_daily_demand(series)…"   →   3.91 ms / pair
-extrapolated for the seeded 892 inventory pairs →   ≈ 3.49 s
+python -c "…forecast_daily_demand(series)…"   →   3.88 ms / pair (measured)
+extrapolated for the seeded 356 inventory pairs →   ≈ 1.38 s
 ```
 
 Forecasting runs in a bounded background worker at startup
@@ -65,7 +65,7 @@ training.
 | N+1 elimination | Bulk maps in `intelligence_service.py` (`get_usable_stock_map`, one grouped aggregate query) and `utils/queries.py` (facility/medicine maps) |
 | Eager loading | `joinedload` on every relationship serialized in a list response |
 | Aggregate SQL | `func.sum` / `func.count` / `case()` instead of Python-side aggregation for dashboard KPIs |
-| Expiry projection cache | 10-second in-memory TTL keyed by `facility_id`, invalidated **explicitly** on every batch, inventory, transfer, and reseed mutation |
+| Expiry projection cache | 10-second in-memory TTL keyed by `facility_id`, invalidated **explicitly** on batch/inventory CRUD, every transfer step, PO receipt, `run_predictions` (demand inputs changed), facility/medicine update-or-delete, and demo reseed |
 
 ### Expiry overview caching
 
@@ -79,11 +79,12 @@ backend/app/services/intelligence_service.py
 `get_expiry_overview()` joins all batches with `joinedload` twice (facility + medicine);
 on a dashboard that loads summary, risk distribution, and activity in parallel this is
 the heaviest read. The TTL cache removes that repeat cost while explicit invalidation
-keeps correctness:
+keeps correctness on every write path that can change batches, quantities, names, or the
+demand map:
 
 Proof: `tests/test_api_features.py::test_batch_create_update_delete_invalidates_expiry_cache`
-asserts the batch count increments immediately after a create — i.e. the cache is
-invalidated, not stale.
+(batch CRUD) and `tests/test_patch_regressions.py::test_expiry_cache_invalidated_by_po_receive_and_prediction_run`
+(PO receipt increments `total_batches` immediately; a prediction run empties the cache).
 
 ## 3. Frontend Bundle & Rendering
 
@@ -94,13 +95,15 @@ initial shell ships only the layout, auth context, UI primitives and login page.
 ### Vendor chunking
 `frontend/vite.config.ts` pins manual chunks:
 
-| Chunk | Raw | Gzip |
+| Chunk | Raw | Gzip (Vite build output, final run) |
 |---|---|---|
 | `charts` (Recharts) | 437.19 kB | 115.93 kB |
-| `index` (app shell + shared) | 174.54 kB | 55.59 kB |
+| `index` (app shell + shared, incl. ErrorBoundary) | 176.81 kB | 56.11 kB |
 | `react-vendor` | 163.90 kB | 53.43 kB |
 | `icons` (lucide, tree-shaken) | 18.99 kB | 4.27 kB |
-| per-page chunks | 1.6 – 9.7 kB | 0.7 – 3.1 kB |
+| `index` CSS | 22.67 kB | 4.88 kB |
+| per-page chunks (15) | 2.12 – 9.70 kB | 0.90 – 3.10 kB |
+| **Total JS (19 chunks, gzip)** | | **259.63 kB** |
 
 Recharts is isolated in its own chunk and is only downloaded by the three pages that
 render charts (Dashboard, Reports, Facilities).
@@ -109,13 +112,14 @@ render charts (Dashboard, Reports, Facilities).
 - Dashboard issues its six reads with a single `Promise.all` — one round trip instead of six serial awaits.
 - `useCallback` memoises the loader so filter changes do not re-create handlers.
 - Tables render from already-derived arrays; no per-row API calls.
-- Production build measured at **~0.9 s** (`npx vite build`, 928–934 ms across runs).
+- Production build measured at **958 ms** on the final verification run (`npm run build` = `tsc && vite build`).
+- `index.html` is served `Cache-Control: no-cache, no-store, must-revalidate` while hashed `/assets/*` chunks are `immutable` for 1 year (`main.py::add_cache_headers`), so a redeploy can never strand a cached shell on vanished chunks; the `ErrorBoundary` is the second line of defence.
 
 ## 4. Resource Footprint
 
 | Resource | Value |
 |---|---|
-| Repository (incl. `.git`) | **< 2 MB** (see README badge) |
-| Frontend JS shipped (gzip, all chunks) | ≈ 233 kB |
+| Repository (incl. `.git`) | **< 2.2 MB** |
+| Frontend JS shipped (gzip, all 19 chunks) | 259.63 kB (Vite gzip estimates sum; independently gzipped total 259,628 bytes) |
 | Backend runtime deps | FastAPI, SQLAlchemy, OR-Tools, scikit-learn, NumPy, Pandas |
 | Background threads | exactly one bounded warmup worker, joined on shutdown (`prediction_worker.shutdown(timeout=2.0)`) |

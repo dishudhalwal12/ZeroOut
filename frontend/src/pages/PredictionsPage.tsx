@@ -104,7 +104,7 @@ export const PredictionsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Predictive Stockout Intelligence</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Time-series ML demand forecasting (Moving Average, Random Forest, Gradient Boosting) &amp; DOS/ROP risk engine
           </p>
         </div>
@@ -171,18 +171,18 @@ export const PredictionsPage: React.FC = () => {
                   <tr key={p.id} className="hover:bg-slate-50/80">
                     <td className="py-3 px-4">
                       <p className="font-semibold text-slate-900">{p.medicine_name}</p>
-                      <p className="text-xs text-slate-500">{p.facility_name}</p>
+                      <p className="text-xs text-slate-600">{p.facility_name}</p>
                     </td>
                     <td className="py-3 px-4 font-mono text-xs">
                       <span className="font-semibold text-slate-900">{p.available_stock}</span> /{' '}
-                      <span className="text-slate-500">{p.safety_stock}</span>
+                      <span className="text-slate-600">{p.safety_stock}</span>
                     </td>
                     <td className="py-3 px-4 font-mono text-xs">
                       {p.predicted_daily_demand} /day
                     </td>
                     <td className="py-3 px-4">
                       <p className="font-semibold text-slate-900">{p.days_of_stock} days</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-600">
                         {p.predicted_stockout_date || 'No stockout in 180d'}
                       </p>
                     </td>
@@ -195,7 +195,7 @@ export const PredictionsPage: React.FC = () => {
                         <Activity className="w-3.5 h-3.5" />
                         {p.model_name}
                       </p>
-                      <p className="text-slate-500 mt-0.5">
+                      <p className="text-slate-600 mt-0.5">
                         {p.mae !== null ? `MAE: ${p.mae} | RMSE: ${p.rmse}` : p.confidence_note}
                       </p>
                     </td>
@@ -235,7 +235,7 @@ export const PredictionsPage: React.FC = () => {
               History: <strong>{compareData.history_days} days</strong> · Selected:{' '}
               <strong>{compareData.selected_model}</strong>
             </p>
-            <p className="text-xs text-slate-500">{compareData.confidence_note}</p>
+            <p className="text-xs text-slate-600">{compareData.confidence_note}</p>
             <table className="w-full text-left border-collapse text-sm">
               <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
                 <tr>

@@ -84,7 +84,7 @@ export const AssistantPage: React.FC = () => {
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">AI Decision Assistant</h1>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-600">
           Explainable supply-chain Q&amp;A grounded strictly in live database calculations (never invents inventory or clinical advice)
         </p>
       </div>
@@ -98,7 +98,7 @@ export const AssistantPage: React.FC = () => {
             type="button"
             onClick={() => sendQuestion(q)}
             disabled={loading}
-            className="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-300 hover:border-brand-600 hover:bg-brand-50 text-slate-700 transition-colors flex items-center gap-1.5"
+            className="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-300 hover:border-brand-600 hover:bg-brand-50 text-slate-700 transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
           >
             <Sparkles className="w-3 h-3 text-brand-700" />
             {q}
@@ -178,7 +178,7 @@ export const AssistantPage: React.FC = () => {
                   </details>
                 )}
                 {m.disclaimer && (
-                  <p className="mt-3 pt-2 border-t border-slate-200 text-[11px] text-slate-500">
+                  <p className="mt-3 pt-2 border-t border-slate-200 text-[11px] text-slate-600">
                     {m.disclaimer}
                   </p>
                 )}

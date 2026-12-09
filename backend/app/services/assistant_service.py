@@ -1,5 +1,6 @@
 from typing import Any, Dict, Optional
 import httpx
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -48,24 +49,23 @@ def _gather_context(db: Session, facility_id: Optional[int] = None) -> Dict[str,
         b for b in expiry_info["at_risk_batches"] if b["days_remaining"] > 0
     ][:6]
 
-    redist_recs = (
-        db.query(Recommendation)
-        .filter(
-            Recommendation.recommendation_type == "redistribution",
-            Recommendation.status == "pending",
-        )
-        .limit(6)
-        .all()
+    redist_q = db.query(Recommendation).filter(
+        Recommendation.recommendation_type == "redistribution",
+        Recommendation.status == "pending",
     )
-    proc_recs = (
-        db.query(Recommendation)
-        .filter(
-            Recommendation.recommendation_type == "procurement",
-            Recommendation.status == "pending",
-        )
-        .limit(6)
-        .all()
+    proc_q = db.query(Recommendation).filter(
+        Recommendation.recommendation_type == "procurement",
+        Recommendation.status == "pending",
     )
+    if facility_id is not None:
+        # Scoped users (and the Gemini prompt built from this context) must
+        # never see other facilities' pending recommendations.
+        redist_q = redist_q.filter(
+            or_(Recommendation.facility_id == facility_id, Recommendation.source_facility_id == facility_id)
+        )
+        proc_q = proc_q.filter(Recommendation.facility_id == facility_id)
+    redist_recs = redist_q.limit(6).all()
+    proc_recs = proc_q.limit(6).all()
 
     fac_map, med_map = get_facility_and_medicine_maps(db)
 
@@ -110,13 +110,22 @@ def _gather_context(db: Session, facility_id: Optional[int] = None) -> Dict[str,
                 "quantity": r.recommended_quantity,
                 "priority": r.priority,
                 "explanation": r.explanation,
+                "facility_id": r.facility_id,
+                "facility_name": fac_map[r.facility_id].facility_name if r.facility_id in fac_map else "Unknown",
+                "source_facility_id": r.source_facility_id,
+                "source_facility_name": (
+                    fac_map[r.source_facility_id].facility_name if r.source_facility_id in fac_map else None
+                ),
+                "medicine_name": med_map[r.medicine_id].medicine_name if r.medicine_id in med_map else "Unknown",
             }
             for r in redist_recs
         ],
         "pending_procurements": [
             {
                 "facility_id": r.facility_id,
+                "facility_name": fac_map[r.facility_id].facility_name if r.facility_id in fac_map else "Unknown",
                 "medicine_id": r.medicine_id,
+                "medicine_name": med_map[r.medicine_id].medicine_name if r.medicine_id in med_map else "Unknown",
                 "quantity": r.recommended_quantity,
                 "estimated_cost": r.estimated_cost,
                 "explanation": r.explanation,

@@ -64,7 +64,7 @@ export const ReportsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Analytics &amp; Reports</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Executive supply-chain impact metrics, expiry wastage exposure, and CSV intelligence export
           </p>
         </div>

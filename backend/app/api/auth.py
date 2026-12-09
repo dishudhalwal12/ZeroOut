@@ -8,9 +8,9 @@ from app.core.permissions import (
     get_current_user,
     require_roles,
 )
-from app.core.security import create_access_token, hash_password, limiter, verify_password
+from app.core.security import DUMMY_PASSWORD_HASH, create_access_token, hash_password, limiter, verify_password
 from app.database.session import get_db
-from app.models import User
+from app.models import Facility, User
 from app.schemas import LoginRequest, TokenResponse, UserCreate, UserOut, UserUpdate
 from app.utils.audit import log_audit
 
@@ -21,7 +21,14 @@ router = APIRouter(tags=["Authentication & Users"])
 @limiter.limit("15/minute")
 def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == payload.email).first()
-    if not user or not verify_password(payload.password, user.password_hash):
+    if user is None:
+        # Equalize timing so unknown emails are indistinguishable (CWE-208).
+        verify_password(payload.password, DUMMY_PASSWORD_HASH)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+        )
+    if not verify_password(payload.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -45,6 +52,8 @@ def register_user(
 ):
     if payload.role not in ALL_ROLES:
         raise HTTPException(status_code=400, detail=f"Invalid role. Must be one of: {sorted(ALL_ROLES)}")
+    if payload.facility_id is not None and not db.query(Facility).filter(Facility.id == payload.facility_id).first():
+        raise HTTPException(status_code=422, detail="Referenced facility does not exist")
     existing = db.query(User).filter(User.email == payload.email).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
@@ -90,6 +99,8 @@ def update_user(
         raise HTTPException(status_code=404, detail="User not found")
     if payload.role is not None and payload.role not in ALL_ROLES:
         raise HTTPException(status_code=400, detail="Invalid role")
+    if payload.facility_id is not None and not db.query(Facility).filter(Facility.id == payload.facility_id).first():
+        raise HTTPException(status_code=422, detail="Referenced facility does not exist")
 
     for field, val in payload.model_dump(exclude_unset=True).items():
         setattr(user, field, val)

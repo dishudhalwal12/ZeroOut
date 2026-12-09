@@ -122,7 +122,7 @@ export const FacilitiesPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Healthcare Facilities Network</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Connected hospitals, regional depots, and primary health centers
           </p>
         </div>
@@ -275,11 +275,11 @@ export const FacilitiesPage: React.FC = () => {
                   </Badge>
                 </div>
                 <h3 className="mt-3 font-semibold text-slate-900">{f.facility_name}</h3>
-                <p className="text-xs text-slate-500 mt-1">{f.facility_type}</p>
+                <p className="text-xs text-slate-600 mt-1">{f.facility_type}</p>
                 <p className="text-xs text-slate-600 mt-2">{f.address}</p>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
                 <span>
                   Capacity: <strong>{f.minimum_storage_capacity.toLocaleString()}</strong>
                 </span>
@@ -289,8 +289,9 @@ export const FacilitiesPage: React.FC = () => {
                 {user?.role === 'System Administrator' && (
                   <button
                     onClick={() => setDeleteTarget(f)}
-                    className="text-red-600 hover:text-red-800"
+                    className="rounded text-red-600 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
                     title="Delete facility"
+                    aria-label={`Delete facility ${f.facility_name}`}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

@@ -9,13 +9,15 @@ repository, at the commit being evaluated.
 
 | Suite | Command | Result | Coverage |
 |---|---|---|---|
-| Backend (pytest) | `cd backend && pytest -v --cov=app` | **110 passed, 0 failed** (33.9 s) | **91 %** statements (2 728 stmts, 243 missed) |
-| Frontend (vitest) | `cd frontend && npm run test:coverage` | **25 passed, 0 failed** (4 files) | **63.96 %** statements / 62.92 % branches |
+| Backend (pytest) | `cd backend && pytest -v --cov=app` | **142 passed, 0 failed** (56.43 s final run) | **96 %** statements (2 825 stmts, 99 missed = 96.49 %) |
+| Frontend (vitest) | `cd frontend && npm run test:coverage` | **46 passed, 0 failed** (5 files) | **91.02 %** statements / 74.84 % branches |
+| Backend lint | `cd backend && ruff check app tests` | **All checks passed** (0 errors) | — |
+| Frontend lint | `cd frontend && npm run lint` (oxlint) | **0 errors, 0 warnings** (exit 0) | — |
 | Type check | `cd frontend && npx tsc --noEmit` | **0 errors** (strict + `noUnusedLocals` + `noUnusedParameters`) | — |
-| Production build | `cd frontend && npm run build` | **✓ built in ~0.9 s** (928–934 ms across runs) | — |
-| **Total automated tests** | | **135** | |
+| Production build | `cd frontend && npm run build` | **✓ built in 958 ms** (final measured run) | — |
+| **Total automated tests** | | **188** | |
 
-## 2. Backend Suite (110 tests)
+## 2. Backend Suite (142 tests)
 
 | File | Tests | What it proves |
 |---|---|---|
@@ -26,29 +28,38 @@ repository, at the commit being evaluated.
 | `tests/test_api_and_security.py` | 7 | Pre-existing end-to-end workflows: RBAC, redistribution→procurement chain, transfer guards, model comparison, PO lifecycle, SPA routes, CSV/reset |
 | `tests/test_algorithms.py` | 6 | Core algorithm contracts (normal/zero cases, incoming stock, FEFO categories, MIP constraints, procurement, ML baseline vs model comparison) |
 | `tests/test_prediction_worker.py` | 4 | Worker lifecycle, idempotency, duplicate-job prevention, retry/terminal failure, non-blocking lifespan startup |
+| `tests/test_patch_regressions.py` | 19 | Final-patch regressions: BOLA 403s (alert resolve, PO receive, prediction by-ID/compare, redistribution analyze, audit logs, transfer dispatch/receive), facility-less-manager fail-closed, mocked Gemini HTTP success + failure fallback, day-0 incoming PO credit, expiry-safe transfer batch merge, worker `/status` sanitization, production-secret fail-fast, expiry-cache invalidation on PO receive + prediction run, bounded predictions GET |
+| `tests/test_patch_coverage.py` | 13 | Branch coverage lift: procurement reject/suppliers/PO-list scoping + reference guards, PO-receive inventory creation, transfer proposal guards + reject-releases-reservation, destination-inventory creation on receive, inventory create/update guards, user register/update guards, facility-scoped dashboard branches, batch guards/filters, prediction status + 404 edges, assistant action branches |
 
-### Coverage by module (backend, 91 % total)
+### Coverage by module (backend, 96 % total — 2,825 statements, 99 missed)
 
 | Module | Cover | Module | Cover |
 |---|---|---|---|
-| `algorithms/expiry.py` | 100 % | `api/predictions.py` | 82 % |
-| `algorithms/procurement.py` | 100 % | `api/dashboard.py` | 88 % |
-| `algorithms/stockout.py` | 100 % | `api/redistribution.py` | 96 % |
-| `algorithms/optimization.py` | 97 % | `api/transfers.py` | 94 % |
-| `api/assistant.py` | 100 % | `api/inventory.py` | 72 % |
-| `api/reports.py` | 100 % | `api/procurement.py` | 68 % |
-| `models/models.py` | 100 % | `services/intelligence_service.py` | 92 % |
+| `algorithms/expiry.py` | 100 % | `api/predictions.py` | 99 % |
+| `algorithms/procurement.py` | 100 % | `api/dashboard.py` | 100 % |
+| `algorithms/stockout.py` | 100 % | `api/redistribution.py` | 95 % |
+| `algorithms/optimization.py` | 97 % | `api/transfers.py` | 98 % |
+| `api/assistant.py` | 100 % | `api/inventory.py` | 94 % |
+| `api/reports.py` | 94 % | `api/procurement.py` | 99 % |
+| `models/models.py` | 100 % | `services/intelligence_service.py` | 94 % |
 | `schemas/schemas.py` | 100 % | `services/prediction_worker.py` | 99 % |
-| `utils/seed.py` | 100 % | `services/assistant_service.py` | 65 % |
-| `main.py` | 91 % | `services/transfer_service.py` | 71 % |
+| `utils/seed.py` | 100 % | `services/assistant_service.py` | 100 % |
+| `main.py` | 92 % | `services/transfer_service.py` | 92 % |
+| `api/auth.py` | 95 % | `api/batches.py` | 99 % |
+| `api/facilities.py` | 93 % | `api/medicines.py` | 90 % |
+| `utils/queries.py` | 100 % | `ml/forecasting.py` | 94 % |
 
-## 3. Frontend Suite (25 tests)
+## 3. Frontend Suite (46 tests)
 
 | File | Tests | What it proves |
 |---|---|---|
 | `src/test/App.test.tsx` | 9 | Login quick-fill + error banner, UI primitives, layout navigation, AI assistant response, simulation what-if, transfers/procurement rendering, dashboard KPIs + warm-up banner, redistribution fallback |
 | `src/test/a11y.test.tsx` | 8 | `AccessibleChart` `role="img"` + sr-only table twin, `LoadingSpinner` `role="status"`, `ConfirmDialog` ARIA + Escape + focus trap + focus restoration, skip link + `main` landmark + keyboard backdrop, four dashboard charts with `role="img"`, Expiry **Recommended Action** column with `scope="col"`, Assistant Decision Evidence panel |
 | `src/test/pages.test.tsx` | 8 | Smoke render of Facilities, Inventory, Alerts, Reports (with two accessible charts), Medicines, Predictions, Settings, Users |
+| `src/test/app-routes.test.tsx` | 4 | Real `<App/>` tree: unauthenticated redirect to Login, lazy-loaded Dashboard at `/`, lazy Predictions route, unknown-path redirect — `App.tsx` coverage 100 % |
+| `src/test/interactions.test.tsx` | 17 | Facilities/Medicines create+search+delete flows, Inventory edit/save/cancel, Predictions run+compare dialog+risk filter, Procurement approve/reject/Create-PO/receive/analyze, Transfers approve/dispatch/receive/reject via confirm dialogs, Users create, Alerts resolve, Settings demo-reset, `ErrorBoundary` fallback, `services/api.ts` interceptors + `getErrorMessage` shapes, AuthContext bootstrap/logout |
+
+Frontend coverage highlights (v8, final run): all files **91.02 %** statements / 74.84 % branches — `App.tsx` 100 %, `ErrorBoundary.tsx` 100 %, `services/api.ts` 96.96 %, Facilities 98.41 %, Medicines 96.41 %, Inventory 96.52 %, Predictions 97.02 %, Procurement 96.77 %, Transfers 95.23 %, Users 97.81 %; lowest are RedistributionPage 56.81 % and ExpiryPage 66.33 % (batch-form flows).
 
 ## 4. Coverage Configuration (reproducible)
 
@@ -60,6 +71,10 @@ testpaths = tests
 addopts = --cov=app --cov-report=term-missing --cov-report=xml:coverage.xml
 ```
 `pytest-cov` is declared in `backend/requirements.txt`.
+
+**Backend lint** — `backend/pyproject.toml` (`ruff`, target py312, line-length 120; E402 ignored only for `tests/conftest.py`, which must set `DATABASE_URL` before importing the app). Gate: `ruff check app tests` → *All checks passed*.
+
+**Frontend lint** — `oxlint src` via `npm run lint` → 0 errors, 0 warnings.
 
 **Frontend** — `frontend/vite.config.ts`
 ```ts
@@ -90,11 +105,13 @@ coverage: {
 
 ```
 backend  : python 3.12 → pip install -r backend/requirements.txt
+           → ruff check app tests
            → pytest -v --cov=app --cov-report=term-missing --cov-report=xml
 frontend : node 20 → npm ci
+           → npm run lint (oxlint)
            → npx tsc --noEmit
            → npm run test:coverage
            → npm run build
 ```
 
-The workflow fails on any test failure, any TypeScript error, or any build error.
+The workflow fails on any lint error, test failure, any TypeScript error, or any build error.

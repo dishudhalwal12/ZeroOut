@@ -88,6 +88,8 @@ def project_stockout_date(
             )
 
     balance = float(usable_stock)
+    # Same-day deliveries (arriving today) are available immediately.
+    balance += incoming_by_date.pop(ref_date, 0)
     for day_offset in range(1, horizon_days + 1):
         current_day = ref_date + timedelta(days=day_offset)
         if current_day in incoming_by_date:

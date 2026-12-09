@@ -112,7 +112,8 @@ def test_worker_failure_retry_and_terminal_failure_state():
     assert worker_fail.wait(timeout=3.0) is True
     st_fail = worker_fail.get_status()
     assert st_fail["status"] == "failed"
-    assert "Persistent DB failure" in (st_fail["last_error"] or "")
+    assert st_fail["last_error"] == "Prediction warmup failed; see server logs"
+    assert "Persistent DB failure" not in (st_fail["last_error"] or "")
     assert len(sessions) == 2
     for s in sessions:
         s.close.assert_called_once()

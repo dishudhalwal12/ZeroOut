@@ -108,7 +108,7 @@ export const MedicinesPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Medicine Catalogue</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Essential medicines, criticality tiers, safety stock thresholds, and cold-chain constraints
           </p>
         </div>
@@ -255,7 +255,7 @@ export const MedicinesPage: React.FC = () => {
                     </td>
                     <td className="py-3 px-4">
                       <p className="font-semibold text-slate-900">{m.medicine_name}</p>
-                      <p className="text-xs text-slate-500">{m.generic_name}</p>
+                      <p className="text-xs text-slate-600">{m.generic_name}</p>
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-600">{m.category}</td>
                     <td className="py-3 px-4">
@@ -272,8 +272,9 @@ export const MedicinesPage: React.FC = () => {
                       <td className="py-3 px-4 text-right">
                         <button
                           onClick={() => setDeleteTarget(m)}
-                          className="text-red-600 hover:text-red-800"
+                          className="rounded text-red-600 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
                           title="Delete medicine"
+                          aria-label={`Delete medicine ${m.medicine_name}`}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>

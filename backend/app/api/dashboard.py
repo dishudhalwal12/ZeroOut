@@ -86,9 +86,12 @@ def dashboard_summary(
     pending_redistribution_count = pending_redist.count()
     pending_procurement_count = pending_proc.count()
 
-    completed_or_approved_transfers = db.query(Transfer).filter(
-        Transfer.status.in_(["approved", "in_transit", "completed"])
-    ).count()
+    completed_transfers = db.query(Transfer).filter(Transfer.status == "completed")
+    if facility_id is not None:
+        completed_transfers = completed_transfers.filter(
+            (Transfer.source_facility_id == facility_id) | (Transfer.destination_facility_id == facility_id)
+        )
+    completed_transfers_count = completed_transfers.count()
 
     return {
         "total_facilities": total_facilities,
@@ -99,7 +102,11 @@ def dashboard_summary(
         "facilities_with_surplus": facilities_with_surplus,
         "pending_redistribution_proposals": pending_redistribution_count,
         "pending_procurement_recommendations": pending_procurement_count,
-        "estimated_shortages_preventable": pending_redistribution_count + completed_or_approved_transfers,
+        "transfers_completed": completed_transfers_count,
+        # Shortages addressable right now = pending redistribution proposals only.
+        # Completed transfers are reported separately (transfers_completed) and
+        # are never conflated into this forward-looking metric.
+        "estimated_shortages_preventable": pending_redistribution_count,
         "expiry_breakdown": expiry_info["counts"],
         "predictions_warmup_status": prediction_worker.get_status()["status"],
         "is_simulated_data": True,
@@ -147,9 +154,10 @@ def consumption_trends(
 @router.get("/facility-comparison")
 def facility_comparison(
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    rows = (
+    facility_id = resolve_facility_scope(current_user, None)
+    fac_q = (
         db.query(
             Facility.id,
             Facility.facility_code,
@@ -158,6 +166,11 @@ def facility_comparison(
         )
         .outerjoin(Inventory, Facility.id == Inventory.facility_id)
         .filter(Facility.is_active.is_(True))
+    )
+    if facility_id is not None:
+        fac_q = fac_q.filter(Facility.id == facility_id)
+    rows = (
+        fac_q
         .group_by(Facility.id, Facility.facility_code, Facility.facility_name)
         .order_by(Facility.id.asc())
         .all()
@@ -176,10 +189,17 @@ def facility_comparison(
 @router.get("/activity")
 def recent_activity(
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    alerts = db.query(Alert).order_by(Alert.created_at.desc()).limit(6).all()
-    audits = db.query(AuditLog).order_by(AuditLog.timestamp.desc()).limit(8).all()
+    facility_id = resolve_facility_scope(current_user, None)
+    alert_q = db.query(Alert)
+    audit_q = db.query(AuditLog)
+    if facility_id is not None:
+        alert_q = alert_q.filter(Alert.facility_id == facility_id)
+        facility_user_ids = db.query(User.id).filter(User.facility_id == facility_id)
+        audit_q = audit_q.filter(AuditLog.user_id.in_(facility_user_ids))
+    alerts = alert_q.order_by(Alert.created_at.desc()).limit(6).all()
+    audits = audit_q.order_by(AuditLog.timestamp.desc()).limit(8).all()
     return {
         "recent_alerts": [
             {

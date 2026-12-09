@@ -71,7 +71,8 @@ def list_transfers(
     current_user: User = Depends(get_current_user),
 ):
     q = db.query(Transfer)
-    if not is_network_wide_role(current_user) and current_user.facility_id:
+    if not is_network_wide_role(current_user):
+        # Fail closed: facility_id None matches nothing (columns are NOT NULL).
         q = q.filter(
             (Transfer.source_facility_id == current_user.facility_id)
             | (Transfer.destination_facility_id == current_user.facility_id)
@@ -145,7 +146,7 @@ def dispatch(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])),
 ):
-    t = dispatch_transfer(db, transfer_id, current_user.id)
+    t = dispatch_transfer(db, transfer_id, current_user.id, actor=current_user)
     return _serialize_transfer(db, t)
 
 
@@ -155,5 +156,5 @@ def receive(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])),
 ):
-    t = receive_transfer(db, transfer_id, current_user.id)
+    t = receive_transfer(db, transfer_id, current_user.id, actor=current_user)
     return _serialize_transfer(db, t)

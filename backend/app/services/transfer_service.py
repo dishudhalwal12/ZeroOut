@@ -2,7 +2,10 @@ from datetime import date, datetime, timezone
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.models import Inventory, Medicine, MedicineBatch, Transfer
+from typing import Optional
+
+from app.core.permissions import verify_facility_access
+from app.models import Facility, Inventory, Medicine, MedicineBatch, Transfer, User
 from app.services.intelligence_service import get_usable_stock, invalidate_expiry_cache
 from app.utils.audit import log_audit
 
@@ -27,6 +30,9 @@ def create_transfer_proposal(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Transfer quantity must be greater than zero",
         )
+
+    if not db.query(Facility).filter(Facility.id == destination_facility_id).first():
+        raise HTTPException(status_code=422, detail="Destination facility does not exist")
 
     batch = db.query(MedicineBatch).filter(MedicineBatch.id == batch_id).first()
     if not batch:
@@ -169,10 +175,12 @@ def reject_transfer(db: Session, transfer_id: int, user_id: int) -> Transfer:
     return transfer
 
 
-def dispatch_transfer(db: Session, transfer_id: int, user_id: int) -> Transfer:
+def dispatch_transfer(db: Session, transfer_id: int, user_id: int, actor: Optional[User] = None) -> Transfer:
     transfer = db.query(Transfer).filter(Transfer.id == transfer_id).first()
     if not transfer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transfer not found")
+    if actor is not None:
+        verify_facility_access(actor, transfer.source_facility_id)
     if transfer.status != "approved":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -206,10 +214,12 @@ def dispatch_transfer(db: Session, transfer_id: int, user_id: int) -> Transfer:
     return transfer
 
 
-def receive_transfer(db: Session, transfer_id: int, user_id: int) -> Transfer:
+def receive_transfer(db: Session, transfer_id: int, user_id: int, actor: Optional[User] = None) -> Transfer:
     transfer = db.query(Transfer).filter(Transfer.id == transfer_id).first()
     if not transfer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transfer not found")
+    if actor is not None:
+        verify_facility_access(actor, transfer.destination_facility_id)
     if transfer.status != "in_transit":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -238,14 +248,19 @@ def receive_transfer(db: Session, transfer_id: int, user_id: int) -> Transfer:
     dest_inv.total_quantity += transfer.quantity
 
     batch_num = source_batch.batch_number if source_batch else f"TRF-{transfer.id}"
-    dest_batch = (
-        db.query(MedicineBatch)
-        .filter(
-            MedicineBatch.inventory_id == dest_inv.id,
-            MedicineBatch.batch_number == batch_num,
+    # Merge only into a batch with the same number AND expiry date; a same-name
+    # batch expiring on a different date must stay a separate FEFO batch.
+    dest_batch = None
+    if source_batch is not None:
+        dest_batch = (
+            db.query(MedicineBatch)
+            .filter(
+                MedicineBatch.inventory_id == dest_inv.id,
+                MedicineBatch.batch_number == batch_num,
+                MedicineBatch.expiry_date == source_batch.expiry_date,
+            )
+            .first()
         )
-        .first()
-    )
     if dest_batch:
         dest_batch.quantity += transfer.quantity
     else:

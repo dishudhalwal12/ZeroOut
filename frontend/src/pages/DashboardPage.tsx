@@ -140,7 +140,7 @@ export const DashboardPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Central Command Dashboard</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Network-wide predictive stockout, expiry, and redistribution intelligence
           </p>
         </div>
