@@ -138,7 +138,7 @@ export const SimulationPage: React.FC = () => {
               step={5}
               value={demandMultiplier}
               onChange={(e) => setDemandMultiplier(Number(e.target.value))}
-              className="w-full accent-navy-800"
+              className="w-full accent-brand-800"
             />
           </div>
 
@@ -214,9 +214,9 @@ export const SimulationPage: React.FC = () => {
 
       {result && (
         <div className="space-y-4">
-          <Card className="p-4 bg-navy-50 border-navy-200 flex items-center gap-3">
-            <Sliders className="w-5 h-5 text-navy-800 shrink-0" />
-            <p className="text-sm font-medium text-navy-900">{result.summary}</p>
+          <Card className="p-4 bg-brand-50 border-brand-200 flex items-center gap-3">
+            <Sliders className="w-5 h-5 text-brand-800 shrink-0" />
+            <p className="text-sm font-medium text-brand-900">{result.summary}</p>
           </Card>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -254,7 +254,7 @@ export const SimulationPage: React.FC = () => {
                   </div>
                   <div>
                     <span className="text-xs text-slate-500 block">30d Procurement Need</span>
-                    <span className="font-bold text-navy-800">
+                    <span className="font-bold text-brand-800">
                       {col.data.recommended_procurement_qty} units
                     </span>
                   </div>

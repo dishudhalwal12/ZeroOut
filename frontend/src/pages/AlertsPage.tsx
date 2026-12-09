@@ -118,7 +118,7 @@ export const AlertsPage: React.FC = () => {
                   <td className="py-2.5 px-4 text-slate-500 whitespace-nowrap">
                     {new Date(l.timestamp).toLocaleString()}
                   </td>
-                  <td className="py-2.5 px-4 font-mono font-semibold text-navy-800">{l.action}</td>
+                  <td className="py-2.5 px-4 font-mono font-semibold text-brand-800">{l.action}</td>
                   <td className="py-2.5 px-4 text-slate-600">{l.entity_type}</td>
                   <td className="py-2.5 px-4 text-slate-700">{l.description}</td>
                 </tr>

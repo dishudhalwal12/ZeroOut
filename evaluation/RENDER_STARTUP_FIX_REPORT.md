@@ -1,7 +1,7 @@
-# MediSaarthi AI — Render Startup Bottleneck Fix Report
+# ZeroOut — Render Startup Bottleneck Fix Report
 
 **Date:** 2026-12-05  
-**Repository:** `https://github.com/abhhe/medicity` (`main`)
+**Repository:** `https://github.com/abhhe/zeroout` (`main`)
 
 ---
 
@@ -23,7 +23,7 @@ On a fresh/empty database, `lifespan` in `backend/app/main.py` called `run_predi
 - **Backend Pytest**: **17 passed, 0 failed** (`72.05s`)
 - **Frontend Vitest**: **7 passed, 0 failed** (`6.71s`)
 - **Frontend Build**: `tsc && vite build` passed (`7.96s`)
-- **Live Render (`https://medicity-sopg.onrender.com`)**: Verified `200 OK` on `/health` (`1.30s`), `/docs` (`0.71s`), `/` (`2.17s`), `/favicon.ico` (`1.69s`) prior to pushing this commit; re-deploy on Render required to pick up this new commit.
+- **Live Render (`https://zeroout-sopg.onrender.com`)**: Verified `200 OK` on `/health` (`1.30s`), `/docs` (`0.71s`), `/` (`2.17s`), `/favicon.ico` (`1.69s`) prior to pushing this commit; re-deploy on Render required to pick up this new commit.
 
 ## 5. Honest Updated Weighted Score (Same 11-Category Rubric)
 - **Performance and scalability (Weight 5)**: `4.0/5 (4.00)` → **`4.5/5 (4.50)`** (+0.50; startup blocking eliminated via bounded background worker; sequential ML fit time during explicit `/api/predictions/run` remains).

@@ -4,14 +4,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    APP_NAME: str = "MediSaarthi AI"
+    APP_NAME: str = "ZeroOut"
     ENVIRONMENT: str = "development"
     DEBUG: bool = False
     SECRET_KEY: str = "dev-insecure-secret-key-change-in-production-32chars"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
 
-    DATABASE_URL: str = "sqlite:///./medisaarthi.db"
+    DATABASE_URL: str = "sqlite:///./zeroout.db"
 
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:8000"
     TRUSTED_HOSTS: str = "localhost,127.0.0.1,*.onrender.com"

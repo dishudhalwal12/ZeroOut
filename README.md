@@ -1,17 +1,17 @@
-# MediSaarthi AI – Predictive Healthcare Medicine Supply Intelligence Network
+# ZeroOut – Predictive Healthcare Medicine Supply Intelligence Network
 
 **Predict Medicine Shortages. Prevent Waste. Connect Healthcare Facilities.**
 
 ---
 
 ## 1. Project Title
-**MediSaarthi AI** — Predictive Healthcare Medicine Supply Intelligence Network
+**ZeroOut** — Predictive Healthcare Medicine Supply Intelligence Network
 
 ## 2. Problem Statement
 Healthcare facilities frequently experience sudden stockouts of essential and life-saving medicines while neighboring facilities hold unused surplus or stock approaching expiry. Without centralized visibility, predictive forecasting, and constrained optimization, facilities react too late—leading to emergency procurement delays, medicine wastage, and preventable supply disruptions.
 
 ## 3. Proposed Solution
-MediSaarthi AI is an end-to-end, AI-powered healthcare supply-chain decision-support platform that:
+ZeroOut is an end-to-end, AI-powered healthcare supply-chain decision-support platform that:
 1. Monitors facility-level and batch-level inventory across a connected healthcare network.
 2. Predicts future medicine stockouts using time-series machine learning and deterministic supply-chain formulas.
 3. Tracks batch expiry using **FEFO (First Expiry, First Out)** to detect wastage risk early.
@@ -123,10 +123,10 @@ alembic upgrade head
 ## 18. Demo Credentials (Simulated Data)
 | Role | Email | Password |
 |---|---|---|
-| Network Administrator | `network@medisaarthi.ai` | `Network@1234` |
-| System Administrator | `sysadmin@medisaarthi.ai` | `Admin@1234` |
-| Facility A Manager | `manager.a@medisaarthi.ai` | `Facility@1234` |
-| Procurement Officer | `procurement@medisaarthi.ai` | `Procure@1234` |
+| Network Administrator | `network@zeroout.ai` | `Network@1234` |
+| System Administrator | `sysadmin@zeroout.ai` | `Admin@1234` |
+| Facility A Manager | `manager.a@zeroout.ai` | `Facility@1234` |
+| Procurement Officer | `procurement@zeroout.ai` | `Procure@1234` |
 
 **Judge Scenarios**:
 - **Scenario 1 (Redistribution)**: Select **Medicine X** (`MED-X`) — Facility A has 5 units (2/day, Critical), Facility B has 100 units (surplus). Run Stockout Analysis -> Optimize Redistribution -> Create & Approve Transfer -> Verify atomic inventory update.

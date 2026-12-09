@@ -41,7 +41,7 @@ export const ReportsPage: React.FC = () => {
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', 'medisaarthi_intelligence_report.csv');
+      link.setAttribute('download', 'zeroout_intelligence_report.csv');
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -117,7 +117,7 @@ export const ReportsPage: React.FC = () => {
                     <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                     <YAxis tick={{ fontSize: 12 }} />
                     <Tooltip />
-                    <Bar dataKey="count" fill="#102a43" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="count" fill="#065f46" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -134,7 +134,7 @@ export const ReportsPage: React.FC = () => {
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 12 }} />
                     <Tooltip />
-                    <Bar dataKey="units" fill="#d97706" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="units" fill="#0d9488" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

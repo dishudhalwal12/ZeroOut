@@ -6,7 +6,7 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('medisaarthi_token');
+  const token = localStorage.getItem('zeroout_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -17,8 +17,8 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401 && !window.location.pathname.includes('/login')) {
-      localStorage.removeItem('medisaarthi_token');
-      localStorage.removeItem('medisaarthi_user');
+      localStorage.removeItem('zeroout_token');
+      localStorage.removeItem('zeroout_user');
       window.location.href = '/login';
     }
     return Promise.reject(error);

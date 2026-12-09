@@ -92,10 +92,10 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, int]:
 
     # 2. Users (4 RBAC roles)
     users_data = [
-        ("Dr. Aarav Sharma", "sysadmin@medisaarthi.ai", "Admin@1234", ROLE_SYSTEM_ADMIN, None),
-        ("Priya Nair", "network@medisaarthi.ai", "Network@1234", ROLE_NETWORK_ADMIN, None),
-        ("Rohan Kulkarni", "manager.a@medisaarthi.ai", "Facility@1234", ROLE_FACILITY_MANAGER, facilities[0].id),
-        ("Meera Deshmukh", "procurement@medisaarthi.ai", "Procure@1234", ROLE_PROCUREMENT_OFFICER, None),
+        ("Dr. Aarav Sharma", "sysadmin@zeroout.ai", "Admin@1234", ROLE_SYSTEM_ADMIN, None),
+        ("Priya Nair", "network@zeroout.ai", "Network@1234", ROLE_NETWORK_ADMIN, None),
+        ("Rohan Kulkarni", "manager.a@zeroout.ai", "Facility@1234", ROLE_FACILITY_MANAGER, facilities[0].id),
+        ("Meera Deshmukh", "procurement@zeroout.ai", "Procure@1234", ROLE_PROCUREMENT_OFFICER, None),
     ]
     users: List[User] = []
     for full_name, email, pwd, role, fac_id in users_data:
@@ -398,7 +398,7 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, int]:
             action="SYSTEM_SEED",
             entity_type="system",
             entity_id=None,
-            description="Initialized MediSaarthi AI simulated healthcare supply-chain dataset (seed=42).",
+            description="Initialized ZeroOut simulated healthcare supply-chain dataset (seed=42).",
         )
     )
 

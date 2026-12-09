@@ -289,7 +289,7 @@ export const ExpiryPage: React.FC = () => {
                 {items.map((b) => (
                   <tr key={b.batch_id} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4">
-                      <code className="text-xs font-semibold text-navy-800 bg-slate-100 px-1.5 py-0.5 rounded">
+                      <code className="text-xs font-semibold text-brand-800 bg-slate-100 px-1.5 py-0.5 rounded">
                         {b.batch_number}
                       </code>
                       <p className="text-[11px] text-slate-500 mt-1">{b.storage_requirements}</p>

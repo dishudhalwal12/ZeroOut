@@ -125,7 +125,7 @@ export const PredictionsPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search facility or medicine..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-navy-600 outline-none"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-600 outline-none"
           />
         </div>
         <select
@@ -191,7 +191,7 @@ export const PredictionsPage: React.FC = () => {
                       <Badge variant={riskVariant(p.risk_level)}>{p.risk_level}</Badge>
                     </td>
                     <td className="py-3 px-4 text-xs">
-                      <p className="font-medium text-navy-800 flex items-center gap-1">
+                      <p className="font-medium text-brand-800 flex items-center gap-1">
                         <Activity className="w-3.5 h-3.5" />
                         {p.model_name}
                       </p>
@@ -246,7 +246,7 @@ export const PredictionsPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {compareData.models.map((m) => (
-                  <tr key={m.model} className={m.model === compareData.selected_model ? 'bg-navy-50/70 font-semibold' : ''}>
+                  <tr key={m.model} className={m.model === compareData.selected_model ? 'bg-brand-50/70 font-semibold' : ''}>
                     <td className="py-2 px-3">{m.model}</td>
                     <td className="py-2 px-3 font-mono text-xs">{m.mae ?? 'N/A'}</td>
                     <td className="py-2 px-3 font-mono text-xs">{m.rmse ?? 'N/A'}</td>

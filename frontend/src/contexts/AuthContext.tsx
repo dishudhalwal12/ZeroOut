@@ -22,11 +22,11 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => {
-    const raw = localStorage.getItem('medisaarthi_user');
+    const raw = localStorage.getItem('zeroout_user');
     return raw ? JSON.parse(raw) : null;
   });
   const [token, setToken] = useState<string | null>(() =>
-    localStorage.getItem('medisaarthi_token')
+    localStorage.getItem('zeroout_token')
   );
   const [loading, setLoading] = useState<boolean>(!!token && !user);
 
@@ -36,11 +36,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .get('/api/auth/me')
         .then((res) => {
           setUser(res.data);
-          localStorage.setItem('medisaarthi_user', JSON.stringify(res.data));
+          localStorage.setItem('zeroout_user', JSON.stringify(res.data));
         })
         .catch(() => {
-          localStorage.removeItem('medisaarthi_token');
-          localStorage.removeItem('medisaarthi_user');
+          localStorage.removeItem('zeroout_token');
+          localStorage.removeItem('zeroout_user');
           setToken(null);
           setUser(null);
         })
@@ -53,15 +53,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (email: string, password: string) => {
     const res = await api.post('/api/auth/login', { email, password });
     const { access_token, user: userData } = res.data;
-    localStorage.setItem('medisaarthi_token', access_token);
-    localStorage.setItem('medisaarthi_user', JSON.stringify(userData));
+    localStorage.setItem('zeroout_token', access_token);
+    localStorage.setItem('zeroout_user', JSON.stringify(userData));
     setToken(access_token);
     setUser(userData);
   };
 
   const logout = () => {
-    localStorage.removeItem('medisaarthi_token');
-    localStorage.removeItem('medisaarthi_user');
+    localStorage.removeItem('zeroout_token');
+    localStorage.removeItem('zeroout_user');
     setToken(null);
     setUser(null);
   };

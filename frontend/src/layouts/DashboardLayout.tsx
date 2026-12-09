@@ -56,10 +56,10 @@ export const DashboardLayout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex bg-slate-50">
+    <div className="min-h-screen flex bg-white">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-navy-800 focus:text-white focus:rounded-lg focus:text-xs"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-brand-800 focus:text-white focus:rounded-lg focus:text-xs"
       >
         Skip to main content
       </a>
@@ -73,18 +73,18 @@ export const DashboardLayout: React.FC = () => {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen bg-navy-900 text-slate-100 flex flex-col shrink-0 transition-transform duration-200 lg:sticky lg:top-0 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen bg-brand-900 text-slate-100 flex flex-col shrink-0 transition-transform duration-200 lg:sticky lg:top-0 lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-navy-800">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-brand-800">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-white font-bold">
+            <div className="w-8 h-8 rounded-lg bg-accent-500 flex items-center justify-center text-white font-bold">
               <FlaskConical className="w-5 h-5" />
             </div>
             <div>
               <span className="font-bold text-base tracking-tight text-white block leading-tight">
-                MediSaarthi AI
+                ZeroOut
               </span>
               <span className="text-[11px] text-slate-400">Supply Intelligence</span>
             </div>
@@ -110,8 +110,8 @@ export const DashboardLayout: React.FC = () => {
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-navy-700 text-white shadow-sm'
-                      : 'text-slate-300 hover:bg-navy-800 hover:text-white'
+                      ? 'bg-brand-700 text-white shadow-sm'
+                      : 'text-slate-300 hover:bg-brand-800 hover:text-white'
                   }`
                 }
               >
@@ -122,14 +122,14 @@ export const DashboardLayout: React.FC = () => {
           })}
         </nav>
 
-        <div className="p-4 border-t border-navy-800 bg-navy-900/80">
+        <div className="p-4 border-t border-brand-800 bg-brand-900/80">
           <div className="mb-3">
             <p className="text-xs font-semibold text-white truncate">{user?.full_name}</p>
-            <p className="text-[11px] text-sky-300 truncate">{user?.role}</p>
+            <p className="text-[11px] text-accent-300 truncate">{user?.role}</p>
           </div>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium bg-navy-800 hover:bg-navy-700 text-slate-200 transition-colors"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium bg-brand-800 hover:bg-brand-700 text-slate-200 transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
             Sign Out

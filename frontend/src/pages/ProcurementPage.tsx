@@ -180,7 +180,7 @@ export const ProcurementPage: React.FC = () => {
         <>
           <Card className="overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
-              <ShoppingCart className="w-4 h-4 text-navy-700" />
+              <ShoppingCart className="w-4 h-4 text-brand-700" />
               <h2 className="text-sm font-semibold text-slate-800">
                 Procurement Recommendations ({recs.length})
               </h2>
@@ -214,7 +214,7 @@ export const ProcurementPage: React.FC = () => {
                           <p className="text-xs text-slate-500">{r.facility_name}</p>
                           <p className="text-[11px] text-slate-500 mt-1 max-w-md">{r.explanation}</p>
                         </td>
-                        <td className="py-3 px-4 font-bold text-navy-800">
+                        <td className="py-3 px-4 font-bold text-brand-800">
                           {r.recommended_quantity}
                         </td>
                         <td className="py-3 px-4 font-mono text-xs">

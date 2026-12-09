@@ -227,7 +227,7 @@ export const FacilitiesPage: React.FC = () => {
       {!loading && filtered.length > 0 && (
         <Card className="p-5">
           <div className="flex items-center gap-2 mb-3">
-            <MapPin className="w-4 h-4 text-navy-700" />
+            <MapPin className="w-4 h-4 text-brand-700" />
             <h2 className="text-sm font-semibold text-slate-800">
               Regional Facility Geospatial Distribution (Lat / Lon Coordinates)
             </h2>
@@ -244,7 +244,7 @@ export const FacilitiesPage: React.FC = () => {
                   formatter={(value: number | string, name: string) => [value, name]}
                   labelFormatter={(_, payload) => payload?.[0]?.payload?.facility_name || ''}
                 />
-                <Scatter name="Facilities" data={filtered} fill="#102a43" />
+                <Scatter name="Facilities" data={filtered} fill="#065f46" />
               </ScatterChart>
             </ResponsiveContainer>
           </div>
@@ -260,8 +260,8 @@ export const FacilitiesPage: React.FC = () => {
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-navy-700 shrink-0" />
-                    <code className="text-xs font-bold text-navy-800 bg-navy-50 px-2 py-0.5 rounded">
+                    <Building2 className="w-4 h-4 text-brand-700 shrink-0" />
+                    <code className="text-xs font-bold text-brand-800 bg-brand-50 px-2 py-0.5 rounded">
                       {f.facility_code}
                     </code>
                   </div>

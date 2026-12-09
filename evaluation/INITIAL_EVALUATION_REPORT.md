@@ -1,13 +1,13 @@
-# MediSaarthi AI — Strict Hackathon Evaluation & Audit Report
+# ZeroOut — Strict Hackathon Evaluation & Audit Report
 
 **Evaluation Date:** 2026-12-05  
-**Repository:** `https://github.com/abhhe/medicity` (`main` @ `82dbae7`)  
-**Live URL Probed:** `https://medicity-sopg.onrender.com`
+**Repository:** `https://github.com/abhhe/zeroout` (`main` @ `82dbae7`)  
+**Live URL Probed:** `https://zeroout-sopg.onrender.com`
 
 ---
 
 ## 1. Executive Summary
-MediSaarthi AI is a genuinely functional full-stack healthcare supply-chain intelligence platform (FastAPI + SQLAlchemy 2.x + Scikit-learn + Google OR-Tools + React/TypeScript). All 13 backend Pytest tests and 7 frontend Vitest tests pass locally on SQLite, and `tsc && vite build` succeeds. However, a live probe of `https://medicity-sopg.onrender.com` timed out (`ReadTimeout` at 25s) on `/`, `/health`, `/docs`, and `/favicon.ico`, and live PostgreSQL execution on Render remains **UNVERIFIED**.
+ZeroOut is a genuinely functional full-stack healthcare supply-chain intelligence platform (FastAPI + SQLAlchemy 2.x + Scikit-learn + Google OR-Tools + React/TypeScript). All 13 backend Pytest tests and 7 frontend Vitest tests pass locally on SQLite, and `tsc && vite build` succeeds. However, a live probe of `https://zeroout-sopg.onrender.com` timed out (`ReadTimeout` at 25s) on `/`, `/health`, `/docs`, and `/favicon.ico`, and live PostgreSQL execution on Render remains **UNVERIFIED**.
 
 ## 2. Weighted Scorecard (Official 0–5 Rubric)
 
@@ -33,7 +33,7 @@ MediSaarthi AI is a genuinely functional full-stack healthcare supply-chain inte
 
 ---
 
-## 3. Live Deployment Probe (`https://medicity-sopg.onrender.com`)
+## 3. Live Deployment Probe (`https://zeroout-sopg.onrender.com`)
 - `/` → `ReadTimeout('The read operation timed out')` (25s timeout) — **UNVERIFIED / TIMED OUT**
 - `/health` → `ReadTimeout('The read operation timed out')` — **UNVERIFIED / TIMED OUT**
 - `/docs` → `ReadTimeout('The read operation timed out')` — **UNVERIFIED / TIMED OUT**

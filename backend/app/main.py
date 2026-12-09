@@ -37,7 +37,7 @@ from app.services.prediction_worker import prediction_worker
 from app.utils.seed import seed_database
 
 settings = get_settings()
-logger = logging.getLogger("medisaarthi")
+logger = logging.getLogger("zeroout")
 
 
 @asynccontextmanager

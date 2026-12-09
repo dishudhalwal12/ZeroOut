@@ -204,7 +204,7 @@ export const RedistributionPage: React.FC = () => {
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-navy-800">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-brand-800">
                     <span>{p.source_facility_name}</span>
                     <ArrowRight className="w-4 h-4 text-slate-400" />
                     <span>{p.destination_facility_name}</span>
@@ -231,7 +231,7 @@ export const RedistributionPage: React.FC = () => {
                       <span className="font-semibold text-slate-800">
                         {p.receiver_stock_before} → {p.receiver_stock_after} units
                       </span>
-                      <span className="text-[11px] text-sky-700 block">{p.expected_benefit}</span>
+                      <span className="text-[11px] text-accent-700 block">{p.expected_benefit}</span>
                     </div>
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
                       <span className="text-slate-500 block">Expiry &amp; Validation</span>

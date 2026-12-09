@@ -1,4 +1,4 @@
-# MediSaarthi AI — Strict Hackathon Judge Report
+# ZeroOut — Strict Hackathon Judge Report
 
 **Overall Judge Score:** **95 / 100**
 

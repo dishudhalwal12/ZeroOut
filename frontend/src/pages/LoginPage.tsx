@@ -16,10 +16,10 @@ const loginSchema = z.object({
 type LoginForm = z.infer<typeof loginSchema>;
 
 const DEMO_ACCOUNTS = [
-  { label: 'Network Admin', email: 'network@medisaarthi.ai', pwd: 'Network@1234' },
-  { label: 'System Admin', email: 'sysadmin@medisaarthi.ai', pwd: 'Admin@1234' },
-  { label: 'Facility A Manager', email: 'manager.a@medisaarthi.ai', pwd: 'Facility@1234' },
-  { label: 'Procurement Officer', email: 'procurement@medisaarthi.ai', pwd: 'Procure@1234' },
+  { label: 'Network Admin', email: 'network@zeroout.ai', pwd: 'Network@1234' },
+  { label: 'System Admin', email: 'sysadmin@zeroout.ai', pwd: 'Admin@1234' },
+  { label: 'Facility A Manager', email: 'manager.a@zeroout.ai', pwd: 'Facility@1234' },
+  { label: 'Procurement Officer', email: 'procurement@zeroout.ai', pwd: 'Procure@1234' },
 ];
 
 export const LoginPage: React.FC = () => {
@@ -52,14 +52,14 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-navy-900 via-navy-800 to-slate-900 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-brand-900 via-brand-800 to-slate-900 flex items-center justify-center p-4">
       <Card className="w-full max-w-md p-8 shadow-xl">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-xl bg-navy-800 text-white flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-brand-800 text-white flex items-center justify-center">
             <FlaskConical className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">MediSaarthi AI</h1>
+            <h1 className="text-xl font-bold text-slate-900">ZeroOut</h1>
             <p className="text-xs text-slate-500">
               Predictive Healthcare Medicine Supply Intelligence
             </p>
@@ -83,8 +83,8 @@ export const LoginPage: React.FC = () => {
                 id="email"
                 type="email"
                 {...register('email')}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-navy-600 focus:border-navy-600 outline-none"
-                placeholder="network@medisaarthi.ai"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-600 focus:border-brand-600 outline-none"
+                placeholder="network@zeroout.ai"
               />
             </div>
             {errors.email && (
@@ -102,7 +102,7 @@ export const LoginPage: React.FC = () => {
                 id="password"
                 type="password"
                 {...register('password')}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-navy-600 focus:border-navy-600 outline-none"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-600 focus:border-brand-600 outline-none"
                 placeholder="••••••••"
               />
             </div>
@@ -126,7 +126,7 @@ export const LoginPage: React.FC = () => {
                 key={acc.email}
                 type="button"
                 onClick={() => fillDemo(acc.email, acc.pwd)}
-                className="text-left px-2.5 py-2 rounded-lg border border-slate-200 hover:border-navy-600 hover:bg-navy-50 transition-colors"
+                className="text-left px-2.5 py-2 rounded-lg border border-slate-200 hover:border-brand-600 hover:bg-brand-50 transition-colors"
               >
                 <span className="block text-xs font-semibold text-slate-800">{acc.label}</span>
                 <span className="block text-[10px] text-slate-500 truncate">{acc.email}</span>

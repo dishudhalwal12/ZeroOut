@@ -91,7 +91,7 @@ def export_predictions_csv(
     return StreamingResponse(
         iter([output.getvalue()]),
         media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=medisaarthi_intelligence_report.csv"},
+        headers={"Content-Disposition": "attachment; filename=zeroout_intelligence_report.csv"},
     )
 
 

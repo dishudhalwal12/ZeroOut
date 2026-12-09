@@ -9,7 +9,7 @@ from app.database.session import SessionLocal
 from app.models import Prediction
 from app.services.intelligence_service import run_predictions
 
-logger = logging.getLogger("medisaarthi.worker")
+logger = logging.getLogger("zeroout.worker")
 
 
 class PredictionBackgroundWorker:
@@ -55,7 +55,7 @@ class PredictionBackgroundWorker:
             self._thread = threading.Thread(
                 target=self._run_loop,
                 args=(session_factory, runner, max_retries, retry_delay_seconds, force),
-                name="medisaarthi-prediction-warmup",
+                name="zeroout-prediction-warmup",
                 daemon=True,
             )
             self._thread.start()

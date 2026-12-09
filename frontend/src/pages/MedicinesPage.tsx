@@ -250,7 +250,7 @@ export const MedicinesPage: React.FC = () => {
               <tbody className="divide-y divide-slate-100 text-sm">
                 {filtered.map((m) => (
                   <tr key={m.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono text-xs font-semibold text-navy-800">
+                    <td className="py-3 px-4 font-mono text-xs font-semibold text-brand-800">
                       {m.medicine_code}
                     </td>
                     <td className="py-3 px-4">

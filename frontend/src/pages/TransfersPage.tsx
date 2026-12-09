@@ -134,7 +134,7 @@ export const TransfersPage: React.FC = () => {
                     </td>
                     <td className="py-3 px-4 text-xs">
                       <p className="text-slate-700">From: {t.source_facility_name}</p>
-                      <p className="text-navy-800 font-medium">To: {t.destination_facility_name}</p>
+                      <p className="text-brand-800 font-medium">To: {t.destination_facility_name}</p>
                     </td>
                     <td className="py-3 px-4 font-semibold">{t.quantity}</td>
                     <td className="py-3 px-4 text-xs text-slate-600">

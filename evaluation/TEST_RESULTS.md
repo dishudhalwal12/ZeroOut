@@ -1,4 +1,4 @@
-# MediSaarthi AI — Automated Test Results
+# ZeroOut — Automated Test Results
 
 **Execution Date:** 2026-12-05
 

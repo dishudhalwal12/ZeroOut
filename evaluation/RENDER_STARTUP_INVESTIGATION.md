@@ -1,18 +1,18 @@
-# MediSaarthi AI — Render Startup Bottleneck Investigation Report
+# ZeroOut — Render Startup Bottleneck Investigation Report
 
 **Date:** 2026-12-05  
-**Repository:** `https://github.com/abhhe/medicity` (`main` @ `82dbae7`)  
-**Deployment:** `https://medicity-sopg.onrender.com`  
+**Repository:** `https://github.com/abhhe/zeroout` (`main` @ `82dbae7`)  
+**Deployment:** `https://zeroout-sopg.onrender.com`  
 **Mode:** Read-Only Investigation (no source code, schema, or Render settings modified)
 
 ---
 
 ## 1. Confirmed Root Causes & Live Verification
 
-### Live Render Probe Results (`https://medicity-sopg.onrender.com`)
+### Live Render Probe Results (`https://zeroout-sopg.onrender.com`)
 - **Initial Cold Probe (25s timeout):** Timed out (`ReadTimeout`) on `/`, `/health`, `/docs`, and `/favicon.ico`.
 - **Follow-up Probe (after container woke up, 60s/25s timeout):**
-  - `/health`: **`200 OK`** in `1.30s` — `{"status":"healthy","database":"connected","app":"MediSaarthi AI"}`
+  - `/health`: **`200 OK`** in `1.30s` — `{"status":"healthy","database":"connected","app":"ZeroOut"}`
   - `/docs`: **`200 OK`** in `0.71s` — Swagger UI HTML
   - `/`: **`200 OK`** in `2.17s` — React `index.html`
   - `/favicon.ico`: **`200 OK`** in `1.69s` — `favicon.svg`
@@ -118,4 +118,4 @@ async def lifespan(_app: FastAPI):
 1. Implement bounded background warmup with its own `SessionLocal()` and idempotent lock in `backend/app/main.py`.
 2. Measure local startup time to `yield` (`< 3s` target) and verify `Prediction` count reaches 356 without duplicate rows or closed-session errors.
 3. Run `cd backend; .\.venv\Scripts\python.exe -m pytest -v` (13+ tests) and `cd frontend; npm test` (7 tests).
-4. Push to `main` and re-probe `https://medicity-sopg.onrender.com/health`, `/`, and `/docs`.
+4. Push to `main` and re-probe `https://zeroout-sopg.onrender.com/health`, `/`, and `/docs`.

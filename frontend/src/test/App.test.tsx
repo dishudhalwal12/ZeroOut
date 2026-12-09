@@ -13,7 +13,7 @@ import { TransfersPage } from '../pages/TransfersPage';
 import { Badge, ConfirmDialog, ErrorBanner, StatCard } from '../components/UI';
 import { api } from '../services/api';
 
-describe('MediSaarthi AI Frontend', () => {
+describe('ZeroOut Frontend', () => {
   it('renders login page with demo role quick-fill buttons', () => {
     render(
       <AuthProvider>
@@ -23,13 +23,13 @@ describe('MediSaarthi AI Frontend', () => {
       </AuthProvider>
     );
 
-    expect(screen.getByText('MediSaarthi AI')).toBeInTheDocument();
+    expect(screen.getByText('ZeroOut')).toBeInTheDocument();
     expect(screen.getByText('Network Admin')).toBeInTheDocument();
     expect(screen.getByText('Facility A Manager')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Network Admin'));
     const emailInput = screen.getByLabelText(/email address/i) as HTMLInputElement;
-    expect(emailInput.value).toBe('network@medisaarthi.ai');
+    expect(emailInput.value).toBe('network@zeroout.ai');
   });
 
   it('displays API error banner when login fails', async () => {
@@ -76,17 +76,17 @@ describe('MediSaarthi AI Frontend', () => {
 
   it('renders DashboardLayout with Back button and sidebar navigation', () => {
     window.localStorage.setItem(
-      'medisaarthi_user',
+      'zeroout_user',
       JSON.stringify({
         id: 1,
         full_name: 'Priya Nair',
-        email: 'network@medisaarthi.ai',
+        email: 'network@zeroout.ai',
         role: 'Network Administrator',
         facility_id: null,
         is_active: true,
       })
     );
-    window.localStorage.setItem('medisaarthi_token', 'test-token');
+    window.localStorage.setItem('zeroout_token', 'test-token');
 
     render(
       <AuthProvider>
@@ -186,17 +186,17 @@ describe('MediSaarthi AI Frontend', () => {
 
   it('renders TransfersPage and ProcurementPage with mocked API data', async () => {
     window.localStorage.setItem(
-      'medisaarthi_user',
+      'zeroout_user',
       JSON.stringify({
         id: 1,
         full_name: 'Priya Nair',
-        email: 'network@medisaarthi.ai',
+        email: 'network@zeroout.ai',
         role: 'Network Administrator',
         facility_id: null,
         is_active: true,
       })
     );
-    window.localStorage.setItem('medisaarthi_token', 'test-token');
+    window.localStorage.setItem('zeroout_token', 'test-token');
 
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url.includes('/api/transfers')) {

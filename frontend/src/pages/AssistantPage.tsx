@@ -22,7 +22,7 @@ export const AssistantPage: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      text: 'Welcome to the MediSaarthi AI Decision Assistant. Ask any operational question about stockout risks, transferable surplus, expiry batches, or procurement planning.',
+      text: 'Welcome to the ZeroOut Decision Assistant. Ask any operational question about stockout risks, transferable surplus, expiry batches, or procurement planning.',
       provider: 'Grounded Supply-Chain Intelligence',
     },
   ]);
@@ -73,9 +73,9 @@ export const AssistantPage: React.FC = () => {
             type="button"
             onClick={() => sendQuestion(q)}
             disabled={loading}
-            className="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-300 hover:border-navy-600 hover:bg-navy-50 text-slate-700 transition-colors flex items-center gap-1.5"
+            className="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-300 hover:border-brand-600 hover:bg-brand-50 text-slate-700 transition-colors flex items-center gap-1.5"
           >
-            <Sparkles className="w-3 h-3 text-navy-700" />
+            <Sparkles className="w-3 h-3 text-brand-700" />
             {q}
           </button>
         ))}
@@ -91,13 +91,13 @@ export const AssistantPage: React.FC = () => {
               <div
                 className={`max-w-[85%] rounded-xl p-4 text-sm whitespace-pre-wrap ${
                   m.role === 'user'
-                    ? 'bg-navy-800 text-white'
+                    ? 'bg-brand-800 text-white'
                     : 'bg-slate-50 border border-slate-200 text-slate-800'
                 }`}
               >
                 {m.role === 'assistant' && (
                   <div className="flex items-center gap-2 mb-2">
-                    <Bot className="w-4 h-4 text-navy-700" />
+                    <Bot className="w-4 h-4 text-brand-700" />
                     <Badge variant="navy">{m.provider}</Badge>
                   </div>
                 )}
@@ -124,7 +124,7 @@ export const AssistantPage: React.FC = () => {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about stockout risks, surplus facilities, expiry, or procurement..."
-            className="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-navy-600 outline-none"
+            className="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-600 outline-none"
           />
           <Button type="submit" disabled={loading || !input.trim()}>
             <Send className="w-4 h-4" />

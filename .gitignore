@@ -38,3 +38,8 @@ Thumbs.db
 *.pkl
 *.joblib
 *.h5
+
+# SQLite WAL / SHM sidecar files (never commit)
+*.db-wal
+*.db-shm
+*.sqlite-*

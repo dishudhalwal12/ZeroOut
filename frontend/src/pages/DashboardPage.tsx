@@ -69,8 +69,8 @@ interface RecentAuditLog {
 
 const RISK_COLORS: Record<string, string> = {
   Critical: '#dc2626',
-  High: '#d97706',
-  Medium: '#0284c7',
+  High: '#0d9488',
+  Medium: '#0d9488',
   Low: '#059669',
 };
 
@@ -149,7 +149,7 @@ export const DashboardPage: React.FC = () => {
             aria-label="Filter by facility"
             value={selectedFacility}
             onChange={(e) => setSelectedFacility(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-navy-600 outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-600 outline-none"
           >
             <option value="">All Network Facilities</option>
             {facilities.map((f) => (
@@ -163,7 +163,7 @@ export const DashboardPage: React.FC = () => {
             aria-label="Consumption trend window"
             value={daysFilter}
             onChange={(e) => setDaysFilter(Number(e.target.value))}
-            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-navy-600 outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-600 outline-none"
           >
             <option value={14}>Last 14 Days</option>
             <option value={30}>Last 30 Days</option>
@@ -180,7 +180,7 @@ export const DashboardPage: React.FC = () => {
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
       {summary?.predictions_warmup_status === 'running' && (
-        <Card className="p-3.5 bg-sky-50 border-sky-200 text-sky-900 text-xs flex items-center justify-between">
+        <Card className="p-3.5 bg-accent-50 border-accent-200 text-accent-900 text-xs flex items-center justify-between">
           <span>
             Initial ML demand forecasting is warming up in the background. Click Refresh in a few seconds for complete risk counts.
           </span>
@@ -232,8 +232,8 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           {/* Quick Actions Bar */}
-          <Card className="p-4 flex flex-wrap items-center justify-between gap-3 bg-navy-50/60 border-navy-100">
-            <div className="text-sm font-medium text-navy-900">
+          <Card className="p-4 flex flex-wrap items-center justify-between gap-3 bg-brand-50/60 border-brand-100">
+            <div className="text-sm font-medium text-brand-900">
               Recommended Intelligence Workflows:
             </div>
             <div className="flex flex-wrap gap-2">
@@ -272,8 +272,8 @@ export const DashboardPage: React.FC = () => {
                     <Area
                       type="monotone"
                       dataKey="quantity_consumed"
-                      stroke="#102a43"
-                      fill="#bcccdc"
+                      stroke="#065f46"
+                      fill="#a7f3d0"
                       name="Units Consumed"
                     />
                   </AreaChart>
@@ -338,7 +338,7 @@ export const DashboardPage: React.FC = () => {
                     <XAxis dataKey="facility_code" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 11 }} />
                     <Tooltip />
-                    <Bar dataKey="total_units" fill="#243b53" radius={[4, 4, 0, 0]} name="Total Units" />
+                    <Bar dataKey="total_units" fill="#047857" radius={[4, 4, 0, 0]} name="Total Units" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -355,7 +355,7 @@ export const DashboardPage: React.FC = () => {
                     <XAxis type="number" tick={{ fontSize: 11 }} />
                     <YAxis dataKey="name" type="category" width={110} tick={{ fontSize: 11 }} />
                     <Tooltip />
-                    <Bar dataKey="value" fill="#d97706" radius={[0, 4, 4, 0]} name="Batches" />
+                    <Bar dataKey="value" fill="#0d9488" radius={[0, 4, 4, 0]} name="Batches" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -396,7 +396,7 @@ export const DashboardPage: React.FC = () => {
                     className="py-2 border-b border-slate-100 last:border-0 flex items-start justify-between gap-2"
                   >
                     <div>
-                      <span className="text-[11px] font-mono font-semibold text-navy-700">
+                      <span className="text-[11px] font-mono font-semibold text-brand-700">
                         {log.action}
                       </span>
                       <p className="text-xs text-slate-600">{log.description}</p>

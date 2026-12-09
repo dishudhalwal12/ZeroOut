@@ -1,4 +1,4 @@
-# MediSaarthi AI — Final Evaluation Report
+# ZeroOut — Final Evaluation Report
 
 **Evaluation Date:** 2026-12-05  
 **Git Branch:** `main` (single branch)
@@ -39,4 +39,4 @@
 ## 4. Deployment & Remaining Limitations
 - **Local Verification**: FastAPI + React production bundle (`frontend/dist`) verified on `http://127.0.0.1:8000` (`/health` 200 OK, `/api/dashboard/summary` 200 OK).
 - **Cloud Deployment**: `render.yaml` and `Dockerfile` are ready; live Render deployment requires pushing `main` to a public GitHub repo and provisioning the Render Blueprint.
-- **Local DB**: Local verification uses SQLite (`medisaarthi.db`) because `psql` is not installed locally; production uses Render PostgreSQL via `DATABASE_URL`.
+- **Local DB**: Local verification uses SQLite (`zeroout.db`) because `psql` is not installed locally; production uses Render PostgreSQL via `DATABASE_URL`.

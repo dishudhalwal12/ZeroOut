@@ -17,10 +17,10 @@ export const Badge: React.FC<{
   const styles: Record<string, string> = {
     critical: 'bg-red-50 text-red-700 border-red-200',
     high: 'bg-amber-50 text-amber-800 border-amber-200',
-    medium: 'bg-sky-50 text-sky-700 border-sky-200',
+    medium: 'bg-accent-50 text-accent-700 border-accent-200',
     low: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     neutral: 'bg-slate-100 text-slate-700 border-slate-200',
-    navy: 'bg-navy-800 text-white border-navy-900',
+    navy: 'bg-brand-800 text-white border-brand-900',
   };
   return (
     <span
@@ -49,9 +49,9 @@ export const Button: React.FC<
   }
 > = ({ variant = 'primary', size = 'md', className = '', children, ...props }) => {
   const base =
-    'inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-navy-600 focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed';
+    'inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed';
   const variants: Record<string, string> = {
-    primary: 'bg-navy-800 text-white hover:bg-navy-700',
+    primary: 'bg-brand-800 text-white hover:bg-brand-700',
     secondary: 'bg-slate-100 text-slate-800 hover:bg-slate-200',
     danger: 'bg-red-600 text-white hover:bg-red-700',
     outline: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
@@ -78,7 +78,7 @@ export const StatCard: React.FC<{
   accent?: 'navy' | 'red' | 'amber' | 'green';
 }> = ({ title, value, subtitle, icon, accent = 'navy' }) => {
   const accents: Record<string, string> = {
-    navy: 'bg-navy-50 text-navy-800',
+    navy: 'bg-brand-50 text-brand-800',
     red: 'bg-red-50 text-red-700',
     amber: 'bg-amber-50 text-amber-700',
     green: 'bg-emerald-50 text-emerald-700',
@@ -99,7 +99,7 @@ export const StatCard: React.FC<{
 
 export const LoadingSpinner: React.FC<{ label?: string }> = ({ label = 'Loading data...' }) => (
   <div className="flex items-center justify-center py-12 text-slate-500 gap-2">
-    <Loader2 className="w-5 h-5 animate-spin text-navy-700" />
+    <Loader2 className="w-5 h-5 animate-spin text-brand-700" />
     <span className="text-sm">{label}</span>
   </div>
 );
