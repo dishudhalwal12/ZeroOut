@@ -89,6 +89,7 @@ export const LoginPage: React.FC = () => {
               <input
                 id="email"
                 type="email"
+                autoComplete="username"
                 {...register('email')}
                 className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-600 focus:border-brand-600 outline-none"
                 placeholder="network@zeroout.ai"
@@ -108,6 +109,7 @@ export const LoginPage: React.FC = () => {
               <input
                 id="password"
                 type="password"
+                autoComplete="current-password"
                 {...register('password')}
                 className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-600 focus:border-brand-600 outline-none"
                 placeholder="••••••••"

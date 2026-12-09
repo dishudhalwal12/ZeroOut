@@ -90,6 +90,7 @@ export const UsersPage: React.FC = () => {
             <input
               required
               type="email"
+              autoComplete="email"
               aria-label="Email Address"
               placeholder="Email"
               value={form.email}
@@ -99,6 +100,7 @@ export const UsersPage: React.FC = () => {
             <input
               required
               type="password"
+              autoComplete="new-password"
               minLength={8}
               aria-label="Password"
               placeholder="Password (min 8 chars)"

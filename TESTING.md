@@ -10,7 +10,7 @@ repository, at the commit being evaluated.
 | Suite | Command | Result | Coverage |
 |---|---|---|---|
 | Backend (pytest) | `cd backend && pytest -v --cov=app --cov-branch` | **178 passed, 0 failed** (80.02 s final run, zero warnings) | **98.32 %** statements (2,918 stmts, 49 missed) / **91.78 %** branches (706 branches, 58 partial); combined 97.05 % |
-| Frontend (vitest) | `cd frontend && npm run test:coverage` | **74 passed, 0 failed** (7 files, zero stderr) | **99.02 %** statements / **89.77 %** branches / **80.51 %** funcs |
+| Frontend (vitest) | `cd frontend && npm run test:coverage` | **77 passed, 0 failed** (7 files, zero stderr) | **99.02 %** statements / **89.77 %** branches / **80.51 %** funcs |
 | Backend lint | `cd backend && ruff check app tests` | **All checks passed** (0 errors) | — |
 | Frontend lint | `cd frontend && npm run lint` (oxlint) | **0 errors, 0 warnings** (exit 0) | — |
 | Type check | `cd frontend && npx tsc --noEmit` | **0 errors** (strict + `noUnusedLocals` + `noUnusedParameters`) | — |
@@ -59,7 +59,7 @@ Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `fron
 
 Statement/branch detail per module is printed by `pytest --cov-branch --cov-report=term-missing` (e.g. `services/intelligence_service.py` 313 stmts / 8 missed, 110 branches / 10 partial).
 
-## 3. Frontend Suite (74 tests)
+## 3. Frontend Suite (77 tests)
 
 | File | Tests | What it proves |
 |---|---|---|
