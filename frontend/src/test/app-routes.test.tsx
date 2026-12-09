@@ -1,3 +1,4 @@
+import { mockApiResponse } from './factories';
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { App } from '../App';
@@ -15,14 +16,12 @@ function setSession() {
       is_active: true,
     })
   );
-  window.localStorage.setItem('zeroout_token', 'test-token');
 }
 
 function mockDashboardApi() {
   vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
     if (url.includes('/api/dashboard/summary')) {
-      return {
-        data: {
+      return mockApiResponse({
           total_facilities: 12,
           total_medicines: 32,
           total_inventory_units: 39945,
@@ -35,23 +34,20 @@ function mockDashboardApi() {
           estimated_shortages_preventable: 8,
           expiry_breakdown: { Expired: 2, Critical: 1, 'Approaching Expiry': 7, Safe: 100 },
           predictions_warmup_status: 'completed',
-        },
-      } as never;
+        });
     }
     if (url.includes('/api/dashboard/activity')) {
-      return { data: { recent_alerts: [], recent_audit_logs: [] } } as never;
+      return mockApiResponse({ recent_alerts: [], recent_audit_logs: [] });
     }
     if (url.includes('/api/facilities')) {
-      return {
-        data: [
+      return mockApiResponse([
           { id: 1, facility_name: 'Facility A', facility_code: 'FAC-A', facility_type: 'Hospital', address: 'MG Road', latitude: 12.97, longitude: 77.59, minimum_storage_capacity: 5000, is_active: true },
-        ],
-      } as never;
+        ]);
     }
     if (url.includes('/api/predictions')) {
-      return { data: [] } as never;
+      return mockApiResponse([]);
     }
-    return { data: [] } as never;
+    return mockApiResponse([]);
   });
 }
 
@@ -63,6 +59,7 @@ describe('App routing (real App tree with lazy routes)', () => {
   });
 
   it('redirects unauthenticated users from / to the login page', async () => {
+    vi.spyOn(api, 'get').mockRejectedValue(new Error('401'));
     render(<App />);
     await waitFor(() => expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument());
     expect(screen.getByText('Network Admin')).toBeInTheDocument();

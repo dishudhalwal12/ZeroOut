@@ -12,9 +12,9 @@ Built for the PromptWars × Technical Community University challenge:
 | | |
 |---|---|
 | **Stack** | React 18 + TypeScript + Vite + Tailwind · FastAPI + SQLAlchemy 2 + Pydantic v2 · PostgreSQL / SQLite · scikit-learn · Google OR-Tools |
-| **Tests** | **255 automated tests passing** (178 backend pytest · 77 frontend vitest) |
-| **Coverage** | **98.32 %** backend statements (2,918 stmts, 49 missed) / **91.78 %** backend branches · **99.02 %** frontend statements (89.77 % branches, 80.51 % funcs) |
-| **Repo size** | **< 2.2 MB including `.git`** · single branch `main` on `origin` |
+| **Tests** | **307 automated tests passing** (223 backend pytest · 84 frontend vitest) + 1 Playwright E2E workflow |
+| **Coverage** | **96.67 %** backend statements (3,608 stmts, 120 missed) / **88.49 %** backend branches · **98.19 %** frontend statements (86.78 % branches, 79.42 % funcs) |
+| **Repo size** | **< 3 MB including `.git`** (2.13 MB measured for this change set pre-commit; CI enforces < 10 MB) · single branch `main` on `origin` |
 | **Data** | 100 % simulated (`seed=42`) — no patient or hospital data |
 
 ---
@@ -30,7 +30,7 @@ Built for the PromptWars × Technical Community University challenge:
                        │  │ (15 lazy)      │  │ role=img + sr-only │  │
                        │  └────────────────┘  └────────────────────┘  │
                        └───────────────────────┬──────────────────────┘
-                                               │ HTTPS · JSON · JWT Bearer
+                                               │ HTTPS · JSON · httpOnly cookies
                                                ▼
 ┌──────────────────────────────────────────────────────────────────────────┐
 │                         FASTAPI APPLICATION                              │
@@ -46,8 +46,8 @@ Built for the PromptWars × Technical Community University challenge:
 │  └───────────────────────────────┬───────────────────────────────────┘   │
 │                                  ▼                                       │
 │  ┌──────────────────────── SERVICE LAYER ────────────────────────────┐   │
-│  │ intelligence_service  → predictions, expiry, redistribution,      │   │
-│  │                          procurement, simulation, TTL cache       │   │
+│  │ predictions_service/expiry_service → forecasts,      │   │
+│  │                          redistribution, procurement, simulation (version-keyed cache)       │   │
 │  │ assistant_service     → grounded decision evidence + fallback     │   │
 │  │ transfer_service      → propose → approve → dispatch → receive    │   │
 │  │ prediction_worker     → bounded background warm-up                │   │
@@ -64,10 +64,11 @@ Built for the PromptWars × Technical Community University challenge:
                                    ▼
         ┌──────────────────────────────────────────────────────┐
         │  PostgreSQL (prod)  /  SQLite (local + tests)        │
-        │  13 tables: users · facilities · medicines ·         │
+        │  15 tables: users · facilities · medicines ·         │
         │  inventory · medicine_batches · consumption_history ·│
         │  suppliers · purchase_orders · transfers ·           │
         │  predictions · recommendations · alerts · audit_logs │
+        │  + refresh_tokens · revoked_tokens (jti store)        │
         └──────────────────────────────────────────────────────┘
 ```
 
@@ -90,7 +91,7 @@ facility can have one batch expiring in nine days and another in nine months, an
 correct action differs for each. Feature traceability is documented in
 [`PROBLEM_ALIGNMENT.md`](PROBLEM_ALIGNMENT.md).
 
-## 2. Approach and Logic
+## 2. Approach & Logic
 
 ### 2.1 Design principles
 
@@ -98,7 +99,10 @@ correct action differs for each. Feature traceability is documented in
    days of stock, reorder point, transfer quantity, purchase quantity, expiry action —
    is produced by pure, testable algorithms. The optional LLM only *narrates* those numbers,
    and its output is context-grounded with structured database evidence plus a post-generation
-   numeric grounding check that falls back to the deterministic template when ungrounded.
+   **typed-field** grounding check (only whitelisted numeric context fields may ground a claim)
+   that falls back to the deterministic template when ungrounded. User questions are routed by a
+   deterministic weighted **Intent classifier** (stockout / expiry / redistribution / procurement /
+   surge-simulation / general) with facility/medicine entity extraction against live records.
 2. **Batch-level truth.** Expiry intelligence operates on `medicine_batches`, so
    wastage risk is computed per batch, not per medicine.
 3. **Constraints before optimisation.** A transfer is only considered between facilities
@@ -164,9 +168,42 @@ required_by = predicted_stockout_date − lead_time
 average, Random Forest, Gradient Boosting) on lag/rolling features, validated on a
 **chronological** 80/20 split (no shuffling), selecting the lowest validation RMSE. With
 fewer than 21 observations the system transparently falls back to the moving average and
-says so in `confidence_note`.
+says so in `confidence_note`. Every forecast also carries an **80% empirical residual
+uncertainty band** (`demand_low`/`demand_high`, floored at >= 0) propagated into
+`dos_low`/`dos_high` and earliest/latest stockout dates, plus the winning model's **real
+feature importances** exposed separately from the rule-based `contributing_factors`.
 
-## 3. How the Solution Works
+### 2.3 Model Card & Backtest
+
+*Simulated-data disclosure: all training/backtest data is synthetic, generated by
+`backend/app/utils/seed.py` with `seed=42` (12 facilities, 32 medicines, 180-day histories
+for primary pairs, 45-day for others). No patient or hospital operational data is used.*
+
+| Item | Detail |
+|---|---|
+| Features | `lag_1`, `lag_3`, `lag_7`, `rolling_7d_mean`, `rolling_14d_mean`, `trend_index` |
+| Random Forest | `n_estimators=50, max_depth=4, min_samples_leaf=2, random_state=42` |
+| Gradient Boosting | `n_estimators=50, max_depth=3, learning_rate=0.1, subsample=0.9, random_state=42` |
+| Moving Average fallback | Explicit lag weights: `rolling_7d_mean = 1.0`, all other features `0.0` (< 21 observations) |
+| Selection | Lowest RMSE on a chronological 80/20 holdout (no shuffling) |
+| Uncertainty | 80% empirical residual interval (10th/90th percentile of holdout residuals) around the point forecast, floored at >= 0 |
+| Cache | SHA-256 of `(facility_id, medicine_id, consumption_series)` — unchanged histories never retrain |
+
+Chronological backtest over the seeded dataset (356 facility–medicine pairs with >= 21 days
+of history; per-pair holdout MAE/RMSE averaged across pairs; reproduced identically on re-run):
+
+| Model | Mean MAE | Mean RMSE | Pairs won (of 356) |
+|---|---:|---:|---:|
+| Moving Average (Baseline) | 0.907 | 1.073 | 165 |
+| Random Forest Regressor | 0.908 | 1.077 | 126 |
+| Gradient Boosting Regressor | 1.003 | 1.202 | 65 |
+
+On the smooth simulated series the transparent moving-average baseline is genuinely
+competitive — the platform says so per-row via `model_name`, and ML only wins where the
+holdout proves it. Measured cold cost on a 60-day series is 17.74 ms/pair (≈6.32 s worst
+case for all 356 pairs in the bounded background worker; cache hits are ~0 ms).
+
+## 3. How It Works
 
 ### 3.1 End-to-end workflow
 
@@ -174,8 +211,8 @@ says so in `confidence_note`.
 1  Seed / ingest        12 facilities, 32 medicines, batch inventory, 180-day history for primary pairs (45-day for others)
                         └─ utils/seed.py (deterministic, idempotent)
 
-2  Predict              POST /api/predictions/run
-                        forecasting → demand; stockout → DOS, ROP, risk, date
+2  Predict              POST /api/predictions/run  (async: 202 + job_id, UI polls /status; ?sync=true for legacy)
+                        forecasting → demand ± 80% band; stockout → DOS range, ROP, risk, date range
                         └─ persists Prediction + raises Alert for Critical/High
 
 3  See risk             Dashboard + Predictions pages
@@ -208,7 +245,7 @@ says so in `confidence_note`.
 | Page | What it does |
 |---|---|
 | **Central Dashboard** | 9 network KPIs, consumption trend, risk distribution, facility comparison, expiry monitoring, recent alerts/activity |
-| **Stockout Predictions** | Per facility-medicine risk, DOS, ROP, stockout date, model name + MAE/RMSE, contributing factors |
+| **Stockout Predictions** | Per facility-medicine risk, DOS + uncertainty range, ROP, stockout date range, model name + MAE/RMSE, labelled supply-chain rules vs ML feature drivers |
 | **Smart Redistribution** | OR-Tools proposals with donor/receiver stock before-after, distance, transit days, expiry validation, expected benefit |
 | **Transfer Management** | Human-in-the-loop state machine: proposed → approved/rejected → dispatched → received |
 | **Procurement Planning** | 14/30/60-day purchase quantities, urgency, required-by date, cost, approve/reject |
@@ -220,7 +257,7 @@ says so in `confidence_note`.
 | **Alerts & Audit** | Unresolved stockout alerts, resolve action, append-only audit log |
 | **Users & Settings** | Role management (System Admin), demo reseed |
 
-## 4. Assumptions Made
+## 4. Assumptions
 
 1. **Simulated data.** All facilities, medicines, batches, consumption and suppliers are
    synthetic and seeded with `random.seed(42)`. No patient, prescription, or hospital
@@ -249,7 +286,9 @@ says so in `confidence_note`.
 | Control | Implementation |
 |---|---|
 | Password hashing | Argon2id (`argon2-cffi`) |
-| Authentication | JWT HS256 with `exp`/`iat`, validated on every request |
+| Authentication | Typed JWT HS256 (`type`, `jti`, `exp`/`iat`) in **`httpOnly`, `SameSite=Lax`, `Secure`-in-production cookies** — 15-min access + rotating 7-day refresh (`POST /api/auth/refresh`), server-side `jti` revocation store (`refresh_tokens`/`revoked_tokens`, Alembic), real `POST /api/auth/logout` revoking active `jti`s (rotated/revoked reuse -> 401); Bearer accepted only as API/CLI fallback; **no JWT in web storage** |
+| Password policy & lockout | Min **8 chars** on login/register/update, **12 chars** for System Administrator creation/bootstrap (identical backend Pydantic + frontend Zod); **5 consecutive failures -> 15-min account lockout (429)** on top of IP rate limiting (`RATE_LIMIT_STORAGE_URI` configurable) |
+| Production seeding | Demo seed runs only outside production or with `ALLOW_DEMO_SEED=true`; in production the initial admin comes solely from `ADMIN_EMAIL`/`ADMIN_PASSWORD` (>= 12 chars, startup fails cleanly when unset with zero users); seeded accounts carry `must_change_password` |
 | Authorization | 4-role RBAC **plus** object-level `verify_facility_access` on every facility-scoped route; facility-less managers fail closed (403); audit logs and network-wide redistribution analysis are System/Network Admin only; transfer dispatch/receive verify source/destination facility |
 | Path traversal | SPA catch-all resolves and requires containment inside `frontend/dist` (`resolve_static_candidate`) |
 | Security headers | `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, CSP; HSTS in production |
@@ -272,8 +311,8 @@ Full detail, including OWASP Top-10 mapping and the tests that prove each contro
 | Dialogs | `role="dialog"`, `aria-modal`, `aria-labelledby`, `aria-describedby`, Escape, focus trap, focus restoration via the shared `useAccessibleDialog` hook (ConfirmDialog + Predictions compare modal; callback held in a ref so parent re-renders never re-steal focus); ConfirmDialog focuses Cancel first, disables both buttons while busy, and ignores Escape/backdrop dismissal while busy (`dismissible: !busy`); the mobile navigation drawer reuses the same hook — closed on mobile it is `inert` + `aria-hidden` + `max-lg:invisible`, open it traps Tab with the background `inert` and restores focus to the `aria-expanded`/`aria-controls` toggle on Escape |
 | Async state | `LoadingSpinner` → `role="status" aria-live="polite"`; `SuccessBanner` → `role="status"`; `ErrorBanner` → `role="alert"` |
 | Tables | `scope="col"` on all 68 column headers |
-| Contrast | Body `#0f172a` 17.85:1, muted floor `slate-600` (`#475569`) 7.58:1, brand green `#065f46` 7.68:1 on white; input borders `slate-500` (`#64748b`) 4.76:1 on white; dark sidebar audited separately — `emerald-100` subtitle 8.57:1 on `brand-900`, weakest dark pairing (`slate-300` on `brand-800` hover) 5.18:1, Sign Out `text-white` on `brand-700` hover 5.48:1, zero dark-on-dark pairings; zero `text-slate-400/500` in `frontend/src` |
-| Keyboard | Mobile overlay is a `<button>`; all actions reachable by Tab with a global `:focus-visible` ring (`index.css`, brand-600 3.77:1 on white) plus explicit `focus-visible:ring-2` utilities on raw buttons — `emerald-300` rings (6.38:1 on `brand-900`, 5.04:1 on `brand-800`) inside dark sidebar containers |
+| Contrast | Body `#0f172a` 17.85:1, muted floor `slate-600` (`#475569`) 7.58:1, brand green `#065f46` 7.68:1 on white; light-surface focus rings **`brand-700` `#047857` = 5.48:1** on white (>= 4.5:1, asserted by `contrast.test.ts`; up from brand-600 3.77:1); input borders `slate-500` (`#64748b`) 4.76:1 on white; dark sidebar audited separately — `emerald-100` subtitle 8.57:1 on `brand-900`, weakest dark pairing (`slate-300` on `brand-800` hover) 5.18:1, Sign Out `text-white` on `brand-700` hover 5.48:1, zero dark-on-dark pairings; zero `text-slate-400/500` in `frontend/src` |
+| Keyboard | Mobile overlay is a `<button>`; all actions reachable by Tab with a global `:focus-visible` ring (`index.css`, brand-700 5.48:1 on white) plus `@media (prefers-reduced-motion: reduce)` handling plus explicit `focus-visible:ring-2` utilities on raw buttons — `emerald-300` rings (6.38:1 on `brand-900`, 5.04:1 on `brand-800`) inside dark sidebar containers |
 
 Full audit and test mapping: [`ACCESSIBILITY.md`](ACCESSIBILITY.md).
 
@@ -283,17 +322,19 @@ Measured in this repository at this commit.
 
 | Suite | Tests | Passed | Failed | Coverage |
 |---|---:|---:|---:|---|
-| Backend — `cd backend && pytest -v --cov=app --cov-branch` | 178 | **178** | 0 | **98.32 %** statements (2,918 stmts, 49 missed) / **91.78 %** branches (706 branches, 58 partial); combined 97.05 % |
-| Frontend — `cd frontend && npm run test:coverage` | 77 | **77** | 0 | **99.02 %** statements / **89.77 %** branches / **80.51 %** funcs (zero stderr warnings) |
+| Backend — `cd backend && pytest -v --cov=app --cov-branch` | 224 | **223** (+1 PostgreSQL-gated skip locally) | 0 | **96.67 %** statements (3,608 stmts, 120 missed) / **88.49 %** branches (860 branches, 99 partial); combined 95 % |
+| Frontend — `cd frontend && npm run test:coverage` | 84 | **84** | 0 | **98.19 %** statements / **86.78 %** branches / **79.42 %** funcs (zero stderr warnings) |
+| Backend types — `mypy app` | — | ✅ 0 errors (59 files) | 0 | — |
+| Playwright E2E — `npx playwright test` | 1 | **1** | 0 | Chromium workflow (login -> predictions -> redistribution -> transfer lifecycle -> procurement -> inventory) |
+| PostgreSQL CI — `alembic upgrade head` + PG suite | 1 | CI job (`postgres:16-alpine` service); locally skipped without `TEST_DATABASE_URL` | 0 locally | — |
 | TypeScript — `npx tsc --noEmit` (strict + noUnusedLocals/Parameters) | — | ✅ 0 errors | 0 | — |
 | Lint — `ruff check app tests` · `npm run lint` (oxlint) | — | ✅ 0 errors, 0 warnings | 0 | — |
-| Production build — `npm run build` | — | ✅ Vite phase 1.06 s; full `tsc && vite build` wall 1.98 s (final measured run; 19 JS chunks, 280.42 kB gzip by Vite’s per-chunk figures) | 0 | — |
-| **Total** | **255** | **255** | **0** | |
+| Production build — `npm run build` | — | ✅ Vite phase 1.13 s; full `tsc && vite build` wall 2.23 s (final measured run; 19 JS chunks, 291,883 bytes gzip measured) | 0 | — |
+| **Total** | **308** | **307** (+1 PG-gated in CI) | **0** | |
 
-Backend coverage highlights (per-module combined cover): `algorithms/expiry.py`, `algorithms/procurement.py`, `algorithms/stockout.py`, `api/assistant.py`, `api/dashboard.py`, `api/facilities.py`, `api/medicines.py`, `api/reports.py`, `api/simulation.py`, `api/transfers.py`, `core/config.py`, `core/permissions.py`, `core/security.py`, `database/base.py`, `models/models.py`, `schemas/schemas.py`, `utils/audit.py`, `utils/queries.py` at 100 %;
-`api/auth.py` 99 %, `api/batches.py` 98 %, `api/predictions.py` 98 %, `api/procurement.py` 99 %, `services/assistant_service.py` 97 %, `services/intelligence_service.py` 96 %, `utils/seed.py` 99 %.
-Frontend highlights: `App.tsx` 100 %, `ErrorBoundary.tsx` 100 %, `DashboardPage.tsx` 100 %, `ExpiryPage.tsx` 100 %, `ReportsPage.tsx` 100 %, `SimulationPage.tsx` 100 %, `AssistantPage.tsx` 100 %, `SettingsPage.tsx` 100 %, `RedistributionPage.tsx` 100 %, `api.ts` 96.96 %;
-lowest page is `AlertsPage.tsx` at 97.02 % statements. Full per-file table: [`TESTING.md`](TESTING.md).
+Backend coverage highlights (per-module combined cover): `algorithms/expiry.py`, `algorithms/procurement.py`, `api/assistant.py`, `api/dashboard.py`, `api/facilities.py`, `api/medicines.py`, `api/reports.py`, `api/simulation.py`, `api/transfers.py`, `core/config.py`, `database/base.py`, `models/models.py`, every `schemas/*` domain module, `services/expiry_service.py`, `services/simulation_service.py`, `services/intelligence_service.py` (facade), `utils/audit.py`, `utils/queries.py` at 100 %;
+`api/auth.py` 87 %, `api/batches.py` 98 %, `api/inventory.py` 97 %, `api/predictions.py` 83 %, `api/procurement.py` 99 %, `api/redistribution.py` 91 %, `core/permissions.py` 90 %, `core/security.py` 91 %, `main.py` 88 %, `ml/forecasting.py` 95 %, `services/_common.py` 90 %, `services/assistant_service.py` 91 %, `services/prediction_worker.py` 86 %, `services/predictions_service.py` 97 %, `services/procurement_service.py` 93 %, `services/redistribution_service.py` 96 %, `services/transfer_service.py` 86 %, `utils/seed.py` 99 %.
+Frontend highlights: `App.tsx` 100 %, `ErrorBoundary.tsx` 100 %, `UI.tsx` 100 %, `DashboardPage.tsx` 100 %, `ExpiryPage.tsx` 100 %, `AssistantPage.tsx` 100 %, `RedistributionPage.tsx` 100 %, `ReportsPage.tsx` 100 %, `SettingsPage.tsx` 100 %, `SimulationPage.tsx` 100 %, `useQueryResource.ts` 100 % statements; lowest is `AuthContext.tsx` at 88.99 % statements, `api.ts` at 93.87 %. Full per-file table: [`TESTING.md`](TESTING.md).
 
 Per-suite breakdown and the exact commands: [`TESTING.md`](TESTING.md).
 
@@ -304,7 +345,7 @@ Per-suite breakdown and the exact commands: [`TESTING.md`](TESTING.md).
 | Problem statement alignment | [`PROBLEM_ALIGNMENT.md`](PROBLEM_ALIGNMENT.md) | `backend/app/algorithms/*`, `backend/app/api/*` |
 | Code quality | [`CODE_QUALITY.md`](CODE_QUALITY.md) | layered `api → services → algorithms`; strict TS |
 | Security | [`SECURITY.md`](SECURITY.md) | `core/security.py`, `core/permissions.py`, `main.py` |
-| Efficiency | [`EFFICIENCY.md`](EFFICIENCY.md) | `optimization.py`, `intelligence_service.py` cache, `vite.config.ts` |
+| Efficiency | [`EFFICIENCY.md`](EFFICIENCY.md) | `optimization.py` (5 s solver bound + edge guard), `expiry_service.py` version-keyed cache, forecast SHA-256 cache, `vite.config.ts` |
 | Testing | [`TESTING.md`](TESTING.md) | `backend/tests/*`, `frontend/src/test/*`, `.github/workflows/ci.yml` |
 | Accessibility | [`ACCESSIBILITY.md`](ACCESSIBILITY.md) | `components/UI.tsx`, `layouts/DashboardLayout.tsx` |
 | Machine-readable summary | [`metadata.json`](metadata.json) | — |
@@ -318,8 +359,10 @@ Per-suite breakdown and the exact commands: [`TESTING.md`](TESTING.md).
 cd backend
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"   # required: no hardcoded fallback
+export ALLOW_DEMO_SEED=true   # local demo only (default in development)
 alembic upgrade head
-uvicorn app.main:app --reload --port 8000              # seeds demo data on first start
+uvicorn app.main:app --reload --port 8000              # seeds demo data on first start (development only)
 
 # --- Frontend (second terminal) -----------------------------------------
 cd frontend
@@ -332,12 +375,17 @@ API documentation is at `http://localhost:8000/docs`.
 
 ### 9.2 Demo credentials (simulated network)
 
+**Local Development / Demo Seed Only (disabled in production)** — these accounts are created
+only by the demo seed, which never runs when `ENVIRONMENT=production` unless
+`ALLOW_DEMO_SEED=true`. In production, set `ADMIN_EMAIL` / `ADMIN_PASSWORD` (min 12 chars)
+instead; see [`SECURITY.md`](SECURITY.md).
+
 | Role | Email | Password |
 |---|---|---|
-| System Administrator | `sysadmin@zeroout.ai` | `Admin@1234` |
-| Network Administrator | `network@zeroout.ai` | `Network@1234` |
-| Facility A Manager | `manager.a@zeroout.ai` | `Facility@1234` |
-| Procurement Officer | `procurement@zeroout.ai` | `Procure@1234` |
+| System Administrator | `sysadmin@zeroout.ai` | `ZeroOutAdmin!26` |
+| Network Administrator | `network@zeroout.ai` | `ZeroOutNetwork!26` |
+| Facility A Manager | `manager.a@zeroout.ai` | `ZeroOutFacility!26` |
+| Procurement Officer | `procurement@zeroout.ai` | `ZeroOutProcure!26` |
 
 ### 9.3 Six-minute judge walkthrough
 
@@ -364,12 +412,12 @@ ZeroOut/
 │   │   ├── database/            # engine, session, declarative base
 │   │   ├── ml/forecasting.py    # model comparison + selection
 │   │   ├── models/models.py     # 13 SQLAlchemy models
-│   │   ├── schemas/schemas.py   # Pydantic v2 contracts
-│   │   ├── services/            # orchestration (intelligence, assistant, transfer, worker)
+│   │   ├── schemas/               # Pydantic v2 domain modules (auth, facilities, inventory, predictions, assistant, ...)
+│   │   ├── services/            # domain services (predictions, expiry, redistribution, procurement, simulation) + facade
 │   │   ├── utils/               # audit, query helpers, deterministic seed
 │   │   └── main.py              # app assembly, security headers, SPA hosting
-│   ├── alembic/                 # migration environment + initial schema
-│   ├── tests/                   # 178 pytest tests (algorithms, API, security, worker, patch/surgical/coverage-lift regressions)
+│   ├── alembic/                 # migration environment + initial + security/uncertainty schemas
+│   ├── tests/                   # 224 collected pytest tests (223 passed + 1 PostgreSQL-gated; incl. auth-security, intent, uncertainty suites)
 │   ├── requirements.txt
 │   ├── pyproject.toml         # ruff configuration
 │   └── pytest.ini
@@ -381,19 +429,21 @@ ZeroOut/
 │   │   ├── layouts/             # dashboard shell (landmarks, skip link)
 │   │   ├── pages/               # 16 pages: 15 lazily-loaded + LoginPage (eager)
 │   │   ├── services/api.ts      # axios instance + error normalisation
-│   │   ├── hooks/               # useAccessibleDialog (shared dialog focus/Escape/trap/restore)
-│   │   ├── test/                # 77 vitest tests, 7 files (a11y, pages, interactions, app routes, redistribution/expiry/dialogs, coverage-lift)
+│   │   ├── hooks/               # useAccessibleDialog + useQueryResource (TanStack Query, AbortSignal)
+│   │   ├── test/                # 84 vitest tests, 9 files (a11y + axe-core + contrast, pages, interactions, app routes, dialogs; typed factories)
 │   │   ├── App.tsx              # routes + code splitting
 │   │   ├── index.css            # Tailwind layers, pure-white base
 │   │   └── main.tsx
 │   ├── tailwind.config.js       # brand green + teal accent tokens
 │   ├── vite.config.ts           # manual chunks + coverage config
 │   └── package.json
-├── .github/workflows/ci.yml     # backend + frontend + coverage + build
+├── .github/workflows/ci.yml     # backend (ruff+mypy+coverage), postgres, frontend, Playwright e2e, repo-hygiene (< 10 MB)
+├── e2e/workflow.spec.ts           # Playwright operator workflow (login -> ... -> inventory)
+├── playwright.config.ts           # Playwright harness (backend + frontend webServers; binaries never committed)
 ├── .editorconfig
 ├── Dockerfile                   # multi-stage: node build → python runtime
 ├── .dockerignore                 # excludes .git/.venv/node_modules/*.db*/dist/coverage from the image
-├── render.yaml                  # Render blueprint (web + postgres)
+├── render.yaml                  # Render Blueprint TEMPLATE (web + postgres) — deployable template only; no live URL is claimed unless verified HTTP 200
 ├── build.sh
 ├── LICENSE                      # MIT
 ├── README.md

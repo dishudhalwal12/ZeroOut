@@ -86,7 +86,6 @@ describe('ZeroOut Frontend', () => {
         is_active: true,
       })
     );
-    window.localStorage.setItem('zeroout_token', 'test-token');
 
     render(
       <AuthProvider>
@@ -196,7 +195,6 @@ describe('ZeroOut Frontend', () => {
         is_active: true,
       })
     );
-    window.localStorage.setItem('zeroout_token', 'test-token');
 
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url.includes('/api/transfers')) {

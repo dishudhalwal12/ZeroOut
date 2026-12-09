@@ -55,7 +55,7 @@ export const SettingsPage: React.FC = () => {
           <p className="text-xs text-slate-600">
             Restore all 12 facilities, 32 medicines, batches, transfers, and consumption history to the deterministic initial seed state.
           </p>
-          <Button variant="danger" onClick={() => setConfirmOpen(true)}>
+          <Button variant="danger" aria-label="Reset simulated demo data" onClick={() => setConfirmOpen(true)}>
             <RotateCcw className="w-4 h-4" />
             Reset Simulated Demo Data
           </Button>

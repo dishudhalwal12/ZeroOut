@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Activity, Play, Search } from 'lucide-react';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
+import { useQueryResource } from '../hooks/useQueryResource';
 import { api, getErrorMessage } from '../services/api';
 import {
   Badge,
@@ -23,8 +24,14 @@ interface Prediction {
   available_stock: number;
   safety_stock: number;
   predicted_daily_demand: number;
+  demand_low?: number | null;
+  demand_high?: number | null;
   days_of_stock: number;
+  dos_low?: number | null;
+  dos_high?: number | null;
   predicted_stockout_date: string | null;
+  stockout_date_earliest?: string | null;
+  stockout_date_latest?: string | null;
   risk_level: string;
   model_name: string;
   mae: number | null;
@@ -32,26 +39,49 @@ interface Prediction {
   reorder_point: number;
   confidence_note: string;
   contributing_factors: string;
+  model_feature_importances?: Record<string, number>;
+}
+
+interface CompareData {
+  prediction_id: number;
+  selected_model: string;
+  history_days: number;
+  confidence_note: string;
+  models: { model: string; mae: number | null; rmse: number | null }[];
+  demand_low?: number | null;
+  demand_high?: number | null;
+  model_feature_importances?: Record<string, number>;
+}
+
+function topDrivers(importances: Record<string, number> | undefined, limit = 3): [string, number][] {
+  if (!importances) return [];
+  return Object.entries(importances)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit);
 }
 
 export const PredictionsPage: React.FC = () => {
-  const [predictions, setPredictions] = useState<Prediction[]>([]);
-  const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
 
   const [search, setSearch] = useState('');
   const [riskFilter, setRiskFilter] = useState('');
-  const [compareData, setCompareData] = useState<{
-    prediction_id: number;
-    selected_model: string;
-    history_days: number;
-    confidence_note: string;
-    models: { model: string; mae: number | null; rmse: number | null }[];
-  } | null>(null);
+  const [compareData, setCompareData] = useState<CompareData | null>(null);
   const compareDialogRef = useRef<HTMLDivElement | null>(null);
   useAccessibleDialog(compareDialogRef, compareData !== null, () => setCompareData(null));
+
+  const predictionsQuery = useQueryResource<Prediction[]>(
+    ['predictions', riskFilter],
+    async (signal) => {
+      const params = riskFilter ? `?risk_level=${riskFilter}` : '';
+      const res = await api.get(`/api/predictions${params}`, { signal });
+      return res.data;
+    },
+  );
+  const predictions = predictionsQuery.data ?? [];
+  const loading = predictionsQuery.isLoading;
 
   const handleCompare = async (id: number) => {
     try {
@@ -62,32 +92,23 @@ export const PredictionsPage: React.FC = () => {
     }
   };
 
-  const loadPredictions = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = riskFilter ? `?risk_level=${riskFilter}` : '';
-      const res = await api.get(`/api/predictions${params}`);
-      setPredictions(res.data);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [riskFilter]);
-
-  useEffect(() => {
-    loadPredictions();
-  }, [loadPredictions]);
-
   const handleRunPredictions = async () => {
     setRunning(true);
     setError(null);
     setSuccess(null);
     try {
-      const res = await api.post('/api/predictions/run', {});
-      setPredictions(res.data);
-      setSuccess(`Stockout & ML demand forecasting completed for ${res.data.length} facility-medicine pairs.`);
+      // Async dispatch: POST returns 202 + job_id; poll /status until done.
+      await api.post('/api/predictions/run', {});
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const statusRes = await api.get('/api/predictions/status');
+        const status = statusRes.data?.status as string | undefined;
+        const isRunning = statusRes.data?.is_running as boolean | undefined;
+        if (status !== 'running' && status !== 'retrying' && !isRunning) break;
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }
+      const refreshed = await predictionsQuery.refetch();
+      const count = refreshed.data?.length ?? predictions.length;
+      setSuccess(`Stockout & ML demand forecasting completed for ${count} facility-medicine pairs.`);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -119,6 +140,12 @@ export const PredictionsPage: React.FC = () => {
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
       {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
+      {predictionsQuery.isError && !error && !loading && !queryErrorDismissed && (
+        <ErrorBanner
+          message={getErrorMessage(predictionsQuery.error)}
+          onDismiss={() => setQueryErrorDismissed(true)}
+        />
+      )}
 
       <Card className="p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
@@ -128,13 +155,16 @@ export const PredictionsPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search facility or medicine..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-600 outline-none"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-700 outline-none"
           />
         </div>
         <select
           aria-label="Filter by risk level"
           value={riskFilter}
-          onChange={(e) => setRiskFilter(e.target.value)}
+          onChange={(e) => {
+            setQueryErrorDismissed(false);
+            setRiskFilter(e.target.value);
+          }}
           className="px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
         >
           <option value="">All Risk Levels</option>
@@ -171,7 +201,7 @@ export const PredictionsPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 {filtered.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/80">
+                  <tr key={p.id} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4">
                       <p className="font-semibold text-slate-900">{p.medicine_name}</p>
                       <p className="text-xs text-slate-600">{p.facility_name}</p>
@@ -182,12 +212,25 @@ export const PredictionsPage: React.FC = () => {
                     </td>
                     <td className="py-3 px-4 font-mono text-xs">
                       {p.predicted_daily_demand} /day
+                      {p.demand_low != null && p.demand_high != null && (
+                        <span className="block text-[10px] text-slate-600">
+                          80% band: {p.demand_low}–{p.demand_high}/day
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-4">
                       <p className="font-semibold text-slate-900">{p.days_of_stock} days</p>
                       <p className="text-xs text-slate-600">
                         {p.predicted_stockout_date || 'No stockout in 180d'}
                       </p>
+                      {p.dos_low != null && p.dos_high != null && (
+                        <p className="text-[10px] text-slate-600">
+                          DOS range: {p.dos_low}–{p.dos_high} days
+                          {p.stockout_date_earliest && p.stockout_date_latest
+                            ? ` · stockout ${p.stockout_date_earliest} to ${p.stockout_date_latest}`
+                            : ''}
+                        </p>
+                      )}
                     </td>
                     <td className="py-3 px-4 font-mono text-xs">{p.reorder_point}</td>
                     <td className="py-3 px-4">
@@ -203,7 +246,16 @@ export const PredictionsPage: React.FC = () => {
                       </p>
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-600 max-w-xs">
+                      <span className="block font-semibold text-slate-700">Supply-chain rules:</span>
                       {p.contributing_factors}
+                      {topDrivers(p.model_feature_importances).length > 0 && (
+                        <span className="block mt-1">
+                          <span className="font-semibold text-slate-700">ML feature drivers:</span>{' '}
+                          {topDrivers(p.model_feature_importances)
+                            .map(([name, value]) => `${name} (${Math.round(value * 100)}%)`)
+                            .join(', ')}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-right">
                       <Button size="sm" variant="outline" onClick={() => handleCompare(p.id)}>
@@ -241,6 +293,11 @@ export const PredictionsPage: React.FC = () => {
               <strong>{compareData.selected_model}</strong>
             </p>
             <p className="text-xs text-slate-600">{compareData.confidence_note}</p>
+            {compareData.demand_low != null && compareData.demand_high != null && (
+              <p className="text-xs text-slate-600">
+                80% uncertainty band: <strong>{compareData.demand_low}–{compareData.demand_high} units/day</strong>
+              </p>
+            )}
             <table className="w-full text-left border-collapse text-sm">
               <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
                 <tr>
@@ -259,6 +316,22 @@ export const PredictionsPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
+            {topDrivers(compareData.model_feature_importances, 6).length > 0 && (
+              <div>
+                <h4 className="text-sm font-semibold text-slate-800 mb-1">ML Feature Drivers</h4>
+                <p className="text-[11px] text-slate-600 mb-1">
+                  Winning model&apos;s real feature importances (deterministic supply-chain
+                  rules are listed separately in the Contributing Factors column).
+                </p>
+                <ul className="text-xs text-slate-700 space-y-0.5">
+                  {topDrivers(compareData.model_feature_importances, 6).map(([name, value]) => (
+                    <li key={name}>
+                      {name}: <strong>{Math.round(value * 100)}%</strong>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </Card>
         </div>
       )}

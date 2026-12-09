@@ -45,7 +45,6 @@ function setSession() {
       is_active: true,
     })
   );
-  window.localStorage.setItem('zeroout_token', 'test-token');
 }
 
 const OVERVIEW = {

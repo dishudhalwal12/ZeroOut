@@ -10,16 +10,16 @@ import { Button, Card, ErrorBanner } from '../components/UI';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
-  password: z.string().min(4, 'Password must be at least 4 characters'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
 type LoginForm = z.infer<typeof loginSchema>;
 
 const DEMO_ACCOUNTS = [
-  { label: 'Network Admin', email: 'network@zeroout.ai', pwd: 'Network@1234' },
-  { label: 'System Admin', email: 'sysadmin@zeroout.ai', pwd: 'Admin@1234' },
-  { label: 'Facility A Manager', email: 'manager.a@zeroout.ai', pwd: 'Facility@1234' },
-  { label: 'Procurement Officer', email: 'procurement@zeroout.ai', pwd: 'Procure@1234' },
+  { label: 'Network Admin', email: 'network@zeroout.ai', pwd: 'ZeroOutNetwork!26' },
+  { label: 'System Admin', email: 'sysadmin@zeroout.ai', pwd: 'ZeroOutAdmin!26' },
+  { label: 'Facility A Manager', email: 'manager.a@zeroout.ai', pwd: 'ZeroOutFacility!26' },
+  { label: 'Procurement Officer', email: 'procurement@zeroout.ai', pwd: 'ZeroOutProcure!26' },
 ];
 
 export const LoginPage: React.FC = () => {
@@ -91,7 +91,7 @@ export const LoginPage: React.FC = () => {
                 type="email"
                 autoComplete="username"
                 {...register('email')}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-600 focus:border-brand-600 outline-none"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-700 focus:border-brand-700 outline-none"
                 placeholder="network@zeroout.ai"
               />
             </div>
@@ -111,7 +111,7 @@ export const LoginPage: React.FC = () => {
                 type="password"
                 autoComplete="current-password"
                 {...register('password')}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-600 focus:border-brand-600 outline-none"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-700 focus:border-brand-700 outline-none"
                 placeholder="••••••••"
               />
             </div>
@@ -129,13 +129,16 @@ export const LoginPage: React.FC = () => {
           <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2.5">
             Demo Role Quick-Fill (Simulated Network)
           </p>
+          <p className="text-[11px] text-slate-600 mb-2.5">
+            Local Development / Demo Seed Only (disabled in production)
+          </p>
           <div className="grid grid-cols-2 gap-2">
             {DEMO_ACCOUNTS.map((acc) => (
               <button
                 key={acc.email}
                 type="button"
                 onClick={() => fillDemo(acc.email, acc.pwd)}
-                className="text-left px-2.5 py-2 rounded-lg border border-slate-200 hover:border-brand-600 hover:bg-brand-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+                className="text-left px-2.5 py-2 rounded-lg border border-slate-200 hover:border-brand-600 hover:bg-brand-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
               >
                 <span className="block text-xs font-semibold text-slate-800">{acc.label}</span>
                 <span className="block text-[10px] text-slate-600 truncate">{acc.email}</span>

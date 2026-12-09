@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Dict, List, Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
@@ -13,7 +13,7 @@ from app.core.permissions import (
     verify_facility_access,
 )
 from app.database.session import get_db
-from app.models import MedicineBatch, Transfer, User
+from app.models import Facility, Medicine, MedicineBatch, Transfer, User
 from app.schemas import TransferCreate, TransferOut
 from app.services.transfer_service import (
     approve_transfer,
@@ -30,9 +30,9 @@ router = APIRouter(prefix="/api/transfers", tags=["Transfers"])
 def _serialize_transfer(
     db: Session,
     t: Transfer,
-    fac_map: Optional[dict] = None,
-    med_map: Optional[dict] = None,
-    batch_map: Optional[dict] = None,
+    fac_map: Optional[Dict[int, Facility]] = None,
+    med_map: Optional[Dict[int, Medicine]] = None,
+    batch_map: Optional[Dict[int, MedicineBatch]] = None,
 ) -> TransferOut:
     if fac_map is None or med_map is None:
         fac_map, med_map = get_facility_and_medicine_maps(db)

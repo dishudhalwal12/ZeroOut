@@ -1,6 +1,9 @@
+# Render Blueprint TEMPLATE for ZeroOut.
+# This file is a deployable template only — no live URL is claimed unless
+# separately verified with an HTTP 200 response after deployment.
 services:
   - type: web
-    name: zeroout-ai
+    name: zeroout
     runtime: python
     plan: free
     buildCommand: |
@@ -20,8 +23,20 @@ services:
         fromDatabase:
           name: zeroout-db
           property: connectionString
+      # Demo seeding stays OFF in production; set ADMIN_* to bootstrap the
+      # initial administrator (password min 12 chars, prompted at deploy).
+      - key: ALLOW_DEMO_SEED
+        value: "false"
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Set to the deployed frontend origin after first deploy, e.g.
+      # https://YOUR-SERVICE.example.com (placeholder, not a live URL).
       - key: CORS_ORIGINS
-        value: https://zeroout-ai.onrender.com
+        sync: false
+      - key: RATE_LIMIT_STORAGE_URI
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
 

@@ -61,7 +61,7 @@ def test_security_auth_and_rbac(client: TestClient):
     assert sqli.status_code == 422  # Pydantic EmailStr validation
 
     # Facility Manager (Facility A) cannot access Facility B directly
-    fm_headers = _login(client, "manager.a@zeroout.ai", "Facility@1234")
+    fm_headers = _login(client, "manager.a@zeroout.ai", "ZeroOutFacility!26")
     cross_fac = client.get("/api/facilities/2", headers=fm_headers)
     assert cross_fac.status_code == 403
 
@@ -74,10 +74,10 @@ def test_security_auth_and_rbac(client: TestClient):
 
 
 def test_end_to_end_redistribution_and_procurement_workflow(client: TestClient):
-    net_headers = _login(client, "network@zeroout.ai", "Network@1234")
+    net_headers = _login(client, "network@zeroout.ai", "ZeroOutNetwork!26")
 
     # 1. Run stockout predictions
-    preds_resp = client.post("/api/predictions/run", json={}, headers=net_headers)
+    preds_resp = client.post("/api/predictions/run?sync=true", json={}, headers=net_headers)
     assert preds_resp.status_code == 200
     preds = preds_resp.json()
     assert len(preds) > 0
@@ -163,7 +163,7 @@ def test_end_to_end_redistribution_and_procurement_workflow(client: TestClient):
 
 
 def test_inventory_batch_reconciliation_and_transfer_guards(client: TestClient):
-    net_headers = _login(client, "network@zeroout.ai", "Network@1234")
+    net_headers = _login(client, "network@zeroout.ai", "ZeroOutNetwork!26")
 
     # Invalid transfer: zero quantity
     bad_qty = client.post(
@@ -240,7 +240,7 @@ def test_health_and_prediction_model_comparison(client: TestClient):
     app.dependency_overrides[get_db] = prev
 
     # Prediction model comparison endpoint
-    net_headers = _login(client, "network@zeroout.ai", "Network@1234")
+    net_headers = _login(client, "network@zeroout.ai", "ZeroOutNetwork!26")
     preds = client.get("/api/predictions", headers=net_headers).json()
     assert len(preds) > 0
     comp = client.get(f"/api/predictions/{preds[0]['id']}/compare", headers=net_headers)
@@ -250,8 +250,8 @@ def test_health_and_prediction_model_comparison(client: TestClient):
 
 
 def test_medicine_y_no_donor_procurement_and_po_lifecycle(client: TestClient):
-    net_headers = _login(client, "network@zeroout.ai", "Network@1234")
-    proc_headers = _login(client, "procurement@zeroout.ai", "Procure@1234")
+    net_headers = _login(client, "network@zeroout.ai", "ZeroOutNetwork!26")
+    proc_headers = _login(client, "procurement@zeroout.ai", "ZeroOutProcure!26")
 
     # Medicine Y (id=2) has no safe donor surplus -> redistribution returns 0 proposals for MED-Y
     redist_y = client.post("/api/redistribution/analyze", json={"medicine_id": 2}, headers=net_headers)
@@ -308,7 +308,7 @@ def test_root_favicon_docs_and_spa_routes(client: TestClient):
 
 
 def test_crud_alerts_csv_export_and_demo_reset(client: TestClient):
-    admin_headers = _login(client, "sysadmin@zeroout.ai", "Admin@1234")
+    admin_headers = _login(client, "sysadmin@zeroout.ai", "ZeroOutAdmin!26")
 
     # Create & delete facility
     fac_res = client.post(

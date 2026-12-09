@@ -1,3 +1,4 @@
+import { mockApiResponse } from './factories';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +21,6 @@ function setSession(role = 'System Administrator') {
       is_active: true,
     }),
   );
-  window.localStorage.setItem('zeroout_token', 'test-token');
 }
 
 async function renderPage(page: React.ReactElement) {
@@ -82,9 +82,9 @@ const CRITICAL_UNMATCHED = {
 
 function mockRedistributionGet(proposals: unknown[], critical: unknown[]) {
   return vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
-    if (url.includes('/api/redistribution/recommendations')) return { data: proposals } as never;
-    if (url.includes('/api/predictions')) return { data: critical } as never;
-    return { data: [] } as never;
+    if (url.includes('/api/redistribution/recommendations')) return mockApiResponse(proposals);
+    if (url.includes('/api/predictions')) return mockApiResponse(critical);
+    return mockApiResponse([]);
   });
 }
 
@@ -124,9 +124,9 @@ describe('RedistributionPage interactions', () => {
   it('runs optimization with edited weights and creates a transfer proposal from a card', async () => {
     mockRedistributionGet([PROPOSAL], [CRITICAL_MATCHED]);
     const postSpy = vi.spyOn(api, 'post').mockImplementation(async (url: string) => {
-      if (url.includes('/api/redistribution/analyze')) return { data: [PROPOSAL] } as never;
-      if (url.includes('/api/transfers')) return { data: { id: 55, status: 'proposed' } } as never;
-      return { data: {} } as never;
+      if (url.includes('/api/redistribution/analyze')) return mockApiResponse([PROPOSAL]);
+      if (url.includes('/api/transfers')) return mockApiResponse({ id: 55, status: 'proposed' });
+      return mockApiResponse({});
     });
     await renderRedistribution();
     expect(await screen.findByText('MED-X-FAC-B-B01')).toBeInTheDocument();
@@ -302,19 +302,17 @@ const OVERVIEW = {
 
 function mockExpiryGet() {
   return vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
-    if (url.includes('/api/expiry/overview')) return { data: OVERVIEW } as never;
+    if (url.includes('/api/expiry/overview')) return mockApiResponse(OVERVIEW);
     if (url.includes('/api/inventory')) {
-      return {
-        data: [
+      return mockApiResponse([
           {
             id: 11,
             facility_name: 'Facility A - City General Hospital',
             medicine_name: 'Medicine X (Ceftriaxone 1g Inj)',
           },
-        ],
-      } as never;
+        ]);
     }
-    return { data: [] } as never;
+    return mockApiResponse([]);
   });
 }
 
@@ -352,7 +350,7 @@ describe('ExpiryPage interactions', () => {
 
   it('registers a new batch through the add-batch form and supports cancel', async () => {
     mockExpiryGet();
-    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never);
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({}));
     await renderPage(<ExpiryPage />);
     expect(await screen.findByText('MED-009-FAC-A-EXP')).toBeInTheDocument();
 
@@ -398,7 +396,7 @@ describe('ExpiryPage interactions', () => {
 
   it('disposes a batch through the confirm dialog', async () => {
     mockExpiryGet();
-    const deleteSpy = vi.spyOn(api, 'delete').mockResolvedValue({ data: {} } as never);
+    const deleteSpy = vi.spyOn(api, 'delete').mockResolvedValue(mockApiResponse({}));
     await renderPage(<ExpiryPage />);
     expect(await screen.findByText('MED-X-FAC-B-B01')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Dispose / remove batch MED-X-FAC-B-B01' }));
@@ -487,17 +485,15 @@ describe('Shared dialog accessibility', () => {
     };
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url.includes('/compare')) {
-        return {
-          data: {
+        return mockApiResponse({
             prediction_id: 5,
             selected_model: 'Random Forest Regressor',
             history_days: 90,
             confidence_note: 'Chronological holdout',
             models: [{ model: 'Random Forest Regressor', mae: 0.4, rmse: 0.7 }],
-          },
-        } as never;
+          });
       }
-      return { data: [PRED] } as never;
+      return mockApiResponse([PRED]);
     });
     await renderPage(<PredictionsPage />);
     expect(await screen.findByText('Medicine X')).toBeInTheDocument();

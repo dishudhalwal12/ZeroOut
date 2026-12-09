@@ -53,12 +53,12 @@ def reports_summary(
             or_(Transfer.source_facility_id == facility_id, Transfer.destination_facility_id == facility_id)
         )
     transfers_completed = transfer_q.filter(Transfer.status == "completed").count()
-    transfers_pending = db.query(Transfer).filter(Transfer.status == "proposed")
+    pending_q = db.query(Transfer).filter(Transfer.status == "proposed")
     if facility_id is not None:
-        transfers_pending = transfers_pending.filter(
+        pending_q = pending_q.filter(
             or_(Transfer.source_facility_id == facility_id, Transfer.destination_facility_id == facility_id)
         )
-    transfers_pending = transfers_pending.count()
+    transfers_pending = pending_q.count()
     proc_q = db.query(Recommendation).filter(Recommendation.recommendation_type == "procurement")
     if facility_id is not None:
         proc_q = proc_q.filter(Recommendation.facility_id == facility_id)

@@ -9,6 +9,17 @@ try:
 except ImportError:
     ORTOOLS_AVAILABLE = False
 
+# Hard guards so an oversized instance can never stall a request: instances
+# with more candidate edges than this skip OR-Tools entirely and use the
+# deterministic FEFO allocator; the CBC solver itself is time-limited.
+MAX_SOLVER_EDGES = 2000
+SOLVER_TIME_LIMIT_MS = 5000
+
+# (donor_idx, receiver_idx, distance_km, transport_days, days_to_expiry)
+EdgeTuple = Tuple[int, int, float, float, int]
+# (donor_idx, receiver_idx, quantity, distance_km, transport_days)
+AllocationTuple = Tuple[int, int, int, float, float]
+
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     r = 6371.0
@@ -80,11 +91,11 @@ class OptimizedTransferPlan:
 def _ortools_allocate(
     donors: List["DonorBatchOption"],
     receivers: List["ReceiverNeed"],
-    edges: List[tuple],
+    edges: List[EdgeTuple],
     weight_transport_cost: float,
     weight_unmet_demand: float,
     weight_expiry_saving: float,
-) -> Tuple[List[tuple], bool]:
+) -> Tuple[List[AllocationTuple], bool]:
     """Solve the redistribution MIP with CBC.
 
     Returns ``(allocations, failed)``. ``failed`` is True whenever the engine is
@@ -94,10 +105,13 @@ def _ortools_allocate(
     """
     if not ORTOOLS_AVAILABLE:
         return [], True
+    if len(edges) > MAX_SOLVER_EDGES:
+        return [], True
 
     solver = pywraplp.Solver.CreateSolver("CBC")
     if solver is None:
         return [], True
+    solver.SetTimeLimit(SOLVER_TIME_LIMIT_MS)
 
     x = {}
     for d_idx, r_idx, _dist, _transport, _days in edges:
@@ -114,8 +128,8 @@ def _ortools_allocate(
     }
 
     # Index edges once so each constraint is built in O(edges), not O(F*D*E).
-    edges_by_donor: Dict[int, List[tuple]] = {}
-    edges_by_receiver: Dict[int, List[tuple]] = {}
+    edges_by_donor: Dict[int, List[EdgeTuple]] = {}
+    edges_by_receiver: Dict[int, List[EdgeTuple]] = {}
     for edge in edges:
         edges_by_donor.setdefault(edge[0], []).append(edge)
         edges_by_receiver.setdefault(edge[1], []).append(edge)
@@ -164,7 +178,7 @@ def _ortools_allocate(
         # INFEASIBLE / UNBOUNDED / ABNORMAL / NOT_SOLVED -> deterministic fallback
         return [], True
 
-    allocations: List[tuple] = []
+    allocations: List[AllocationTuple] = []
     for d_idx, r_idx, dist_km, transport_days, _ in edges:
         qty = int(round(x[(d_idx, r_idx)].solution_value()))
         if qty > 0:
@@ -175,8 +189,8 @@ def _ortools_allocate(
 def _greedy_fefo_allocate(
     donors: List["DonorBatchOption"],
     receivers: List["ReceiverNeed"],
-    edges: List[tuple],
-) -> List[tuple]:
+    edges: List[EdgeTuple],
+) -> List[AllocationTuple]:
     """Deterministic FEFO-then-distance fallback plan (no solver required)."""
     rem_fac_surplus: Dict[int, int] = {}
     for d in donors:
@@ -185,7 +199,7 @@ def _greedy_fefo_allocate(
     rem_batch_qty = {i: d.batch_quantity for i, d in enumerate(donors)}
     rem_req = {i: r.requirement_qty for i, r in enumerate(receivers)}
 
-    allocations: List[tuple] = []
+    allocations: List[AllocationTuple] = []
     for d_idx, r_idx, dist_km, transport_days, _ in sorted(edges, key=lambda e: (e[4], e[2])):
         fac_id = donors[d_idx].facility_id
         qty = min(rem_fac_surplus[fac_id], rem_batch_qty[d_idx], rem_req[r_idx])
@@ -205,6 +219,7 @@ def optimize_redistribution(
     weight_unmet_demand: float = 10.0,
     weight_expiry_saving: float = 3.0,
     min_usage_buffer_days: int = 7,
+    max_edges: int = MAX_SOLVER_EDGES,
 ) -> List[OptimizedTransferPlan]:
     """
     Optimize multi-donor, multi-receiver medicine redistribution using Google OR-Tools MIP.
@@ -224,7 +239,7 @@ def optimize_redistribution(
         return []
 
     # Filter eligible edges
-    edges: List[tuple] = []
+    edges: List[EdgeTuple] = []
     for d_idx, d in enumerate(donors):
         if d.eligible_surplus <= 0 or d.batch_quantity <= 0:
             continue
@@ -249,6 +264,14 @@ def optimize_redistribution(
     if not edges:
         return []
 
+    if len(edges) > max_edges:
+        # Oversized instance: skip the solver, fall back cleanly to FEFO.
+        allocations = _greedy_fefo_allocate(donors, receivers, edges)
+        solver_failed = True
+        return _build_plans(
+            allocations, donors, receivers, ref_date, min_usage_buffer_days
+        )
+
     allocations, solver_failed = _ortools_allocate(
         donors,
         receivers,
@@ -263,6 +286,16 @@ def optimize_redistribution(
     if not allocations and (solver_failed or not ORTOOLS_AVAILABLE):
         allocations = _greedy_fefo_allocate(donors, receivers, edges)
 
+    return _build_plans(allocations, donors, receivers, ref_date, min_usage_buffer_days)
+
+
+def _build_plans(
+    allocations: List[AllocationTuple],
+    donors: List[DonorBatchOption],
+    receivers: List[ReceiverNeed],
+    ref_date: date,
+    min_usage_buffer_days: int,
+) -> List[OptimizedTransferPlan]:
     # Build rich proposal objects
     donor_running_stock = {d.facility_id: d.total_usable_stock for d in donors}
     receiver_running_stock = {r.facility_id: r.usable_stock for r in receivers}

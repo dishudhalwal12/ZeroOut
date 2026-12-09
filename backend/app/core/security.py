@@ -1,5 +1,6 @@
+import uuid
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional
 
 import jwt
 from argon2 import PasswordHasher
@@ -10,7 +11,11 @@ from slowapi.util import get_remote_address
 from app.core.config import get_settings
 
 ph = PasswordHasher()
-limiter = Limiter(key_func=get_remote_address)
+_settings = get_settings()
+limiter = Limiter(
+    key_func=get_remote_address,
+    storage_uri=_settings.RATE_LIMIT_STORAGE_URI or "memory://",
+)
 
 # Precomputed Argon2id hash verified against on unknown-email logins so the
 # response time does not reveal whether an account exists (CWE-208).
@@ -30,19 +35,58 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
 
 
-def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta] = None) -> str:
+def new_jti() -> str:
+    return uuid.uuid4().hex
+
+
+def _encode_token(
+    data: Mapping[str, object],
+    expires_delta: timedelta,
+    token_type: str,
+) -> tuple[str, str, datetime]:
     settings = get_settings()
-    to_encode = data.copy()
     now = datetime.now(timezone.utc)
-    expire = now + (expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
-    to_encode.update({"exp": expire, "iat": now})
-    return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    expire = now + expires_delta
+    jti = new_jti()
+    to_encode: dict[str, object] = dict(data)
+    to_encode.update({"exp": expire, "iat": now, "jti": jti, "type": token_type})
+    token = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    return token, jti, expire
 
 
-def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
+def create_access_token(
+    data: Mapping[str, object], expires_delta: timedelta | None = None
+) -> tuple[str, str, datetime]:
+    """Create a short-lived access token. Returns (token, jti, expires_at)."""
+    settings = get_settings()
+    delta = expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    return _encode_token(data, delta, "access")
+
+
+def create_refresh_token(
+    data: Mapping[str, object], expires_delta: timedelta | None = None
+) -> tuple[str, str, datetime]:
+    """Create a rotating refresh token. Returns (token, jti, expires_at)."""
+    settings = get_settings()
+    delta = expires_delta or timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    return _encode_token(data, delta, "refresh")
+
+
+def decode_token(token: str, expected_type: str | None = None) -> dict[str, object] | None:
     settings = get_settings()
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        return payload
+        payload: dict[str, object] = jwt.decode(
+            token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
+        )
     except jwt.PyJWTError:
         return None
+    if expected_type is not None and payload.get("type") != expected_type:
+        # Legacy CLI/API tokens minted before typed tokens carry no ``type``;
+        # accept those only for access tokens, never for refresh.
+        if not (expected_type == "access" and "type" not in payload):
+            return None
+    return payload
+
+
+def decode_access_token(token: str) -> dict[str, object] | None:
+    return decode_token(token, expected_type="access")

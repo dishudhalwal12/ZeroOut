@@ -353,7 +353,7 @@ export const ExpiryPage: React.FC = () => {
                         onClick={() => setDeleteTarget(b)}
                         title="Dispose / remove batch"
                         aria-label={`Dispose / remove batch ${b.batch_number}`}
-                        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+                        className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
                       >
                         <Trash2 className="w-3.5 h-3.5 text-red-600" />
                       </Button>

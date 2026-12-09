@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 
 from app.services.assistant_service import _deterministic_answer
 
-NETWORK = ("network@zeroout.ai", "Network@1234")
-ADMIN = ("sysadmin@zeroout.ai", "Admin@1234")
+NETWORK = ("network@zeroout.ai", "ZeroOutNetwork!26")
+ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
 
 
 def login(client: TestClient, credentials) -> dict:

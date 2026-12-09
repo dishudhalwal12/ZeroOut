@@ -8,9 +8,9 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-NETWORK = ("network@zeroout.ai", "Network@1234")
-ADMIN = ("sysadmin@zeroout.ai", "Admin@1234")
-MANAGER = ("manager.a@zeroout.ai", "Facility@1234")
+NETWORK = ("network@zeroout.ai", "ZeroOutNetwork!26")
+ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
+MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")
 
 
 def login(client: TestClient, credentials) -> dict:
@@ -58,7 +58,7 @@ def test_dashboard_supporting_endpoints(client, headers):
 
 
 def test_prediction_run_returns_ml_and_risk_fields(client, headers):
-    response = client.post("/api/predictions/run", headers=headers, json={})
+    response = client.post("/api/predictions/run?sync=true", headers=headers, json={})
     assert response.status_code == 200
     rows = response.json()
     assert len(rows) >= 300
@@ -261,6 +261,7 @@ def test_facility_manager_is_scoped_to_own_facility(client):
 
 
 def test_predictions_reject_unauthenticated_access(client):
+    client.cookies.clear()
     assert client.get("/api/predictions").status_code == 401
     assert client.post("/api/redistribution/analyze", json={}).status_code == 401
     assert client.get("/api/expiry/at-risk").status_code == 401

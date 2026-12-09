@@ -11,10 +11,14 @@ object-level authorization, transport hardening, and secret custody.
 | Control | Implementation |
 |---|---|
 | Password hashing | **Argon2id** via `argon2-cffi` — `backend/app/core/security.py::hash_password` / `verify_password` |
-| Token issuance | JWT HS256 with `exp` + `iat` claims — `create_access_token` |
-| Token validation | `decode_access_token` catches `PyJWTError` and fails closed |
-| Session lifetime | `ACCESS_TOKEN_EXPIRE_MINUTES = 480` (configurable via env) |
-| Login throttling | `slowapi` **15 requests/minute** on `POST /api/auth/login` — `api/auth.py` |
+| Token issuance | Typed JWT HS256 (`type=access|refresh`, `exp` + `iat` + unique `jti`) — `create_access_token` / `create_refresh_token` in `core/security.py` |
+| Browser session storage | **`httpOnly`, `SameSite=Lax` cookies** (`Secure` in production): 15-minute access cookie + 7-day rotating refresh cookie; **no JWT in web storage**. `Authorization: Bearer` remains accepted for API/CLI clients only |
+| Refresh rotation + revocation | `POST /api/auth/refresh` revokes the presented refresh `jti` (persisted in `refresh_tokens`, Alembic) and issues a fresh pair; `POST /api/auth/logout` revokes the access `jti` (`revoked_tokens` denylist, checked on every request) and all active refresh tokens, then clears the cookies. Reuse of a rotated/revoked refresh token returns **401** |
+| Token validation | `decode_access_token` catches `PyJWTError`, rejects wrong token `type`/revoked `jti`, and fails closed |
+| Session lifetime | Access token **15 minutes** (`ACCESS_TOKEN_EXPIRE_MINUTES`, configurable via env); refresh token 7 days, single-use (rotated) |
+| Password policy | **Minimum 8 characters** on login, registration and user update; **12 characters** for System Administrator creation/bootstrap — enforced identically in backend Pydantic (`schemas/auth.py`) and frontend Zod (`LoginPage`, `UsersPage`) |
+| Account lockout | **5 consecutive failed logins** lock the account for 15 minutes (`User.failed_login_count` / `locked_until`) and return **429** — including for the correct password while locked — in addition to IP rate limiting |
+| Login throttling | `slowapi` **15 requests/minute** on `POST /api/auth/login` — `api/auth.py`; storage URI configurable via `RATE_LIMIT_STORAGE_URI` (default `memory://`) |
 | Inactive accounts | Rejected at login *and* on every request (`get_current_user`) |
 | User-enumeration timing | Unknown emails still run a full Argon2id verification against `DUMMY_PASSWORD_HASH` (`security.py`) so responses are timing-indistinguishable (CWE-208) |
 
@@ -45,7 +49,7 @@ dispatch (source facility) and receipt (destination facility), the dashboard act
 feed, reports summary/CSV export, and assistant evidence (scoped users never see other
 facilities' pending recommendations — including in the Gemini prompt). Global audit logs
 and network-wide redistribution analysis are restricted to System/Network Administrators.
-Proof: `tests/test_patch_regressions.py` (403 regression suite for every route above).
+Proof: `tests/test_security_bola.py` (403 regression suite for every route above).
 
 Applied to the highest-risk route, `POST /api/transfers`:
 
@@ -127,10 +131,11 @@ secret never appears in the response body.
 
 | Secret | Storage | Notes |
 |---|---|---|
-| `SECRET_KEY` | env / Render `generateValue` | never committed; `.env` is git-ignored; **production startup fails fast** (`RuntimeError` in `main.py::validate_production_secret`) if it is the dev default, contains a known placeholder substring (`dev-insecure`, `replace-with`, `changeme`, `your-secret`, `placeholder`, `example`, `secret-key-min`, …), is shorter than 32 chars, or has trivial entropy (<10 distinct characters) — the shipped `.env.example` placeholder `REPLACE_WITH_32_CHAR_RANDOM_SECRET` is therefore rejected in production |
+| `SECRET_KEY` | env / Render `generateValue` | **no hardcoded fallback exists** (`core/config.py` defaults to empty); never committed; `.env` is git-ignored; startup **fails fast** (`RuntimeError` in `main.py::validate_production_secret`) when the secret is missing, contains a known placeholder substring (`dev-insecure`, `replace-with`, `changeme`, `your-secret`, `placeholder`, `example`, `secret-key-min`, …), is shorter than 32 chars (production), or has trivial entropy (<10 distinct characters) — the shipped `.env.example` placeholder `REPLACE_WITH_32_CHAR_RANDOM_SECRET` is therefore rejected. The pytest suite supplies an explicit test-only secret via `tests/conftest.py` |
 | `GEMINI_API_KEY` | env only | optional — app degrades to deterministic mode |
 | Database URL | env | SQLite fallback for local dev only |
-| JWT | client storage | sent as `Authorization: Bearer …` |
+| JWT | `httpOnly` cookies (browser) / `Authorization: Bearer` (API/CLI fallback) | access cookie `SameSite=Lax`, `Secure` in production, 15-min `max_age`; refresh cookie scoped to `/api/auth`; server-side `jti` revocation store (`refresh_tokens` + `revoked_tokens`) |
+| Demo seed accounts | **Local Development / Demo Seed Only (disabled in production)** | `seed_database()` runs at startup only when `ENVIRONMENT != production` or `ALLOW_DEMO_SEED=true`; in production the initial admin is bootstrapped solely from `ADMIN_EMAIL`/`ADMIN_PASSWORD` (min 12 chars, startup fails cleanly when unset with zero users) and no default demo account is ever created; seeded accounts carry `must_change_password=True` |
 
 **Gemini key is transmitted in the `x-goog-api-key` header**, never in the query
 string, so it cannot leak through proxy/access logs:
@@ -155,7 +160,7 @@ fails the build if a `.env` or SQLite database ever appears in the repository ro
 
 Proof: `test_rate_limiter_registry_covers_sensitive_routes` (all six registered) and
 `test_login_rate_limit_returns_429` (real 429 after the 15th attempt).
-Object-level authorization proof: `tests/test_patch_regressions.py` asserts 403 for
+Object-level authorization proof: `tests/test_security_bola.py` asserts 403 for
 cross-facility alert resolve, PO receive, prediction-by-ID/compare, redistribution
 analyze, audit-log reads, and transfer dispatch/receive, plus the fail-closed
 facility-less-manager case.
@@ -195,7 +200,7 @@ facility-less-manager case.
 | A04 Insecure Design | Human-in-the-loop approvals, safety-stock invariants |
 | A05 Security Misconfiguration | Explicit CORS, TrustedHost, CSP, no debug in prod |
 | A06 Vulnerable Components | Lockfile-pinned installs (`package-lock.json`, `npm ci` in CI/Docker/Render/`build.sh`); production `npm audit --omit=dev` = **0 vulnerabilities** on the final run (exit 0). Full `npm audit` = **2 moderate** entries (exit 1): the `vitest`/`@vitest/coverage-v8` version-range advisories for GHSA-82fw-gwwq-j7x9 on the retained clean non-breaking vitest 3.2.7 line — the resolved `@vitest/mocker` 4.1.12, `tinypool` 2.2.0, `glob` 14.0.9 and `minimatch` 11.0.12 are patched via `package.json` overrides, and vitest 4/5 was rejected after live trials showed its v8 coverage accounting fell to 82.25 % statements and jsdom began reporting uncaught errors to stderr; backend direct dependencies exact-pinned cross-platform in `requirements.txt`; `ruff` + `oxlint` gates in CI. Remaining full-audit advisories are dev-toolchain-only (Vitest packages, not in the production bundle) |
-| A07 Auth Failures | Argon2 + login throttling + inactive-account rejection |
+| A07 Auth Failures | Argon2 + login throttling + per-account lockout (5 failures -> 15-min lock) + inactive-account rejection + httpOnly rotating sessions with `jti` revocation |
 | A08 Data Integrity Failures | Audit log + reconciliation on every stock mutation |
 | A09 Logging Failures | Server-side `logger.exception`, no client-side detail |
 | A10 SSRF | No user-supplied URLs are fetched; Gemini host is fixed |

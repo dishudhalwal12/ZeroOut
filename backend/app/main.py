@@ -29,13 +29,13 @@ from app.api import (
     simulation,
     transfers,
 )
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.security import limiter
 from app.database.base import Base
 from app.database.session import SessionLocal, engine, get_db
 from app.models import Prediction
 from app.services.prediction_worker import prediction_worker
-from app.utils.seed import seed_database
+from app.utils.seed import initialize_database
 
 settings = get_settings()
 logger = logging.getLogger("zeroout")
@@ -53,16 +53,22 @@ _WEAK_SECRET_SUBSTRINGS = (
 )
 
 
-def validate_production_secret(cfg) -> None:
-    """Fail fast in production on default, placeholder, short, or low-entropy secrets.
+def validate_production_secret(cfg: Settings) -> None:
+    """Fail fast on a missing/default/placeholder/short/low-entropy SECRET_KEY.
 
-    Rejects (case-insensitively,ignoring ``_``/``-`` differences) any secret
-    that is shorter than 32 characters, contains a known placeholder
-    substring, or has trivial entropy (fewer than 10 distinct characters).
+    There is no hardcoded fallback secret. In production the secret must be
+    at least 32 characters with real entropy and no placeholder marker;
+    outside production a SECRET must still be supplied (tests set an
+    explicit test-only secret via the environment in conftest.py).
     """
-    if cfg.ENVIRONMENT != "production":
-        return
     secret = cfg.SECRET_KEY or ""
+    if cfg.ENVIRONMENT != "production":
+        if not secret:
+            raise RuntimeError(
+                "SECRET_KEY environment variable is required; set a random secret "
+                "of at least 32 characters (the test suite sets a test-only value)."
+            )
+        return
     normalized = secret.lower().replace("_", "-")
     weak = (
         len(secret) < 32
@@ -79,17 +85,30 @@ def validate_production_secret(cfg) -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Ensure tables exist in local dev if alembic wasn't run manually, then seed if empty
+    # Production schema comes exclusively from Alembic (never create_all);
+    # local dev/test may create tables when Alembic was not run manually.
+    # Demo seeding runs only outside production (or ALLOW_DEMO_SEED=true);
+    # in production the initial admin is bootstrapped from ADMIN_* env vars.
     validate_production_secret(settings)
     needs_warmup = False
     try:
-        Base.metadata.create_all(bind=engine)
+        if settings.ENVIRONMENT != "production":
+            Base.metadata.create_all(bind=engine)
         db = SessionLocal()
         try:
-            seed_database(db, force_reset=False)
+            initialize_database(
+                db,
+                environment=settings.ENVIRONMENT,
+                allow_demo_seed=settings.allow_demo_seed,
+                admin_email=settings.ADMIN_EMAIL,
+                admin_password=settings.ADMIN_PASSWORD,
+            )
             needs_warmup = db.query(Prediction).count() == 0
         finally:
             db.close()
+    except RuntimeError:
+        # Fail startup cleanly (e.g. production bootstrap without ADMIN_*).
+        raise
     except Exception:
         logger.exception("Error during application startup initialization")
 
@@ -117,7 +136,7 @@ app = FastAPI(
 )
 
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 
 
 @app.exception_handler(IntegrityError)

@@ -276,7 +276,7 @@ export const MedicinesPage: React.FC = () => {
                       <td className="py-3 px-4 text-right">
                         <button
                           onClick={() => setDeleteTarget(m)}
-                          className="rounded text-red-600 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+                          className="rounded text-red-600 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
                           title="Delete medicine"
                           aria-label={`Delete medicine ${m.medicine_name}`}
                         >

@@ -138,7 +138,7 @@ def test_lifespan_startup_does_not_block_on_empty_predictions(monkeypatch):
     # Ensure Prediction count check returns 0
     fake_db = _make_mock_session(prediction_count=0)
     monkeypatch.setattr(main_mod, "SessionLocal", lambda: fake_db)
-    monkeypatch.setattr(main_mod, "seed_database", lambda db, force_reset=False: {})
+    monkeypatch.setattr(main_mod, "initialize_database", lambda db, **_kwargs: {})
 
     async def run_lifespan():
         t0 = time.perf_counter()

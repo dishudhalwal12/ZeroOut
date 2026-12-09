@@ -53,6 +53,9 @@ class User(Base):
         Integer, ForeignKey("facilities.id", ondelete="SET NULL"), nullable=True
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    failed_login_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    locked_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     facility: Mapped[Optional["Facility"]] = relationship("Facility", back_populates="users")
@@ -238,6 +241,15 @@ class Prediction(Base):
     reorder_point: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     confidence_note: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     contributing_factors: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    demand_low: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    demand_high: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    dos_low: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    dos_high: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    stockout_date_earliest: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    stockout_date_latest: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    # JSON object string: real ML feature importances / MA lag weights,
+    # kept separate from rule-based contributing_factors text.
+    model_feature_importances: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -287,6 +299,36 @@ class Alert(Base):
     message: Mapped[str] = mapped_column(Text, nullable=False)
     is_resolved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class RefreshToken(Base):
+    """Server-side rotating refresh-token store keyed by JWT ``jti``."""
+
+    __tablename__ = "refresh_tokens"
+    __table_args__ = (Index("ix_refresh_tokens_user_revoked", "user_id", "revoked_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    jti: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    replaced_by_jti: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class RevokedToken(Base):
+    """Denylist for access-token ``jti`` values revoked at logout."""
+
+    __tablename__ = "revoked_tokens"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    user_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
 class AuditLog(Base):

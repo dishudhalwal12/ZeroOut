@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
+import { useQueryResource } from '../hooks/useQueryResource';
 import { Badge, Button, Card, ErrorBanner, LoadingSpinner, SuccessBanner, riskVariant } from '../components/UI';
 
 interface AlertItem {
@@ -19,38 +20,35 @@ interface AuditLogItem {
   timestamp: string;
 }
 
+interface AlertsData {
+  alerts: AlertItem[];
+  logs: AuditLogItem[];
+}
+
 export const AlertsPage: React.FC = () => {
-  const [alerts, setAlerts] = useState<AlertItem[]>([]);
-  const [logs, setLogs] = useState<AuditLogItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
+  const alertsQuery = useQueryResource<AlertsData>(
+    ['alerts-and-audit'],
+    async (signal) => {
       const [aRes, lRes] = await Promise.all([
-        api.get('/api/alerts'),
-        api.get('/api/audit-logs'),
+        api.get('/api/alerts', { signal }),
+        api.get('/api/audit-logs', { signal }),
       ]);
-      setAlerts(aRes.data);
-      setLogs(lRes.data);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+      return { alerts: aRes.data, logs: lRes.data };
+    },
+  );
+  const alerts = alertsQuery.data?.alerts ?? [];
+  const logs = alertsQuery.data?.logs ?? [];
+  const loading = alertsQuery.isLoading;
 
   const handleResolve = async (id: number) => {
     try {
       await api.post(`/api/alerts/${id}/resolve`);
       setSuccess(`Alert #${id} marked as resolved.`);
-      loadData();
+      alertsQuery.invalidate();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -69,6 +67,9 @@ export const AlertsPage: React.FC = () => {
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
       {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
+      {alertsQuery.isError && !error && !queryErrorDismissed && (
+        <ErrorBanner message={getErrorMessage(alertsQuery.error)} onDismiss={() => setQueryErrorDismissed(true)} />
+      )}
 
       <Card className="p-5">
         <h2 className="text-sm font-semibold text-slate-800 mb-3">Active &amp; Recent Alerts</h2>
@@ -86,7 +87,12 @@ export const AlertsPage: React.FC = () => {
                 <p className="text-xs text-slate-600 mt-1">{a.message}</p>
               </div>
               {!a.is_resolved ? (
-                <Button size="sm" variant="outline" onClick={() => handleResolve(a.id)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={`Resolve alert: ${a.title}`}
+                  onClick={() => handleResolve(a.id)}
+                >
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   Resolve
                 </Button>

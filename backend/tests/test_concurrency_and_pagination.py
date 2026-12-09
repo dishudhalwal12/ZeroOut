@@ -1,4 +1,4 @@
-"""Surgical-patch regressions: transfer constraints, state guards, scoping.
+"""Concurrency, state-guard and pagination regressions.
 
 Covers transit+buffer/storage enforcement on direct transfer creation and
 dispatch, procurement 409 state guards, consumption validation, scoped
@@ -14,9 +14,9 @@ from app.core.config import get_settings
 from app.main import _is_production, app
 from app.services import assistant_service
 
-FACILITY_MANAGER = ("manager.a@zeroout.ai", "Facility@1234")  # Facility A (id=1)
-NETWORK_ADMIN = ("network@zeroout.ai", "Network@1234")
-SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "Admin@1234")
+FACILITY_MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")  # Facility A (id=1)
+NETWORK_ADMIN = ("network@zeroout.ai", "ZeroOutNetwork!26")
+SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
 TODAY = date.today()
 
 
@@ -169,7 +169,7 @@ def test_consumption_rejects_zero_quantity_and_missing_inventory(client: TestCli
 
 def test_prediction_status_count_is_facility_scoped(client: TestClient):
     admin = login(client, SYSTEM_ADMIN)
-    run = client.post("/api/predictions/run", headers=admin, json={})
+    run = client.post("/api/predictions/run?sync=true", headers=admin, json={})
     assert run.status_code == 200, run.text
     manager = login(client, FACILITY_MANAGER)
     scoped = client.get("/api/predictions/status", headers=manager)
@@ -192,7 +192,7 @@ def test_production_disables_interactive_docs():
 
 def test_expiry_rows_carry_prediction_demand_source(client: TestClient):
     admin = login(client, SYSTEM_ADMIN)
-    assert client.post("/api/predictions/run", headers=admin, json={}).status_code == 200
+    assert client.post("/api/predictions/run?sync=true", headers=admin, json={}).status_code == 200
     rows = client.get("/api/expiry/at-risk", headers=admin).json()
     assert rows
     assert all(row["demand_source"] == "prediction" for row in rows)
@@ -410,7 +410,7 @@ def test_po_receive_applies_exactly_once(client: TestClient):
 
 def test_bounded_pagination_on_collection_endpoints(client: TestClient):
     admin = login(client, SYSTEM_ADMIN)
-    assert client.post("/api/predictions/run", headers=admin, json={}).status_code == 200
+    assert client.post("/api/predictions/run?sync=true", headers=admin, json={}).status_code == 200
     collections = [
         "/api/suppliers",
         "/api/purchase-orders",

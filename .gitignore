@@ -47,6 +47,15 @@ Thumbs.db
 # Coverage artifacts
 coverage/
 coverage.xml
+backend/coverage.xml
 lcov.info
 frontend/coverage/
 frontend/coverage.xml
+
+# Playwright E2E (browser binaries are installed in CI, never committed)
+node_modules/
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+playwright/.cache/

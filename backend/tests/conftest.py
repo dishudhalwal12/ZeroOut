@@ -14,6 +14,11 @@ _BOOTSTRAP_DIR = tempfile.mkdtemp(prefix="zeroout-bootstrap-")
 os.environ.setdefault(
     "DATABASE_URL", f"sqlite:///{os.path.join(_BOOTSTRAP_DIR, 'bootstrap.db')}"
 )
+# Explicit test-only secret fixture: the app has no hardcoded SECRET_KEY
+# fallback, so the suite supplies its own (>32 chars, high entropy).
+os.environ.setdefault(
+    "SECRET_KEY", "zeroout-test-only-secret-key-0123456789abcdef-XYZ!"
+)
 
 import pytest
 from fastapi.testclient import TestClient
@@ -26,10 +31,10 @@ from app.database.session import get_db
 from app.main import app
 from app.utils.seed import seed_database
 
-FACILITY_MANAGER = ("manager.a@zeroout.ai", "Facility@1234")
-NETWORK_ADMIN = ("network@zeroout.ai", "Network@1234")
-SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "Admin@1234")
-PROCUREMENT_OFFICER = ("procurement@zeroout.ai", "Procure@1234")
+FACILITY_MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")
+NETWORK_ADMIN = ("network@zeroout.ai", "ZeroOutNetwork!26")
+SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
+PROCUREMENT_OFFICER = ("procurement@zeroout.ai", "ZeroOutProcure!26")
 
 
 @pytest.fixture(scope="module")

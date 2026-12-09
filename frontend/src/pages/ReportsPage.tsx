@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Download } from 'lucide-react';
 import {
   Bar,
@@ -10,6 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api, getErrorMessage } from '../services/api';
+import { useQueryResource } from '../hooks/useQueryResource';
 import { AccessibleChart, Button, Card, ErrorBanner, LoadingSpinner, StatCard } from '../components/UI';
 
 interface ReportSummary {
@@ -23,17 +24,15 @@ interface ReportSummary {
 }
 
 export const ReportsPage: React.FC = () => {
-  const [summary, setSummary] = useState<ReportSummary | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
 
-  useEffect(() => {
-    api
-      .get('/api/reports/summary')
-      .then((res) => setSummary(res.data))
-      .catch((err) => setError(getErrorMessage(err)))
-      .finally(() => setLoading(false));
-  }, []);
+  const summaryQuery = useQueryResource<ReportSummary>(
+    ['reports-summary'],
+    async (signal) => (await api.get('/api/reports/summary', { signal })).data,
+  );
+  const summary = summaryQuery.data ?? null;
+  const loading = summaryQuery.isLoading;
 
   const handleDownloadCsv = async () => {
     try {
@@ -68,13 +67,19 @@ export const ReportsPage: React.FC = () => {
             Executive supply-chain impact metrics, expiry wastage exposure, and CSV intelligence export
           </p>
         </div>
-        <Button onClick={handleDownloadCsv}>
+        <Button onClick={handleDownloadCsv} aria-label="Export predictions CSV report">
           <Download className="w-4 h-4" />
           Export Predictions CSV
         </Button>
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {summaryQuery.isError && !error && !queryErrorDismissed && (
+        <ErrorBanner
+          message={getErrorMessage(summaryQuery.error)}
+          onDismiss={() => setQueryErrorDismissed(true)}
+        />
+      )}
 
       {summary && (
         <>

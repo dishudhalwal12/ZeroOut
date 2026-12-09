@@ -1,4 +1,4 @@
-"""Coverage-lift tests for previously untested endpoint branches.
+"""Domain-integrity tests for endpoint branches and guards.
 
 Exercises procurement reject/supplier/PO-list paths, transfer proposal guards
 and reject flow, transfer receipt into a destination with no inventory row,
@@ -13,10 +13,10 @@ from fastapi.testclient import TestClient
 
 from app.services.assistant_service import _deterministic_answer, supply_chain_action
 
-FACILITY_MANAGER = ("manager.a@zeroout.ai", "Facility@1234")  # Facility A (id=1)
-NETWORK_ADMIN = ("network@zeroout.ai", "Network@1234")
-SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "Admin@1234")
-PROCUREMENT_OFFICER = ("procurement@zeroout.ai", "Procure@1234")
+FACILITY_MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")  # Facility A (id=1)
+NETWORK_ADMIN = ("network@zeroout.ai", "ZeroOutNetwork!26")
+SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
+PROCUREMENT_OFFICER = ("procurement@zeroout.ai", "ZeroOutProcure!26")
 
 TODAY = date.today()
 
@@ -40,7 +40,7 @@ def _find_missing_pair(client, headers):
 
 def test_procurement_reject_and_missing_recommendation(client: TestClient):
     admin = login(client, NETWORK_ADMIN)
-    client.post("/api/predictions/run", headers=admin, json={})
+    client.post("/api/predictions/run?sync=true", headers=admin, json={})
     analyzed = client.post(
         "/api/procurement/analyze", headers=admin, json={"planning_period_days": 30}
     )
@@ -267,7 +267,7 @@ def test_user_register_update_and_duplicate_guards(client: TestClient):
     payload = {
         "full_name": "Coverage User",
         "email": "coverage-user@zeroout.ai",
-        "password": "Facility@1234",
+        "password": "ZeroOutFacility!26",
         "role": "Facility Manager",
         "facility_id": 1,
     }

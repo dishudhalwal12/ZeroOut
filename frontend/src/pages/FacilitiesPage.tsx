@@ -293,7 +293,7 @@ export const FacilitiesPage: React.FC = () => {
                 {user?.role === 'System Administrator' && (
                   <button
                     onClick={() => setDeleteTarget(f)}
-                    className="rounded text-red-600 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+                    className="rounded text-red-600 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
                     title="Delete facility"
                     aria-label={`Delete facility ${f.facility_name}`}
                   >

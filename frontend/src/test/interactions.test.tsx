@@ -1,3 +1,4 @@
+import { mockApiResponse } from './factories';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import axios from 'axios';
@@ -27,7 +28,6 @@ function setSession(role = 'System Administrator') {
       is_active: true,
     })
   );
-  window.localStorage.setItem('zeroout_token', 'test-token');
 }
 
 async function renderPage(page: React.ReactElement) {
@@ -67,9 +67,9 @@ describe('FacilitiesPage interactions', () => {
   });
 
   it('creates a facility, filters by search, and deletes via confirm dialog', async () => {
-    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: FACILITY_A } as never);
-    const deleteSpy = vi.spyOn(api, 'delete').mockResolvedValue({ data: {} } as never);
-    vi.spyOn(api, 'get').mockResolvedValue({ data: [FACILITY_A, FACILITY_B] } as never);
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse(FACILITY_A));
+    const deleteSpy = vi.spyOn(api, 'delete').mockResolvedValue(mockApiResponse({}));
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse([FACILITY_A, FACILITY_B]));
 
     await renderPage(<FacilitiesPage />);
     await waitFor(() =>
@@ -99,7 +99,7 @@ describe('FacilitiesPage interactions', () => {
 
   it('shows an error banner when facility creation fails', async () => {
     vi.spyOn(api, 'post').mockRejectedValue(new Error('Facility code already exists'));
-    vi.spyOn(api, 'get').mockResolvedValue({ data: [] } as never);
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse([]));
     await renderPage(<FacilitiesPage />);
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /add facility/i }));
@@ -133,9 +133,9 @@ describe('MedicinesPage interactions', () => {
   });
 
   it('creates a medicine, searches, and deletes via confirm dialog', async () => {
-    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: MED_X } as never);
-    const deleteSpy = vi.spyOn(api, 'delete').mockResolvedValue({ data: {} } as never);
-    vi.spyOn(api, 'get').mockResolvedValue({ data: [MED_X] } as never);
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse(MED_X));
+    const deleteSpy = vi.spyOn(api, 'delete').mockResolvedValue(mockApiResponse({}));
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse([MED_X]));
 
     await renderPage(<MedicinesPage />);
     await waitFor(() => expect(screen.getByText('Ceftriaxone Sodium')).toBeInTheDocument());
@@ -180,8 +180,8 @@ describe('InventoryPage interactions', () => {
   });
 
   it('edits total quantity and saves, with cancel path', async () => {
-    const putSpy = vi.spyOn(api, 'put').mockResolvedValue({ data: ROW } as never);
-    vi.spyOn(api, 'get').mockResolvedValue({ data: [ROW] } as never);
+    const putSpy = vi.spyOn(api, 'put').mockResolvedValue(mockApiResponse(ROW));
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse([ROW]));
 
     await renderPage(<InventoryPage />);
     await waitFor(() => expect(screen.getByText('Medicine X')).toBeInTheDocument());
@@ -230,8 +230,7 @@ describe('PredictionsPage interactions', () => {
   it('runs analysis, compares models, closes dialog, and filters by risk', async () => {
     const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url.includes('/compare')) {
-        return {
-          data: {
+        return mockApiResponse({
             prediction_id: 5,
             selected_model: 'Random Forest Regressor',
             history_days: 90,
@@ -240,12 +239,17 @@ describe('PredictionsPage interactions', () => {
               { model: 'Moving Average (Baseline)', mae: 0.9, rmse: 1.2 },
               { model: 'Random Forest Regressor', mae: 0.4, rmse: 0.7 },
             ],
-          },
-        } as never;
+            demand_low: 1.5,
+            demand_high: 3.5,
+            model_feature_importances: { rolling_7d_mean: 0.6, lag_1: 0.4 },
+          });
       }
-      return { data: [PRED] } as never;
+      if (url.includes('/predictions/status')) {
+        return mockApiResponse({ status: 'completed', is_running: false, job_id: 'job-1' });
+      }
+      return mockApiResponse([PRED, { ...PRED, id: 6, medicine_id: 2, medicine_name: 'Medicine Y' }]);
     });
-    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: [PRED, { ...PRED, id: 6, medicine_id: 2, medicine_name: 'Medicine Y' }] } as never);
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({ job_id: 'job-1', status: 'running' }));
 
     await renderPage(<PredictionsPage />);
     await waitFor(() => expect(screen.getByText('Medicine X')).toBeInTheDocument());
@@ -264,7 +268,7 @@ describe('PredictionsPage interactions', () => {
 
     fireEvent.change(screen.getByLabelText('Filter by risk level'), { target: { value: 'Critical' } });
     await waitFor(() =>
-      expect(getSpy).toHaveBeenCalledWith(expect.stringContaining('risk_level=Critical'))
+      expect(getSpy).toHaveBeenCalledWith(expect.stringContaining('risk_level=Critical'), expect.anything())
     );
   });
 });
@@ -304,19 +308,19 @@ describe('ProcurementPage interactions', () => {
 
   it('approves, rejects, creates PO, receives PO, and runs analysis', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
-      if (url.includes('/procurement/recommendations')) return { data: [PENDING_REC, APPROVED_REC] } as never;
-      if (url.includes('/purchase-orders')) return { data: [PO] } as never;
+      if (url.includes('/procurement/recommendations')) return mockApiResponse([PENDING_REC, APPROVED_REC]);
+      if (url.includes('/purchase-orders')) return mockApiResponse([PO]);
       if (url.includes('/suppliers')) {
-        return { data: [{ id: 1, supplier_name: 'Bharat BioPharma', average_lead_time_days: 5 }] } as never;
+        return mockApiResponse([{ id: 1, supplier_name: 'Bharat BioPharma', average_lead_time_days: 5 }]);
       }
-      return { data: [] } as never;
+      return mockApiResponse([]);
     });
     const postSpy = vi.spyOn(api, 'post').mockImplementation(async (url: string) => {
-      if (url.includes('/procurement/analyze')) return { data: [PENDING_REC] } as never;
+      if (url.includes('/procurement/analyze')) return mockApiResponse([PENDING_REC]);
       if (url.includes('/approve') || url.includes('/reject')) {
-        return { data: { ...PENDING_REC, status: 'approved' } } as never;
+        return mockApiResponse({ ...PENDING_REC, status: 'approved' });
       }
-      return { data: {} } as never;
+      return mockApiResponse({});
     });
 
     await renderPage(<ProcurementPage />);
@@ -356,8 +360,8 @@ describe('TransfersPage interactions', () => {
       { id: 2, source_facility_name: 'Facility B', destination_facility_name: 'Facility A', medicine_name: 'Medicine X', batch_number: 'B2', quantity: 10, transportation_time_days: 0.5, status: 'approved', created_at: '2026-12-05T00:00:00Z' },
       { id: 3, source_facility_name: 'Facility B', destination_facility_name: 'Facility A', medicine_name: 'Medicine X', batch_number: 'B3', quantity: 10, transportation_time_days: 0.5, status: 'in_transit', created_at: '2026-12-05T00:00:00Z' },
     ];
-    vi.spyOn(api, 'get').mockResolvedValue({ data: rows } as never);
-    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never);
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse(rows));
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({}));
 
     await renderPage(<TransfersPage />);
     await waitFor(() => expect(screen.getByText(/Batch: B1/)).toBeInTheDocument());
@@ -391,28 +395,26 @@ describe('UsersPage, AlertsPage and SettingsPage interactions', () => {
   });
 
   it('creates a user through the form', async () => {
-    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never);
-    vi.spyOn(api, 'get').mockResolvedValue({
-      data: [{ id: 2, full_name: 'Existing User', email: 'exist@zeroout.ai', role: 'Facility Manager', facility_id: 1, is_active: true }],
-    } as never);
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({}));
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse([{ id: 2, full_name: 'Existing User', email: 'exist@zeroout.ai', role: 'Facility Manager', facility_id: 1, is_active: true }]));
     await renderPage(<UsersPage />);
     await waitFor(() => expect(screen.getByText('Existing User')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /add user/i }));
     fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'New Person' } });
     fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'new@zeroout.ai' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Facility@1234' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'ZeroOutFacility!26' } });
     fireEvent.click(screen.getByRole('button', { name: /create user/i }));
     await waitFor(() => expect(screen.getByText(/Created user new@zeroout\.ai\./i)).toBeInTheDocument());
     expect(postSpy).toHaveBeenCalledWith('/api/auth/register', expect.objectContaining({ email: 'new@zeroout.ai' }));
   });
 
   it('resolves an alert from the alerts page', async () => {
-    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: {} } as never);
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({}));
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url.includes('/api/alerts')) {
-        return { data: [{ id: 9, severity: 'critical', title: 'Critical Stockout Risk: Medicine X at FAC-A', message: 'Low stock', is_resolved: false }] } as never;
+        return mockApiResponse([{ id: 9, severity: 'critical', title: 'Critical Stockout Risk: Medicine X at FAC-A', message: 'Low stock', is_resolved: false }]);
       }
-      return { data: [{ id: 1, action: 'USER_LOGIN', entity_type: 'user', description: 'User logged in', timestamp: '2026-12-09T00:00:00Z' }] } as never;
+      return mockApiResponse([{ id: 1, action: 'USER_LOGIN', entity_type: 'user', description: 'User logged in', timestamp: '2026-12-09T00:00:00Z' }]);
     });
     await renderPage(<AlertsPage />);
     await waitFor(() => expect(screen.getByText(/Critical Stockout Risk/i)).toBeInTheDocument());
@@ -421,8 +423,8 @@ describe('UsersPage, AlertsPage and SettingsPage interactions', () => {
   });
 
   it('resets demo data from settings after confirmation', async () => {
-    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: { stats: {} } } as never);
-    vi.spyOn(api, 'get').mockResolvedValue({ data: [] } as never);
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({ stats: {} }));
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse([]));
     await renderPage(<SettingsPage />);
     await waitFor(() => expect(screen.getByText('Demo Dataset Reset')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /reset simulated demo data/i }));
@@ -463,39 +465,36 @@ describe('services/api interceptors and error normalisation', () => {
     vi.restoreAllMocks();
   });
 
-  it('attaches the bearer token via the request interceptor', async () => {
-    window.localStorage.setItem('zeroout_token', 'tok-123');
-    const handlers = (api.interceptors.request as unknown as { handlers: { fulfilled: (c: unknown) => unknown }[] }).handlers;
-    const config = { headers: {} as Record<string, string> };
-    const result = (await handlers[0].fulfilled(config)) as { headers: Record<string, string> };
-    expect(result.headers.Authorization).toBe('Bearer tok-123');
-
-    window.localStorage.removeItem('zeroout_token');
-    const bare = await handlers[0].fulfilled({ headers: {} }) as { headers: Record<string, string> };
-    expect(bare.headers.Authorization).toBeUndefined();
+  it('sends httpOnly session cookies via withCredentials, never a stored bearer token', async () => {
+    expect(api.defaults.withCredentials).toBe(true);
+    const handlers = (api.interceptors.request as unknown as { handlers: unknown[] }).handlers;
+    expect(handlers).toHaveLength(0);
   });
 
-  it('clears the session on a 401 response interceptor rejection', async () => {
-    window.localStorage.setItem('zeroout_token', 'tok-123');
-    window.localStorage.setItem('zeroout_user', '{"id":1}');
+  it('redirects to /login when a 401 cannot be refreshed', async () => {
     const err = new axios.AxiosError('Unauthorized');
-    const withStatus = err as unknown as { response: { status: number; data: unknown } };
+    const withStatus = err as unknown as {
+      response: { status: number; data: unknown };
+      config: { url: string };
+    };
     withStatus.response = { status: 401, data: { detail: 'expired' } };
+    withStatus.config = { url: '/api/predictions' };
+    vi.spyOn(axios, 'post').mockRejectedValue(new Error('refresh failed'));
     const handlers = (api.interceptors.response as unknown as { handlers: { rejected: (e: unknown) => Promise<never> }[] }).handlers;
     // Stub navigation so the interceptor's redirect to /login does not trip
     // jsdom's not-implemented navigation path (stderr noise).
+    const stubLocation = { href: 'http://localhost/dashboard', pathname: '/dashboard' };
     const originalLocation = window.location;
     Object.defineProperty(window, 'location', {
       configurable: true,
-      value: { href: 'http://localhost/dashboard', pathname: '/dashboard' },
+      value: stubLocation,
     });
     try {
       await expect(handlers[0].rejected(err)).rejects.toBe(err);
     } finally {
       Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
     }
-    expect(window.localStorage.getItem('zeroout_token')).toBeNull();
-    expect(window.localStorage.getItem('zeroout_user')).toBeNull();
+    expect(stubLocation.href).toBe('/login');
   });
 
   it('normalises axios, pydantic-array, plain Error, and unknown failures', async () => {
@@ -530,11 +529,9 @@ describe('AuthContext session bootstrap', () => {
     vi.restoreAllMocks();
   });
 
-  it('loads the current user when only a token is stored', async () => {
-    window.localStorage.setItem('zeroout_token', 'tok-xyz');
-    vi.spyOn(api, 'get').mockResolvedValue({
-      data: { id: 3, full_name: 'Fetched User', email: 'fetched@zeroout.ai', role: 'Network Administrator', facility_id: null, is_active: true },
-    } as never);
+  it('loads the current user from the session cookie when no profile is cached', async () => {
+    document.cookie = 'zeroout_session=1';
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ id: 3, full_name: 'Fetched User', email: 'fetched@zeroout.ai', role: 'Network Administrator', facility_id: null, is_active: true }));
     render(
       <AuthProvider>
         <Probe />
@@ -544,7 +541,6 @@ describe('AuthContext session bootstrap', () => {
   });
 
   it('clears a stale token when /api/auth/me fails', async () => {
-    window.localStorage.setItem('zeroout_token', 'stale-tok');
     vi.spyOn(api, 'get').mockRejectedValue(new Error('401'));
     render(
       <AuthProvider>
@@ -552,11 +548,12 @@ describe('AuthContext session bootstrap', () => {
       </AuthProvider>
     );
     await waitFor(() => expect(screen.getByText('anonymous')).toBeInTheDocument());
-    expect(window.localStorage.getItem('zeroout_token')).toBeNull();
+    expect(window.localStorage.getItem('zeroout_user')).toBeNull();
   });
 
   it('logs out by clearing stored session state', async () => {
     setSession();
+    vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({ detail: 'Logged out' }));
     const LogoutProbe: React.FC = () => {
       const { user, logout } = useAuth();
       return (
@@ -574,6 +571,6 @@ describe('AuthContext session bootstrap', () => {
     expect(screen.getByText('admin@zeroout.ai')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /log out probe/i }));
     await waitFor(() => expect(screen.getByText('anonymous')).toBeInTheDocument());
-    expect(window.localStorage.getItem('zeroout_token')).toBeNull();
+    expect(window.localStorage.getItem('zeroout_user')).toBeNull();
   });
 });

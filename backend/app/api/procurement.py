@@ -1,5 +1,5 @@
 from datetime import date, timedelta
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
@@ -43,8 +43,8 @@ router = APIRouter(tags=["Procurement & Suppliers"])
 def _serialize_proc_rec(
     r: Recommendation,
     lead_time: int,
-    fac_map: dict,
-    med_map: dict,
+    fac_map: Dict[int, Facility],
+    med_map: Dict[int, Medicine],
 ) -> ProcurementRecommendationOut:
     fac = fac_map.get(r.facility_id)
     med = med_map.get(r.medicine_id)

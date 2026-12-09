@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Dict, List, Optional
 
 
 @dataclass
@@ -15,9 +14,15 @@ class StockoutResult:
     average_daily_demand: float
     days_of_stock: float
     reorder_point: float
-    predicted_stockout_date: Optional[date]
+    predicted_stockout_date: date | None
     risk_level: str
     contributing_factors: str
+    demand_low: float = 0.0
+    demand_high: float = 0.0
+    dos_low: float = 0.0
+    dos_high: float = 0.0
+    stockout_date_earliest: date | None = None
+    stockout_date_latest: date | None = None
 
 
 def calculate_days_of_stock(usable_stock: int, average_daily_demand: float) -> float:
@@ -72,15 +77,15 @@ def project_stockout_date(
     usable_stock: int,
     average_daily_demand: float,
     ref_date: date,
-    incoming_orders: Optional[List[IncomingStock]] = None,
+    incoming_orders: list[IncomingStock] | None = None,
     horizon_days: int = 180,
-) -> Optional[date]:
+) -> date | None:
     if average_daily_demand <= 0:
         return None
     if usable_stock <= 0:
         return ref_date
 
-    incoming_by_date: Dict[date, int] = {}
+    incoming_by_date: dict[date, int] = {}
     for order in incoming_orders or []:
         if order.quantity > 0 and order.delivery_date >= ref_date:
             incoming_by_date[order.delivery_date] = (
@@ -107,9 +112,20 @@ def evaluate_stockout(
     safety_stock: int,
     ref_date: date,
     criticality: str = "Essential",
-    incoming_orders: Optional[List[IncomingStock]] = None,
+    incoming_orders: list[IncomingStock] | None = None,
+    demand_low: float | None = None,
+    demand_high: float | None = None,
 ) -> StockoutResult:
+    # Uncertainty propagation: demand_high (pessimistic) -> earliest stockout
+    # and lowest DOS; demand_low (optimistic) -> latest stockout / highest DOS.
+    eff_low = max(0.0, demand_low) if demand_low is not None else max(0.0, average_daily_demand)
+    eff_high = max(eff_low, demand_high) if demand_high is not None else max(0.0, average_daily_demand)
+    if eff_high < eff_low:  # defensive: inverted band input
+        eff_low, eff_high = eff_high, eff_low
+
     dos = calculate_days_of_stock(usable_stock, average_daily_demand)
+    dos_low = calculate_days_of_stock(usable_stock, eff_high)
+    dos_high = calculate_days_of_stock(usable_stock, eff_low)
     rop = calculate_reorder_point(average_daily_demand, lead_time_days, safety_stock)
     risk = classify_stockout_risk(
         usable_stock=usable_stock,
@@ -123,6 +139,18 @@ def evaluate_stockout(
     stockout_date = project_stockout_date(
         usable_stock=usable_stock,
         average_daily_demand=average_daily_demand,
+        ref_date=ref_date,
+        incoming_orders=incoming_orders,
+    )
+    earliest = project_stockout_date(
+        usable_stock=usable_stock,
+        average_daily_demand=eff_high,
+        ref_date=ref_date,
+        incoming_orders=incoming_orders,
+    )
+    latest = project_stockout_date(
+        usable_stock=usable_stock,
+        average_daily_demand=eff_low,
         ref_date=ref_date,
         incoming_orders=incoming_orders,
     )
@@ -140,6 +168,10 @@ def evaluate_stockout(
     if incoming_orders:
         total_in = sum(o.quantity for o in incoming_orders)
         factors.append(f"Confirmed incoming POs: +{total_in} units")
+    if eff_high > eff_low:
+        factors.append(
+            f"Uncertainty band: demand {eff_low:.2f}-{eff_high:.2f}/day, DOS {dos_low:.1f}-{dos_high:.1f} days"
+        )
     if criticality == "Critical":
         factors.append("Medicine criticality: Critical")
     if not factors:
@@ -153,4 +185,10 @@ def evaluate_stockout(
         predicted_stockout_date=stockout_date,
         risk_level=risk,
         contributing_factors="; ".join(factors),
+        demand_low=round(eff_low, 2),
+        demand_high=round(eff_high, 2),
+        dos_low=dos_low,
+        dos_high=dos_high,
+        stockout_date_earliest=earliest,
+        stockout_date_latest=latest,
     )

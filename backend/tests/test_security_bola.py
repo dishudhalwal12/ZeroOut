@@ -1,4 +1,4 @@
-"""Regression tests for the final security/correctness patch.
+"""Security regression tests: object-level authorization and fail-closed scoping.
 
 Covers object-level authorization (BOLA) denials, fail-closed scoping for
 facility-less managers, mocked Gemini HTTP success/failure, day-0 incoming
@@ -18,10 +18,10 @@ from app.main import validate_production_secret
 from app.services import assistant_service, intelligence_service
 from app.services.prediction_worker import PredictionBackgroundWorker
 
-FACILITY_MANAGER = ("manager.a@zeroout.ai", "Facility@1234")  # Facility A (id=1)
-NETWORK_ADMIN = ("network@zeroout.ai", "Network@1234")
-SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "Admin@1234")
-PROCUREMENT_OFFICER = ("procurement@zeroout.ai", "Procure@1234")
+FACILITY_MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")  # Facility A (id=1)
+NETWORK_ADMIN = ("network@zeroout.ai", "ZeroOutNetwork!26")
+SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
+PROCUREMENT_OFFICER = ("procurement@zeroout.ai", "ZeroOutProcure!26")
 
 REF = date(2026, 1, 15)
 
@@ -34,7 +34,7 @@ def login(client, credentials):
 
 
 def _run_predictions(client, headers):
-    response = client.post("/api/predictions/run", headers=headers, json={})
+    response = client.post("/api/predictions/run?sync=true", headers=headers, json={})
     assert response.status_code == 200, response.text
 
 
@@ -145,13 +145,13 @@ def test_facility_less_manager_fails_closed(client: TestClient):
         json={
             "full_name": "No Facility Manager",
             "email": "nofacility@zeroout.ai",
-            "password": "Facility@1234",
+            "password": "ZeroOutFacility!26",
             "role": "Facility Manager",
             "facility_id": None,
         },
     )
     assert created.status_code == 201, created.text
-    orphan = login(client, ("nofacility@zeroout.ai", "Facility@1234"))
+    orphan = login(client, ("nofacility@zeroout.ai", "ZeroOutFacility!26"))
     # Scoped reads fail closed with 403 instead of leaking network data...
     assert client.get("/api/dashboard/summary", headers=orphan).status_code == 403
     # ...and facility listing returns an empty result.
@@ -166,7 +166,7 @@ def test_register_rejects_unknown_facility(client: TestClient):
         json={
             "full_name": "Bad Facility User",
             "email": "badfac@zeroout.ai",
-            "password": "Facility@1234",
+            "password": "ZeroOutFacility!26",
             "role": "Facility Manager",
             "facility_id": 9999,
         },

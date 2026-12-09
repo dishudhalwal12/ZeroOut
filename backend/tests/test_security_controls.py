@@ -14,9 +14,9 @@ from app.core.security import limiter
 from app.database.session import get_db
 from app.main import app
 
-FACILITY_MANAGER = ("manager.a@zeroout.ai", "Facility@1234")
-NETWORK_ADMIN = ("network@zeroout.ai", "Network@1234")
-SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "Admin@1234")
+FACILITY_MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")
+NETWORK_ADMIN = ("network@zeroout.ai", "ZeroOutNetwork!26")
+SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
 
 
 def login(client, credentials):
@@ -141,6 +141,7 @@ def test_cross_facility_transfer_is_forbidden(client: TestClient):
 
 
 def test_transfer_requires_authentication(client: TestClient):
+    client.cookies.clear()
     response = client.post("/api/transfers", json={})
     assert response.status_code == 401
 

@@ -7,11 +7,12 @@ from typing import Optional
 
 from app.core.permissions import verify_facility_access
 from app.models import Facility, Inventory, Medicine, MedicineBatch, Transfer, User
-from app.services.intelligence_service import get_usable_stock, invalidate_expiry_cache
+from app.services._common import get_usable_stock
+from app.services.expiry_service import invalidate_expiry_cache
 from app.utils.audit import log_audit
 
 
-def _validate_batch_transferable(batch, medicine, transportation_time_days: float, ref_date: date) -> None:
+def _validate_batch_transferable(batch: MedicineBatch, medicine: Optional[Medicine], transportation_time_days: float, ref_date: date) -> None:
     """Enforce the solver's expiry/storage rules on the manual transfer path too.
 
     A batch may only move when it survives transit plus a 7-day usage buffer and
@@ -84,6 +85,8 @@ def create_transfer_proposal(
         )
 
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
+    if med is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicine not found")
     _validate_batch_transferable(batch, med, transportation_time_days, ref_date)
     usable = get_usable_stock(db, source_inv, ref_date)
     if usable - quantity < med.minimum_safety_stock:
@@ -159,6 +162,8 @@ def approve_transfer(db: Session, transfer_id: int, approver_id: int) -> Transfe
             detail="Insufficient batch quantity for approval",
         )
     med = db.query(Medicine).filter(Medicine.id == transfer.medicine_id).first()
+    if med is None or source_inv is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicine or source inventory not found")
     usable = get_usable_stock(db, source_inv, date.today())
     if usable - transfer.quantity < med.minimum_safety_stock:
         raise HTTPException(

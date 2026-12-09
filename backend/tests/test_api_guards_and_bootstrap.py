@@ -1,4 +1,4 @@
-"""Coverage-lift regressions for the final evaluation fixes.
+"""API guard and bootstrap regression tests.
 
 Covers the scoped /api/predictions/status last_count, the real get_db()
 generator lifecycle, settings URL/host parsing, auth failure branches,
@@ -16,9 +16,9 @@ from app.core.security import create_access_token, decode_access_token, verify_p
 from app.database.session import get_db
 from app.ml.forecasting import _build_lag_features, forecast_daily_demand
 
-FACILITY_MANAGER = ("manager.a@zeroout.ai", "Facility@1234")  # Facility A (id=1)
-NETWORK_ADMIN = ("network@zeroout.ai", "Network@1234")
-SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "Admin@1234")
+FACILITY_MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")  # Facility A (id=1)
+NETWORK_ADMIN = ("network@zeroout.ai", "ZeroOutNetwork!26")
+SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
 
 
 def login(client, credentials):
@@ -30,7 +30,7 @@ def login(client, credentials):
 
 def test_prediction_status_last_count_is_facility_scoped(client: TestClient):
     admin = login(client, SYSTEM_ADMIN)
-    run = client.post("/api/predictions/run", headers=admin, json={})
+    run = client.post("/api/predictions/run?sync=true", headers=admin, json={})
     assert run.status_code == 200, run.text
 
     manager = login(client, FACILITY_MANAGER)
@@ -183,7 +183,7 @@ def test_medicine_error_branches(client: TestClient):
 
 
 def test_reports_summary_and_export_are_facility_scoped(client: TestClient):
-    client.post("/api/predictions/run", headers=login(client, SYSTEM_ADMIN), json={})
+    client.post("/api/predictions/run?sync=true", headers=login(client, SYSTEM_ADMIN), json={})
     manager = login(client, FACILITY_MANAGER)
 
     summary = client.get("/api/reports/summary", headers=manager)

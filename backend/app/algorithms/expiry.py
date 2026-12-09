@@ -1,6 +1,13 @@
 from dataclasses import dataclass
 from datetime import date
-from typing import List
+from typing import List, TypedDict
+
+
+class BatchInput(TypedDict):
+    id: int
+    batch_number: str
+    quantity: int
+    expiry_date: date
 
 
 @dataclass
@@ -96,7 +103,7 @@ def classify_expiry_category(expiry_date: date, ref_date: date) -> str:
 
 
 def analyze_fefo_batches(
-    batches: List[dict],
+    batches: List[BatchInput],
     daily_demand: float,
     ref_date: date,
 ) -> List[BatchExpiryStatus]:

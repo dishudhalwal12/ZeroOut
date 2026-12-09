@@ -36,10 +36,12 @@ across a facility's batches, which prevents over-allocation when batch metadata 
 inconsistent.
 
 ### Solver resilience
-If CBC is unavailable, returns `None`, or returns anything other than
-`OPTIMAL`/`FEASIBLE` (e.g. `INFEASIBLE`), the engine falls back to a deterministic
-**FEFO-then-distance** greedy plan. The API therefore never returns an empty proposal
-list merely because the solver failed.
+The CBC solver is hard-bounded: `solver.SetTimeLimit(5000)` (5 s) plus an explicit
+`MAX_SOLVER_EDGES = 2000` guard — instances with more candidate edges skip OR-Tools
+entirely. If CBC is unavailable, returns `None`, times out, or returns anything other
+than `OPTIMAL`/`FEASIBLE` (e.g. `INFEASIBLE`), the engine falls back to a deterministic
+**FEFO-then-distance** greedy plan. Oversized instances therefore still produce a plan
+instead of stalling a request (proof: `tests/test_forecast_uncertainty.py::test_oversized_instance_falls_back_to_fefo_allocator`).
 
 Proof: `tests/test_algorithm_edge_cases.py::test_redistribution_fallback_when_ortools_reports_infeasible`
 and `::test_redistribution_fallback_when_ortools_unavailable`.
@@ -50,9 +52,15 @@ Forest, Gradient Boosting) using a chronological 80/20 holdout. Measured cost pe
 facility-medicine pair with 60 days of history:
 
 ```
-python -c "…forecast_daily_demand(series)…"   →   3.95 ms / pair (measured, final run)
-extrapolated for the seeded 356 inventory pairs →   ≈ 1.41 s
+60-day series, RF(50 trees)/GB(50) cold, cache cleared   →   17.74 ms / pair (measured, final run)
+extrapolated worst case for the seeded 356 pairs          →   ≈ 6.32 s (background worker)
+repeat with unchanged history (SHA-256 cache hit)          →   ~0 ms (no retraining)
 ```
+
+Forecasts are cached by a SHA-256 hash of `(facility_id, medicine_id, consumption_series)`
+(`ml/forecasting.py::forecast_cache_key`), so unchanged histories never redundantly
+retrain RF+GB. `POST /api/predictions/run` dispatches asynchronously (202 + `job_id`,
+polled via `GET /api/predictions/status`); `?sync=true` keeps the legacy synchronous path.
 
 Forecasting runs in a bounded background worker at startup
 (`services/prediction_worker.py`) so the first HTTP request is never blocked by model
@@ -62,31 +70,33 @@ training.
 
 | Pattern | Implementation |
 |---|---|
-| N+1 elimination | Bulk maps in `intelligence_service.py` (`get_usable_stock_map`, one grouped aggregate query) and `utils/queries.py` (facility/medicine maps) |
+| N+1 elimination | Bulk maps in `services/_common.py` (`get_usable_stock_map`, one grouped aggregate query) and `utils/queries.py` (facility/medicine maps) |
 | Eager loading | `joinedload` on every relationship serialized in a list response |
 | Aggregate SQL | `func.sum` / `func.count` / `case()` instead of Python-side aggregation for dashboard KPIs |
-| Expiry projection cache | 10-second in-memory TTL keyed by `facility_id`, invalidated **explicitly** on batch/inventory CRUD, every transfer step, PO receipt, `run_predictions` (demand inputs changed), facility/medicine update-or-delete, and demo reseed |
+| Expiry projection cache | **Version-keyed** in-memory cache keyed by `(facility_scope, data_version)` (no wall-clock TTL); `data_version` increments atomically under a lock on invalidation from batch/inventory CRUD, every transfer step, PO receipt, `run_predictions` (demand inputs changed), facility/medicine update-or-delete, and demo reseed (`services/expiry_service.py`) |
 | Bounded list endpoints | `GET /api/batches`, `/api/inventory`, `/api/transfers`, `/api/procurement/recommendations`, `/api/redistribution/recommendations`, `/api/suppliers`, `/api/purchase-orders`, `/api/users`, `/api/medicines` and `/api/facilities` accept `limit` (default 200, max 1000) + `offset` (default 0); `GET /api/predictions` accepts `limit` (default 500, max 2000) + `offset` (default 0); the UI requests `?limit=1000` where completeness matters |
 | Dashboard aggregates | Summary KPIs use grouped `GROUP BY` queries (risk level, recommendation type/status, transfer status) instead of sequential single-status `COUNT(*)` queries (`dashboard.py`) |
 
 ### Expiry overview caching
 
 ```
-backend/app/services/intelligence_service.py
-  EXPIRY_CACHE_TTL_SECONDS = 10.0
-  _expiry_overview_cache: Dict[Optional[int], Tuple[float, Dict]]
-  invalidate_expiry_cache()
+backend/app/services/expiry_service.py
+  _expiry_overview_cache: Dict[Tuple[Optional[int], int], ExpiryOverviewPayload]
+  bump_data_version() / get_data_version()   # atomic, lock-guarded
+  invalidate_expiry_cache()                  # bumps version + drops stale entries
 ```
 
 `get_expiry_overview()` joins all batches with `joinedload` twice (facility + medicine);
 on a dashboard that loads summary, risk distribution, and activity in parallel this is
-the heaviest read. The TTL cache removes that repeat cost while explicit invalidation
+the heaviest read. The version-keyed cache removes that repeat cost while atomic version bumps on every mutation keep correctness
 keeps correctness on every write path that can change batches, quantities, names, or the
 demand map:
 
 Proof: `tests/test_api_features.py::test_batch_create_update_delete_invalidates_expiry_cache`
-(batch CRUD) and `tests/test_patch_regressions.py::test_expiry_cache_invalidated_by_po_receive_and_prediction_run`
-(PO receipt increments `total_batches` immediately; a prediction run empties the cache).
+(batch CRUD), `tests/test_security_bola.py::test_expiry_cache_invalidated_by_po_receive_and_prediction_run`
+(PO receipt increments `total_batches` immediately; a prediction run empties the cache), and
+`tests/test_forecast_uncertainty.py::test_expiry_cache_is_version_keyed` (cache keys carry the
+current `data_version`; invalidation increments it atomically).
 
 ## 3. Frontend Bundle & Rendering
 
@@ -100,28 +110,29 @@ initial shell ships only the layout, auth context, UI primitives and login page.
 | Chunk | Raw | Gzip (Vite build output, final run) |
 |---|---|---|
 | `charts` (Recharts) | 446.80 kB | 118.43 kB |
-| `index` (app shell + shared, incl. ErrorBoundary) | 208.24 kB | 68.51 kB |
+| `index` (app shell + shared, incl. ErrorBoundary + TanStack Query) | 242.95 kB | 78.58 kB |
 | `react-vendor` | 180.16 kB | 59.37 kB |
 | `icons` (lucide, tree-shaken) | 11.08 kB | 4.05 kB |
-| `index` CSS | 22.96 kB | 4.94 kB |
-| per-page chunks (15) | 2.12 – 9.68 kB | 0.92 – 3.11 kB |
-| **Total JS (19 chunks, gzip)** | | **280.42 kB** (sum of Vite’s per-chunk gzip figures) |
+| `index` CSS | 23.38 kB | 5.04 kB |
+| per-page chunks (14 lazy pages + icons) | 2.16 – 11.08 kB | 0.94 – 4.05 kB |
+| **Total JS (19 chunks)** | | **291,883 bytes gzip** (measured with `gzip -c` over `dist/assets/*.js` on the final build; ≈285.0 KiB) |
 
 Recharts is isolated in its own chunk and is only downloaded by the three pages that
 render charts (Dashboard, Reports, Facilities).
 
 ### Render discipline
 - Dashboard issues its six reads with a single `Promise.all` — one round trip instead of six serial awaits.
+- Predictions, Alerts, Reports and Users pages load through `useQueryResource` (TanStack Query): AbortController signals on every fetch, request deduplication by query key, and explicit cache invalidation on mutations.
 - `useCallback` memoises the loader so filter changes do not re-create handlers.
 - Tables render from already-derived arrays; no per-row API calls.
-- Production build on the final verification run: **Vite phase 1.06 s; full `npm run build` (`tsc && vite build`) wall 1.98 s**.
+- Production build on the final verification run: **Vite phase 1.13 s; full `npm run build` (`tsc && vite build`) wall 2.23 s; 0 bytes of stderr**.
 - `index.html` is served `Cache-Control: no-cache, no-store, must-revalidate` while hashed `/assets/*` chunks are `immutable` for 1 year (`main.py::add_cache_headers`), so a redeploy can never strand a cached shell on vanished chunks; the `ErrorBoundary` is the second line of defence.
 
 ## 4. Resource Footprint
 
 | Resource | Value |
 |---|---|
-| Repository (incl. `.git`) | **< 2.2 MB** |
-| Frontend JS shipped (gzip, all 19 chunks) | 280.42 kB (sum of Vite’s per-chunk gzip figures = 280,420 bytes at Vite’s rounded precision) |
+| Repository (incl. `.git`) | **< 3 MB** (2,127,726 bytes measured pre-commit for this change set: 1,096,813 tracked + 1,030,913 `.git`; CI hygiene job enforces < 10 MB on a fresh clone) |
+| Frontend JS shipped (gzip, all 19 chunks) | 291,883 bytes (measured `gzip -c` total over `dist/assets/*.js`, ≈285.0 KiB) |
 | Backend runtime deps | FastAPI, SQLAlchemy, OR-Tools, scikit-learn, NumPy |
 | Background threads | exactly one bounded warmup worker, joined on shutdown (`prediction_worker.shutdown(timeout=2.0)`) |

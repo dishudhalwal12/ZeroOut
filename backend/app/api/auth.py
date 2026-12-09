@@ -1,25 +1,133 @@
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from datetime import datetime, timedelta, timezone
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.permissions import (
     ALL_ROLES,
     ROLE_SYSTEM_ADMIN,
     get_current_user,
     require_roles,
 )
-from app.core.security import DUMMY_PASSWORD_HASH, create_access_token, hash_password, limiter, verify_password
+from app.core.security import (
+    DUMMY_PASSWORD_HASH,
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    hash_password,
+    limiter,
+    verify_password,
+)
 from app.database.session import get_db
-from app.models import Facility, User
-from app.schemas import LoginRequest, TokenResponse, UserCreate, UserOut, UserUpdate
+from app.models import Facility, RefreshToken, RevokedToken, User
+from app.schemas import (
+    LoginRequest,
+    LogoutResponse,
+    RefreshRequest,
+    TokenResponse,
+    UserCreate,
+    UserOut,
+    UserUpdate,
+)
 from app.utils.audit import log_audit
 
 router = APIRouter(tags=["Authentication & Users"])
 
+LOCKOUT_THRESHOLD = 5
+LOCKOUT_DURATION = timedelta(minutes=15)
+ACCESS_COOKIE = "access_token"
+REFRESH_COOKIE = "refresh_token"
+
+
+def _set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
+    settings = get_settings()
+    # Non-credential hint cookie (JS-readable) so the SPA knows a session
+    # may exist and should probe /api/auth/me; carries no auth authority.
+    response.set_cookie(
+        "zeroout_session",
+        "1",
+        httponly=False,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        path="/",
+    )
+    response.set_cookie(
+        ACCESS_COOKIE,
+        access_token,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        path="/",
+    )
+    response.set_cookie(
+        REFRESH_COOKIE,
+        refresh_token,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        path="/api/auth",
+    )
+
+
+def _clear_auth_cookies(response: Response) -> None:
+    settings = get_settings()
+    response.delete_cookie("zeroout_session", path="/", secure=settings.cookie_secure, samesite="lax")
+    response.delete_cookie(ACCESS_COOKIE, path="/", secure=settings.cookie_secure, httponly=True, samesite="lax")
+    response.delete_cookie(
+        REFRESH_COOKIE, path="/api/auth", secure=settings.cookie_secure, httponly=True, samesite="lax"
+    )
+
+
+def _issue_tokens(db: Session, user: User, response: Response) -> TokenResponse:
+    access_token, _access_jti, _access_exp = create_access_token(
+        {"sub": str(user.id), "role": user.role}
+    )
+    refresh_token, refresh_jti, refresh_exp = create_refresh_token(
+        {"sub": str(user.id), "role": user.role}
+    )
+    db.add(
+        RefreshToken(
+            user_id=user.id,
+            jti=refresh_jti,
+            expires_at=refresh_exp,
+            revoked_at=None,
+        )
+    )
+    db.flush()
+    _set_auth_cookies(response, access_token, refresh_token)
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        user=UserOut.model_validate(user),
+    )
+
+
+def _bearer_token(request: Request) -> Optional[str]:
+    header = request.headers.get("Authorization", "")
+    if header.lower().startswith("bearer "):
+        return header[7:].strip()
+    return None
+
+
+def _pop_token_claims(token: Optional[str], expected_type: str) -> dict[str, object] | None:
+    if not token:
+        return None
+    return decode_token(token, expected_type=expected_type)
+
 
 @router.post("/api/auth/login", response_model=TokenResponse)
 @limiter.limit("15/minute")
-def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)):
+def login(
+    request: Request,
+    payload: LoginRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+):
     user = db.query(User).filter(User.email == payload.email).first()
     if user is None:
         # Equalize timing so unknown emails are indistinguishable (CWE-208).
@@ -28,7 +136,27 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
+    now = datetime.now(timezone.utc)
+    locked_until = user.locked_until
+    if locked_until is not None:
+        # SQLite may return naive datetimes; normalize to aware UTC.
+        if locked_until.tzinfo is None:
+            locked_until = locked_until.replace(tzinfo=timezone.utc)
+        if locked_until > now:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Account temporarily locked due to repeated failed login attempts. Try again later.",
+            )
     if not verify_password(payload.password, user.password_hash):
+        user.failed_login_count = (user.failed_login_count or 0) + 1
+        if user.failed_login_count >= LOCKOUT_THRESHOLD:
+            user.locked_until = now + LOCKOUT_DURATION
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Account temporarily locked due to repeated failed login attempts. Try again later.",
+            )
+        db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -38,10 +166,110 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User account is inactive",
         )
-    token = create_access_token({"sub": str(user.id), "role": user.role})
+    user.failed_login_count = 0
+    user.locked_until = None
+    result = _issue_tokens(db, user, response)
     log_audit(db, user.id, "USER_LOGIN", "user", user.id, f"User {user.email} logged in.")
     db.commit()
-    return TokenResponse(access_token=token, user=UserOut.model_validate(user))
+    return result
+
+
+@router.post("/api/auth/refresh", response_model=TokenResponse)
+def refresh_session(
+    request: Request,
+    response: Response,
+    payload: RefreshRequest | None = None,
+    db: Session = Depends(get_db),
+):
+    presented = (
+        (payload.refresh_token if payload else None)
+        or request.cookies.get(REFRESH_COOKIE)
+        or _bearer_token(request)
+    )
+    claims = _pop_token_claims(presented, "refresh")
+    if claims is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+    jti = claims.get("jti")
+    if not isinstance(jti, str) or not jti:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+    stored = db.query(RefreshToken).filter(RefreshToken.jti == jti).first()
+    now = datetime.now(timezone.utc)
+    if stored is None or stored.revoked_at is not None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token revoked or rotated")
+    expires_at = stored.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= now:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token expired")
+    user = db.query(User).filter(User.id == stored.user_id).first()
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+    # Rotate: revoke the presented refresh token, then issue a fresh pair.
+    result = _issue_tokens(db, user, response)
+    new_claims = decode_token(result.refresh_token or "", expected_type="refresh") or {}
+    new_jti = new_claims.get("jti")
+    stored.revoked_at = now
+    stored.replaced_by_jti = new_jti if isinstance(new_jti, str) else None
+    log_audit(db, user.id, "TOKEN_REFRESH", "user", user.id, f"User {user.email} refreshed session.")
+    db.commit()
+    return result
+
+
+@router.post("/api/auth/logout", response_model=LogoutResponse)
+def logout(
+    request: Request,
+    response: Response,
+    payload: RefreshRequest | None = None,
+    db: Session = Depends(get_db),
+):
+    access_presented = request.cookies.get(ACCESS_COOKIE) or _bearer_token(request)
+    refresh_presented = (
+        (payload.refresh_token if payload else None)
+        or request.cookies.get(REFRESH_COOKIE)
+        or (None if access_presented and _bearer_token(request) else None)
+    )
+    # A Bearer token at logout is treated as the access token; a refresh
+    # token presented as Bearer is also honoured via its type check below.
+    now = datetime.now(timezone.utc)
+    user_id: Optional[int] = None
+
+    access_claims = _pop_token_claims(access_presented, "access")
+    if access_claims is not None:
+        ajti = access_claims.get("jti")
+        sub = access_claims.get("sub")
+        try:
+            user_id = int(str(sub)) if sub is not None else None
+        except (TypeError, ValueError):
+            user_id = None
+        if isinstance(ajti, str) and ajti and user_id is not None:
+            exp = access_claims.get("exp")
+            expires_at = datetime.fromtimestamp(exp, tz=timezone.utc) if isinstance(exp, (int, float)) else None
+            existing = db.query(RevokedToken).filter(RevokedToken.jti == ajti).first()
+            if existing is None:
+                db.add(RevokedToken(jti=ajti, user_id=user_id, expires_at=expires_at, revoked_at=now))
+
+    refresh_claims = _pop_token_claims(refresh_presented, "refresh")
+    if refresh_claims is None and _bearer_token(request):
+        # Bearer may carry the refresh token (CLI clients).
+        refresh_claims = _pop_token_claims(_bearer_token(request), "refresh")
+    if refresh_claims is not None:
+        rjti = refresh_claims.get("jti")
+        if isinstance(rjti, str) and rjti:
+            stored = db.query(RefreshToken).filter(RefreshToken.jti == rjti).first()
+            if stored is not None:
+                user_id = stored.user_id
+                if stored.revoked_at is None:
+                    stored.revoked_at = now
+
+    if user_id is not None:
+        # Revoke every active refresh token for the user (all sessions).
+        db.query(RefreshToken).filter(
+            RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None)
+        ).update({"revoked_at": now}, synchronize_session=False)
+
+    _clear_auth_cookies(response)
+    db.commit()
+    return LogoutResponse(detail="Logged out")
 
 
 @router.post("/api/auth/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -65,6 +293,7 @@ def register_user(
         role=payload.role,
         facility_id=payload.facility_id,
         is_active=True,
+        must_change_password=False,
     )
     db.add(user)
     db.flush()
@@ -104,8 +333,15 @@ def update_user(
     if payload.facility_id is not None and not db.query(Facility).filter(Facility.id == payload.facility_id).first():
         raise HTTPException(status_code=422, detail="Referenced facility does not exist")
 
-    for field, val in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    new_password = updates.pop("password", None)
+    for field, val in updates.items():
         setattr(user, field, val)
+    if new_password:
+        user.password_hash = hash_password(new_password)
+        user.must_change_password = False
+        user.failed_login_count = 0
+        user.locked_until = None
     log_audit(db, current_user.id, "USER_UPDATED", "user", user.id, f"Updated user {user.email}.")
     db.commit()
     db.refresh(user)

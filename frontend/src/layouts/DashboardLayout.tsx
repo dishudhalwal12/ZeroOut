@@ -99,8 +99,8 @@ export const DashboardLayout: React.FC = () => {
     { to: '/settings', label: 'Settings', icon: Settings },
   ];
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 
@@ -117,7 +117,7 @@ export const DashboardLayout: React.FC = () => {
         <button
           type="button"
           aria-label="Close navigation overlay"
-          className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+          className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
           onClick={closeSidebar}
         />
       )}
@@ -196,7 +196,7 @@ export const DashboardLayout: React.FC = () => {
         <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-20">
           <div className="flex items-center gap-3">
             <button
-              className="lg:hidden p-1.5 rounded-md text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+              className="lg:hidden p-1.5 rounded-md text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
               onClick={openSidebar}
               aria-label="Open navigation"
               aria-expanded={sidebarOpen}
@@ -207,7 +207,7 @@ export const DashboardLayout: React.FC = () => {
             <button
               type="button"
               onClick={() => (location.pathname === '/' ? navigate(0) : window.history.length > 1 ? navigate(-1) : navigate('/'))}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-500 bg-white text-slate-700 hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-500 bg-white text-slate-700 hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
               aria-label="Go back"
             >
               <ArrowLeft className="w-3.5 h-3.5" />

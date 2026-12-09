@@ -22,13 +22,15 @@ from app.models import (
     Prediction,
     PurchaseOrder,
     Recommendation,
+    RefreshToken,
+    RevokedToken,
     Supplier,
     Transfer,
     User,
 )
 
 
-def seed_database(db: Session, force_reset: bool = False) -> Dict[str, int]:
+def seed_database(db: Session, force_reset: bool = False) -> Dict[str, "int | str"]:
     """
     Deterministically seed realistic simulated healthcare supply-chain data.
     Uses a fixed random seed (42) for reproducible hackathon demonstrations.
@@ -38,6 +40,8 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, int]:
 
     if force_reset:
         for model in [
+            RefreshToken,
+            RevokedToken,
             AuditLog,
             Alert,
             Recommendation,
@@ -91,11 +95,14 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, int]:
     db.flush()
 
     # 2. Users (4 RBAC roles)
+    # Local Development / Demo Seed Only (disabled in production): these
+    # demo credentials are created only by seed_database(), which the app
+    # lifespan never invokes in production unless ALLOW_DEMO_SEED=true.
     users_data = [
-        ("Dr. Aarav Sharma", "sysadmin@zeroout.ai", "Admin@1234", ROLE_SYSTEM_ADMIN, None),
-        ("Priya Nair", "network@zeroout.ai", "Network@1234", ROLE_NETWORK_ADMIN, None),
-        ("Rohan Kulkarni", "manager.a@zeroout.ai", "Facility@1234", ROLE_FACILITY_MANAGER, facilities[0].id),
-        ("Meera Deshmukh", "procurement@zeroout.ai", "Procure@1234", ROLE_PROCUREMENT_OFFICER, None),
+        ("Dr. Aarav Sharma", "sysadmin@zeroout.ai", "ZeroOutAdmin!26", ROLE_SYSTEM_ADMIN, None),
+        ("Priya Nair", "network@zeroout.ai", "ZeroOutNetwork!26", ROLE_NETWORK_ADMIN, None),
+        ("Rohan Kulkarni", "manager.a@zeroout.ai", "ZeroOutFacility!26", ROLE_FACILITY_MANAGER, facilities[0].id),
+        ("Meera Deshmukh", "procurement@zeroout.ai", "ZeroOutProcure!26", ROLE_PROCUREMENT_OFFICER, None),
     ]
     users: List[User] = []
     for full_name, email, pwd, role, fac_id in users_data:
@@ -106,6 +113,7 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, int]:
             role=role,
             facility_id=fac_id,
             is_active=True,
+            must_change_password=True,
         )
         db.add(u)
         users.append(u)
@@ -411,3 +419,60 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, int]:
         "suppliers": len(suppliers),
         "users": len(users),
     }
+
+
+def should_seed_demo(environment: str, allow_demo_seed: bool) -> bool:
+    """Demo seeding runs outside production, or only when explicitly opted in."""
+    return environment != "production" or allow_demo_seed
+
+
+def bootstrap_admin(db: Session, admin_email: str, admin_password: str) -> User:
+    """Create the single initial production admin from environment variables.
+
+    Raises RuntimeError (fail startup cleanly) when the env credentials are
+    missing or the password is shorter than 12 characters. Never creates any
+    default/demo account.
+    """
+    email = (admin_email or "").strip()
+    if not email or "@" not in email:
+        raise RuntimeError(
+            "Refusing to start in production with no users and no valid ADMIN_EMAIL; "
+            "set ADMIN_EMAIL and ADMIN_PASSWORD (min 12 chars) to bootstrap the initial admin."
+        )
+    if len(admin_password or "") < 12:
+        raise RuntimeError(
+            "Refusing to start in production with no users and a missing/short ADMIN_PASSWORD; "
+            "set ADMIN_PASSWORD to at least 12 characters."
+        )
+    admin = User(
+        full_name="ZeroOut System Administrator",
+        email=email,
+        password_hash=hash_password(admin_password),
+        role=ROLE_SYSTEM_ADMIN,
+        facility_id=None,
+        is_active=True,
+        must_change_password=False,
+    )
+    db.add(admin)
+    db.commit()
+    db.refresh(admin)
+    return admin
+
+
+def initialize_database(
+    db: Session,
+    environment: str,
+    allow_demo_seed: bool,
+    admin_email: str = "",
+    admin_password: str = "",
+) -> Dict[str, int | str]:
+    """Startup data policy: demo-seed only outside production (or when
+    ALLOW_DEMO_SEED=true); in production bootstrap the env admin instead and
+    never create default demo accounts."""
+    if should_seed_demo(environment, allow_demo_seed):
+        result = seed_database(db, force_reset=False)
+        return {k: v for k, v in result.items()}
+    if db.query(User).count() == 0:
+        admin = bootstrap_admin(db, admin_email, admin_password)
+        return {"status": "admin_bootstrapped", "users": 1, "admin_email": admin.email}
+    return {"status": "existing_users", "users": db.query(User).count()}

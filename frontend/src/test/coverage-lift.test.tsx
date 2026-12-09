@@ -1,3 +1,4 @@
+import { mockApiResponse } from './factories';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,7 +35,6 @@ function setSession() {
       is_active: true,
     })
   );
-  window.localStorage.setItem('zeroout_token', 'test-token');
 }
 
 async function renderPage(page: React.ReactElement) {
@@ -94,8 +94,7 @@ describe('LoginPage landmark and successful sign-in', () => {
   });
 
   it('exposes a skip link and main landmark containing the form', async () => {
-    vi.spyOn(api, 'post').mockResolvedValue({
-      data: {
+    vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({
         access_token: 'tok-lift',
         user: {
           id: 2,
@@ -105,8 +104,7 @@ describe('LoginPage landmark and successful sign-in', () => {
           facility_id: null,
           is_active: true,
         },
-      },
-    } as never);
+      }));
     await renderPage(<LoginPage />);
 
     const skipLink = screen.getByRole('link', { name: /skip to main content/i });
@@ -119,12 +117,12 @@ describe('LoginPage landmark and successful sign-in', () => {
       target: { value: 'network@zeroout.ai' },
     });
     fireEvent.change(screen.getByLabelText(/password/i), {
-      target: { value: 'Network@1234' },
+      target: { value: 'ZeroOutNetwork!26' },
     });
     fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
 
     await waitFor(() => {
-      expect(window.localStorage.getItem('zeroout_token')).toBe('tok-lift');
+      expect(JSON.parse(window.localStorage.getItem('zeroout_user') ?? '{}').email).toBe('network@zeroout.ai');
     });
   });
 });
@@ -248,7 +246,7 @@ describe('SimulationPage overrides, reset and error branches', () => {
 
   it('runs with every override, renders both donor branches, then resets', async () => {
     mockLists();
-    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ data: simResult } as never);
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse(simResult));
     await renderPage(<SimulationPage />);
     await waitFor(() => expect(screen.getByText('Facility B')).toBeInTheDocument());
 
@@ -389,6 +387,7 @@ describe('DashboardLayout navigation interactions', () => {
   });
 
   it('exercises open/close/backdrop/nav-link and sign-out handlers', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({ detail: 'Logged out' }));
     await renderPage(<DashboardLayout />);
 
     fireEvent.click(screen.getByRole('button', { name: /open navigation/i }));
@@ -398,7 +397,7 @@ describe('DashboardLayout navigation interactions', () => {
     fireEvent.click(screen.getByRole('link', { name: /stockout predictions/i }));
     fireEvent.click(screen.getByRole('button', { name: /sign out/i }));
 
-    await waitFor(() => expect(window.localStorage.getItem('zeroout_token')).toBeNull());
+    await waitFor(() => expect(window.localStorage.getItem('zeroout_user')).toBeNull());
   });
 });
 
@@ -437,10 +436,11 @@ describe('Error banner dismiss callbacks across pages', () => {
 
   it('dismisses the login failure banner', async () => {
     window.localStorage.clear();
+    vi.spyOn(api, 'get').mockRejectedValue(new Error('401'));
     vi.spyOn(api, 'post').mockRejectedValue(new Error('Invalid email or password'));
     await renderPage(<LoginPage />);
     fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'a@b.co' } });
-    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'secret1' } });
+    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'secret123' } });
     fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
     await waitFor(() => expect(screen.getByText(/invalid email or password/i)).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /dismiss error/i }));
@@ -476,9 +476,7 @@ describe('AssistantPage form submit and error dismiss', () => {
   });
 
   it('submits a typed question through the form', async () => {
-    vi.spyOn(api, 'post').mockResolvedValue({
-      data: { answer: 'Typed answer about Medicine X.', provider: 'Deterministic', supporting_data: {}, disclaimer: 'Simulated.' },
-    } as never);
+    vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({ answer: 'Typed answer about Medicine X.', provider: 'Deterministic', supporting_data: {}, disclaimer: 'Simulated.' }));
     await renderPage(<AssistantPage />);
     fireEvent.change(screen.getByLabelText('Ask the decision assistant'), {
       target: { value: 'Why is Medicine X at risk?' },

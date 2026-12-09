@@ -22,4 +22,12 @@ def chat_assistant(
 ):
     fac_id = resolve_facility_scope(current_user, payload.facility_id)
     result = answer_assistant_query(db, payload.question, facility_id=fac_id)
-    return AssistantChatResponse(**result)
+    return AssistantChatResponse(
+        answer=result["answer"],
+        provider=result["provider"],
+        supporting_data=result["supporting_data"],
+        disclaimer=result["disclaimer"],
+        intent=result["intent"],
+        matched_facility_name=result["matched_facility_name"],
+        matched_medicine_name=result["matched_medicine_name"],
+    )

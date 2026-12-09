@@ -1,19 +1,107 @@
-from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+"""Demand forecasting: Moving Average baseline vs Random Forest vs Gradient Boosting.
+
+Model card (see also README "Model Card & Backtest"):
+  * Features (lag matrix): lag_1, lag_3, lag_7, rolling_7d_mean,
+    rolling_14d_mean, trend_index (day index).
+  * Random Forest: n_estimators=50, max_depth=4, min_samples_leaf=2,
+    random_state=42. Small/depth-bounded trees keep per-pair training fast
+    and reproducible on CPU while capturing nonlinear lag interactions.
+  * Gradient Boosting: n_estimators=50, max_depth=3, learning_rate=0.1,
+    subsample=0.9, random_state=42.
+  * Selection: lowest RMSE on a chronological 80/20 holdout (no shuffling).
+  * Uncertainty: 80% empirical residual interval (10th/90th percentile of
+    holdout residuals) around the point forecast, floored at >= 0.
+  * Simulated training data uses seed=42 (see app/utils/seed.py).
+"""
+
+import hashlib
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple, TypedDict
 
 import numpy as np
 from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error
 
+FEATURE_NAMES: Tuple[str, ...] = (
+    "lag_1",
+    "lag_3",
+    "lag_7",
+    "rolling_7d_mean",
+    "rolling_14d_mean",
+    "trend_index",
+)
 
-@dataclass
+RF_PARAMS: Dict[str, object] = {
+    "n_estimators": 50,
+    "max_depth": 4,
+    "min_samples_leaf": 2,
+    "random_state": 42,
+}
+GB_PARAMS: Dict[str, object] = {
+    "n_estimators": 50,
+    "max_depth": 3,
+    "learning_rate": 0.1,
+    "subsample": 0.9,
+    "random_state": 42,
+}
+
+# Explicit lag weights attributed to the Moving Average fallback: the
+# forecast is the mean of the last 7 days, so the rolling_7d_mean
+# feature carries all of the weight.
+MOVING_AVERAGE_LAG_WEIGHTS: Dict[str, float] = {
+    "lag_1": 0.0,
+    "lag_3": 0.0,
+    "lag_7": 0.0,
+    "rolling_7d_mean": 1.0,
+    "rolling_14d_mean": 0.0,
+    "trend_index": 0.0,
+}
+
+
+class ModelMetrics(TypedDict):
+    model: str
+    mae: Optional[float]
+    rmse: Optional[float]
+
+
+@dataclass(frozen=True)
 class ForecastModelResult:
     predicted_daily_demand: float
     model_name: str
     mae: Optional[float]
     rmse: Optional[float]
     confidence_note: str
-    model_comparison: List[Dict[str, Optional[float]]]
+    model_comparison: List[ModelMetrics]
+    demand_low: float = 0.0
+    demand_high: float = 0.0
+    model_feature_importances: Dict[str, float] = field(default_factory=dict)
+
+
+def _uncertainty_band(prediction: float, residuals: np.ndarray) -> Tuple[float, float]:
+    """80% empirical residual interval around ``prediction``, floored at 0."""
+    if residuals.size == 0:
+        return max(0.0, prediction), max(0.0, prediction)
+    low_offset = float(np.percentile(residuals, 10))
+    high_offset = float(np.percentile(residuals, 90))
+    demand_low = max(0.0, prediction + low_offset)
+    demand_high = max(demand_low, prediction + high_offset)
+    return round(demand_low, 2), round(demand_high, 2)
+
+
+_forecast_cache: Dict[str, ForecastModelResult] = {}
+
+
+def forecast_cache_key(
+    daily_quantities: List[int],
+    medicine_id: Optional[int] = None,
+    facility_id: Optional[int] = None,
+) -> str:
+    payload = f"{facility_id}|{medicine_id}|{','.join(str(int(q)) for q in daily_quantities)}"
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def clear_forecast_cache() -> None:
+    _forecast_cache.clear()
 
 
 def _build_lag_features(y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
@@ -37,7 +125,11 @@ def _build_lag_features(y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     return X, y[idx]
 
 
-def forecast_daily_demand(daily_quantities: List[int]) -> ForecastModelResult:
+def forecast_daily_demand(
+    daily_quantities: List[int],
+    medicine_id: Optional[int] = None,
+    facility_id: Optional[int] = None,
+) -> ForecastModelResult:
     """
     Forecast next-period average daily demand using chronological train/test split.
     Compares:
@@ -45,7 +137,41 @@ def forecast_daily_demand(daily_quantities: List[int]) -> ForecastModelResult:
       2. Random Forest Regressor
       3. Gradient Boosting Regressor
     Falls back to transparent Moving Average when < 21 observations exist.
+    Results are cached by a SHA-256 hash of
+    (facility_id, medicine_id, consumption_series) so unchanged histories
+    never redundantly retrain RF+GB.
     """
+    cache_key = forecast_cache_key(daily_quantities, medicine_id, facility_id)
+    cached = _forecast_cache.get(cache_key)
+    if cached is not None:
+        return cached
+    result = _forecast_daily_demand_uncached(daily_quantities)
+    _forecast_cache[cache_key] = result
+    return result
+
+
+def _fallback_result(
+    series: np.ndarray, note: str, comparison: List[ModelMetrics]
+) -> ForecastModelResult:
+    n = len(series)
+    ma_pred = float(max(0.0, series[-min(7, n):].mean())) if n else 0.0
+    # Residuals of recent observations around the MA point forecast.
+    residuals = series[-min(14, n):] - ma_pred if n else np.empty(0, dtype=float)
+    demand_low, demand_high = _uncertainty_band(round(ma_pred, 2), residuals)
+    return ForecastModelResult(
+        predicted_daily_demand=round(ma_pred, 2),
+        model_name="Moving Average (Baseline)",
+        mae=None,
+        rmse=None,
+        confidence_note=note,
+        model_comparison=comparison,
+        demand_low=demand_low,
+        demand_high=demand_high,
+        model_feature_importances=dict(MOVING_AVERAGE_LAG_WEIGHTS),
+    )
+
+
+def _forecast_daily_demand_uncached(daily_quantities: List[int]) -> ForecastModelResult:
     if not daily_quantities:
         return ForecastModelResult(
             predicted_daily_demand=0.0,
@@ -54,39 +180,27 @@ def forecast_daily_demand(daily_quantities: List[int]) -> ForecastModelResult:
             rmse=None,
             confidence_note="No consumption history available; demand estimated as 0.0 units/day.",
             model_comparison=[],
+            demand_low=0.0,
+            demand_high=0.0,
+            model_feature_importances=dict(MOVING_AVERAGE_LAG_WEIGHTS),
         )
 
     series = np.asarray(daily_quantities, dtype=float)
     n = len(series)
-    # The documented Moving Average baseline is a 7-day window everywhere.
-    ma_pred = float(max(0.0, series[-min(7, n):].mean()))
-
     if n < 21:
-        return ForecastModelResult(
-            predicted_daily_demand=round(ma_pred, 2),
-            model_name="Moving Average (Baseline)",
-            mae=None,
-            rmse=None,
-            confidence_note=(
-                f"Insufficient historical data for ML training ({n} days < 21 required); "
-                "using transparent Moving Average baseline."
-            ),
-            model_comparison=[
-                {"model": "Moving Average (Baseline)", "mae": None, "rmse": None}
-            ],
+        return _fallback_result(
+            series,
+            f"Insufficient historical data for ML training ({n} days < 21 required); "
+            "using transparent Moving Average baseline.",
+            [{"model": "Moving Average (Baseline)", "mae": None, "rmse": None}],
         )
 
     X, y = _build_lag_features(series)
     if len(X) < 6:
-        return ForecastModelResult(
-            predicted_daily_demand=round(ma_pred, 2),
-            model_name="Moving Average (Baseline)",
-            mae=None,
-            rmse=None,
-            confidence_note="Insufficient lagged samples after feature construction; using Moving Average baseline.",
-            model_comparison=[
-                {"model": "Moving Average (Baseline)", "mae": None, "rmse": None}
-            ],
+        return _fallback_result(
+            series,
+            "Insufficient lagged samples after feature construction; using Moving Average baseline.",
+            [{"model": "Moving Average (Baseline)", "mae": None, "rmse": None}],
         )
 
     # Time-based chronological split (80% train, 20% test) - NO random shuffling
@@ -95,13 +209,10 @@ def forecast_daily_demand(daily_quantities: List[int]) -> ForecastModelResult:
     y_train, y_test = y[:split_idx], y[split_idx:]
 
     if len(X_test) == 0:
-        return ForecastModelResult(
-            predicted_daily_demand=round(ma_pred, 2),
-            model_name="Moving Average (Baseline)",
-            mae=None,
-            rmse=None,
-            confidence_note="Test split empty; using Moving Average baseline.",
-            model_comparison=[],
+        return _fallback_result(
+            series,
+            "Test split empty; using Moving Average baseline.",
+            [],
         )
 
     # 1. Moving Average Baseline evaluation on test set (using roll_7 feature at col 3)
@@ -110,8 +221,9 @@ def forecast_daily_demand(daily_quantities: List[int]) -> ForecastModelResult:
     ma_rmse = float(root_mean_squared_error(y_test, ma_test_preds))
 
     roll_7_last = float(series[-7:].mean())
-    candidates: List[Tuple[str, float, float, float]] = [
-        ("Moving Average (Baseline)", ma_mae, ma_rmse, roll_7_last)
+    # (name, mae, rmse, next_pred, test_preds, feature_importances)
+    candidates: List[Tuple[str, float, float, float, np.ndarray, Dict[str, float]]] = [
+        ("Moving Average (Baseline)", ma_mae, ma_rmse, roll_7_last, ma_test_preds, dict(MOVING_AVERAGE_LAG_WEIGHTS))
     ]
 
     # Latest feature row for next-day prediction
@@ -128,39 +240,55 @@ def forecast_daily_demand(daily_quantities: List[int]) -> ForecastModelResult:
     )
 
     # 2. Random Forest Regressor
-    rf = RandomForestRegressor(n_estimators=10, max_depth=4, random_state=42)
+    rf = RandomForestRegressor(**RF_PARAMS)
     rf.fit(X_train, y_train)
     rf_test_preds = rf.predict(X_test)
     rf_mae = float(mean_absolute_error(y_test, rf_test_preds))
     rf_rmse = float(root_mean_squared_error(y_test, rf_test_preds))
     rf_next = float(max(0.0, rf.predict(latest_row)[0]))
-    candidates.append(("Random Forest Regressor", rf_mae, rf_rmse, rf_next))
+    rf_importances = {
+        name: round(float(value), 4) for name, value in zip(FEATURE_NAMES, rf.feature_importances_)
+    }
+    candidates.append(("Random Forest Regressor", rf_mae, rf_rmse, rf_next, rf_test_preds, rf_importances))
 
     # 3. Gradient Boosting Regressor
-    gb = GradientBoostingRegressor(n_estimators=10, max_depth=3, learning_rate=0.1, random_state=42)
+    gb = GradientBoostingRegressor(**GB_PARAMS)
     gb.fit(X_train, y_train)
     gb_test_preds = gb.predict(X_test)
     gb_mae = float(mean_absolute_error(y_test, gb_test_preds))
     gb_rmse = float(root_mean_squared_error(y_test, gb_test_preds))
     gb_next = float(max(0.0, gb.predict(latest_row)[0]))
-    candidates.append(("Gradient Boosting Regressor", gb_mae, gb_rmse, gb_next))
+    gb_importances = {
+        name: round(float(value), 4) for name, value in zip(FEATURE_NAMES, gb.feature_importances_)
+    }
+    candidates.append(("Gradient Boosting Regressor", gb_mae, gb_rmse, gb_next, gb_test_preds, gb_importances))
 
     # Select best model by lowest validation RMSE
-    best_name, best_mae, best_rmse, best_pred = min(candidates, key=lambda c: c[2])
+    best_name, best_mae, best_rmse, best_pred, best_test_preds, best_importances = min(
+        candidates, key=lambda c: c[2]
+    )
 
-    comparison = [
+    comparison: List[ModelMetrics] = [
         {"model": name, "mae": round(mae, 3), "rmse": round(rmse, 3)}
-        for name, mae, rmse, _ in candidates
+        for name, mae, rmse, *_ in candidates
     ]
 
+    predicted = round(float(best_pred), 2)
+    residuals = y_test - best_test_preds
+    demand_low, demand_high = _uncertainty_band(predicted, residuals)
+
     return ForecastModelResult(
-        predicted_daily_demand=round(best_pred, 2),
+        predicted_daily_demand=predicted,
         model_name=best_name,
         mae=round(best_mae, 3),
         rmse=round(best_rmse, 3),
         confidence_note=(
             f"Validated on {len(X_test)}-day chronological holdout "
-            f"(MAE={best_mae:.2f}, RMSE={best_rmse:.2f} units/day)."
+            f"(MAE={best_mae:.2f}, RMSE={best_rmse:.2f} units/day). "
+            f"80% uncertainty band: {demand_low:.2f}-{demand_high:.2f} units/day."
         ),
         model_comparison=comparison,
+        demand_low=demand_low,
+        demand_high=demand_high,
+        model_feature_importances=best_importances,
     )

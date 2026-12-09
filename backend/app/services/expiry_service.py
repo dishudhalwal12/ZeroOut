@@ -1,0 +1,166 @@
+"""Expiry (FEFO) overview with a version-keyed projection cache.
+
+The cache is keyed by ``(facility_scope, data_version)``; ``data_version``
+increments atomically (under a lock) whenever ``invalidate_expiry_cache()``
+is called after a batch/inventory/transfer/PO/prediction mutation, so a
+stale projection can never be served. There is no wall-clock TTL.
+"""
+
+import threading
+from datetime import date
+from typing import Dict, List, Optional, Tuple, TypedDict
+
+from sqlalchemy.orm import Session, joinedload
+
+from app.algorithms.expiry import BatchInput, analyze_fefo_batches
+from app.models import Facility, Inventory, Medicine, MedicineBatch, Prediction
+
+
+class ExpiryBatchData(TypedDict):
+    batch_id: int
+    batch_number: str
+    facility_id: int
+    facility_name: str
+    medicine_id: int
+    medicine_name: str
+    quantity: int
+    expiry_date: date
+    days_remaining: int
+    expiry_category: str
+    expected_consumed_before_expiry: int
+    quantity_at_risk: int
+    recommended_action: str
+    action_rationale: str
+    demand_source: str
+    storage_requirements: str
+
+
+class ExpiryOverviewPayload(TypedDict):
+    counts: Dict[str, int]
+    units: Dict[str, int]
+    total_batches: int
+    at_risk_batches: List[ExpiryBatchData]
+
+
+# Backwards-compatible name (the old TTL no longer applies; entries are
+# invalidated by data-version bumps instead of wall-clock expiry).
+EXPIRY_CACHE_TTL_SECONDS = 0.0
+
+_data_version = 0
+_data_version_lock = threading.Lock()
+
+# Keyed by (facility_scope, data_version). Consumers must treat payloads
+# as immutable.
+_expiry_overview_cache: Dict[Tuple[Optional[int], int], ExpiryOverviewPayload] = {}
+
+
+def get_data_version() -> int:
+    with _data_version_lock:
+        return _data_version
+
+
+def bump_data_version() -> int:
+    global _data_version
+    with _data_version_lock:
+        _data_version += 1
+        return _data_version
+
+
+def invalidate_expiry_cache() -> None:
+    """Drop cached expiry projections after any batch/inventory mutation."""
+    version = bump_data_version()
+    for key in [k for k in _expiry_overview_cache if k[1] != version]:
+        del _expiry_overview_cache[key]
+    _expiry_overview_cache.clear()
+
+
+def get_expiry_overview(db: Session, facility_id: Optional[int] = None) -> ExpiryOverviewPayload:
+    version = get_data_version()
+    cached = _expiry_overview_cache.get((facility_id, version))
+    if cached is not None:
+        return cached
+
+    ref_date = date.today()
+    query = (
+        db.query(MedicineBatch)
+        .join(Inventory)
+        .join(Facility)
+        .join(Medicine)
+        .options(
+            joinedload(MedicineBatch.inventory).joinedload(Inventory.facility),
+            joinedload(MedicineBatch.inventory).joinedload(Inventory.medicine),
+        )
+    )
+    if facility_id is not None:
+        query = query.filter(Inventory.facility_id == facility_id)
+
+    batches = query.all()
+    counts = {"Expired": 0, "Critical": 0, "Approaching Expiry": 0, "Safe": 0}
+    units = {"Expired": 0, "Critical": 0, "Approaching Expiry": 0, "Safe": 0}
+    at_risk_items: List[ExpiryBatchData] = []
+
+    pred_q = db.query(Prediction.facility_id, Prediction.medicine_id, Prediction.predicted_daily_demand)
+    if facility_id is not None:
+        pred_q = pred_q.filter(Prediction.facility_id == facility_id)
+    demand_map: Dict[Tuple[int, int], float] = {
+        (fid, mid): demand for fid, mid, demand in pred_q.all()
+    }
+
+    # Group by inventory for FEFO analysis
+    by_inv: Dict[int, List[MedicineBatch]] = {}
+    for b in batches:
+        by_inv.setdefault(b.inventory_id, []).append(b)
+
+    for inv_id, inv_batches in by_inv.items():
+        inv = inv_batches[0].inventory
+        demand_key = (inv.facility_id, inv.medicine_id)
+        daily_demand = demand_map.get(demand_key, 2.0)
+        demand_source = "prediction" if demand_key in demand_map else "default_fallback"
+
+        batch_dicts: List[BatchInput] = [
+            {
+                "id": b.id,
+                "batch_number": b.batch_number,
+                "quantity": b.quantity,
+                "expiry_date": b.expiry_date,
+            }
+            for b in inv_batches
+        ]
+        fefo_results = analyze_fefo_batches(batch_dicts, daily_demand, ref_date)
+
+        for b_obj, fefo in zip(sorted(inv_batches, key=lambda x: x.expiry_date), fefo_results):
+            counts[fefo.expiry_category] += 1
+            units[fefo.expiry_category] += fefo.quantity
+            if fefo.expiry_category != "Safe" or fefo.quantity_at_risk > 0:
+                at_risk_items.append(
+                    {
+                        "batch_id": b_obj.id,
+                        "batch_number": b_obj.batch_number,
+                        "facility_id": inv.facility_id,
+                        "facility_name": inv.facility.facility_name,
+                        "medicine_id": inv.medicine_id,
+                        "medicine_name": inv.medicine.medicine_name,
+                        "quantity": b_obj.quantity,
+                        "expiry_date": b_obj.expiry_date,
+                        "days_remaining": fefo.days_remaining,
+                        "expiry_category": fefo.expiry_category,
+                        "expected_consumed_before_expiry": fefo.expected_consumed_before_expiry,
+                        "quantity_at_risk": fefo.quantity_at_risk,
+                        "recommended_action": fefo.recommended_action,
+                        "action_rationale": fefo.action_rationale,
+                        "demand_source": demand_source,
+                        "storage_requirements": b_obj.storage_requirements,
+                    }
+                )
+
+    at_risk_items.sort(key=lambda x: x["days_remaining"])
+    payload: ExpiryOverviewPayload = {
+        "counts": counts,
+        "units": units,
+        "total_batches": len(batches),
+        "at_risk_batches": at_risk_items,
+    }
+    # Re-read the version: a mutation during computation must not let this
+    # payload be served under the new version.
+    _expiry_overview_cache[(facility_id, get_data_version())] = payload
+    return payload

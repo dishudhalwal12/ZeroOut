@@ -1,3 +1,4 @@
+import { mockApiResponse } from './factories';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -24,11 +25,10 @@ function setSession() {
       is_active: true,
     })
   );
-  window.localStorage.setItem('zeroout_token', 'test-token');
 }
 
 function mockEmptyApi() {
-  vi.spyOn(api, 'get').mockResolvedValue({ data: [] } as never);
+  vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse([]));
 }
 
 async function renderPage(page: React.ReactElement) {

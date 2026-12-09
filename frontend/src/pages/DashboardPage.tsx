@@ -150,7 +150,7 @@ export const DashboardPage: React.FC = () => {
             aria-label="Filter by facility"
             value={selectedFacility}
             onChange={(e) => setSelectedFacility(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-600 outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-700 outline-none"
           >
             <option value="">All Network Facilities</option>
             {facilities.map((f) => (
@@ -164,7 +164,7 @@ export const DashboardPage: React.FC = () => {
             aria-label="Consumption trend window"
             value={daysFilter}
             onChange={(e) => setDaysFilter(Number(e.target.value))}
-            className="px-3 py-2 text-sm bg-white border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-600 outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-700 outline-none"
           >
             <option value={14}>Last 14 Days</option>
             <option value={30}>Last 30 Days</option>

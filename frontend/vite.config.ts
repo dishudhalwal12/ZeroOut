@@ -18,6 +18,12 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      // Silence only the two known-harmless upstream zod comment-position
+      // notices (zod 4.6.7); every other Rollup warning still fails loudly.
+      onwarn(warning, defaultHandler) {
+        if (warning.message.includes('Rollup cannot interpret')) return
+        defaultHandler(warning)
+      },
       output: {
         manualChunks: {
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],

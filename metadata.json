@@ -49,34 +49,37 @@
     "ai_decision_intelligence_grounded_evidence"
   ],
   "verification": {
-    "backend_tests_passed": 178,
+    "backend_tests_passed": 223,
     "backend_tests_failed": 0,
-    "backend_coverage_percent": 98.32,
-    "backend_statements": 2918,
-    "backend_statements_missed": 49,
-    "frontend_tests_passed": 77,
+    "backend_coverage_percent": 96.67,
+    "backend_statements": 3608,
+    "backend_statements_missed": 120,
+    "frontend_tests_passed": 84,
     "frontend_tests_failed": 0,
-    "frontend_coverage_percent": 99.02,
-    "frontend_branch_coverage_percent": 89.77,
-    "frontend_functions_coverage_percent": 80.51,
-    "total_tests_passed": 255,
+    "frontend_coverage_percent": 98.19,
+    "frontend_branch_coverage_percent": 86.78,
+    "frontend_functions_coverage_percent": 79.42,
+    "total_tests_passed": 307,
     "typescript_errors": 0,
     "ruff_errors": 0,
     "oxlint_errors": 0,
     "oxlint_warnings": 0,
     "measured_at_commit": "see git log -1",
-    "frontend_js_gzip_total_kb": 280.42,
-    "backend_branch_coverage_percent": 91.78,
-    "backend_branches": 706,
-    "backend_branches_partial": 58,
-    "backend_combined_coverage_percent": 97.05,
-    "production_build_vite_ms_last_run": 1060,
-    "production_build_wall_seconds_last_run": 1.98,
-    "frontend_js_gzip_bytes": 280420,
+    "frontend_js_gzip_total_kb": 291.88,
+    "backend_branch_coverage_percent": 88.49,
+    "backend_branches": 860,
+    "backend_branches_partial": 99,
+    "backend_combined_coverage_percent": 95,
+    "production_build_vite_ms_last_run": 1130,
+    "production_build_wall_seconds_last_run": 2.23,
+    "frontend_js_gzip_bytes": 291883,
     "frontend_js_chunks": 19,
     "npm_audit_production_vulnerabilities": 0,
     "npm_audit_full_vulnerabilities": 2,
-    "npm_audit_full_severity": "2 moderate (vitest/@vitest/coverage-v8 version-range entries; resolved @vitest/mocker, tinypool, glob and minimatch are patched via package.json overrides)"
+    "npm_audit_full_severity": "2 moderate (vitest/@vitest/coverage-v8 version-range entries; resolved @vitest/mocker, tinypool, glob and minimatch are patched via package.json overrides)",
+    "backend_tests_skipped": 1,
+    "mypy_errors": 0,
+    "playwright_e2e_passed": 1
   },
   "evidence_documents": {
     "problem_alignment": "PROBLEM_ALIGNMENT.md",
@@ -89,7 +92,7 @@
   },
   "security": {
     "password_hashing": "Argon2id",
-    "auth": "JWT HS256",
+    "auth": "JWT HS256 in httpOnly SameSite=Lax cookies (15-min access + rotating 7-day refresh, jti revocation store); Bearer fallback for API/CLI",
     "rbac_roles": 4,
     "object_level_authz": true,
     "security_headers": true,
@@ -141,7 +144,10 @@
     "scoped_prediction_status_last_count": true,
     "bounded_recommendation_lists": true,
     "direct_transfer_transit_buffer_and_storage_enforced": true,
-    "gemini_grounding_guard": "numeric post-generation verification with deterministic fallback"
+    "gemini_grounding_guard": "typed numeric-field post-generation verification with deterministic fallback",
+    "password_policy": "min 8 chars (login/register/update), min 12 for System Administrator creation/bootstrap",
+    "account_lockout": "5 consecutive failures -> 15-minute lockout (429)",
+    "production_demo_seed": "disabled unless ALLOW_DEMO_SEED=true; env-bootstrap admin otherwise; must_change_password on seeded accounts"
   },
   "accessibility": {
     "target": "WCAG 2.2 Level AA",
@@ -167,7 +173,10 @@
     "mobile_toggle_aria_expanded_controls": true,
     "confirm_dialog_focuses_cancel_first": true,
     "confirm_dialog_busy_disabled": true,
-    "confirm_dialog_busy_dismissal_guarded": true
+    "confirm_dialog_busy_dismissal_guarded": true,
+    "focus_ring_contrast_ratio": "5.48:1 (brand-700 #047857 on white)",
+    "reduced_motion_media_query": true,
+    "axe_core_audit": "5 core pages, zero serious/critical violations (axe-audit.test.tsx)"
   },
   "data": {
     "simulated": true,
@@ -185,6 +194,7 @@
   "repository": "https://github.com/dishudhalwal12/ZeroOut",
   "linting": {
     "backend": "ruff check app tests (pyproject.toml)",
-    "frontend": "oxlint src via npm run lint"
+    "frontend": "oxlint src via npm run lint",
+    "backend_types": "mypy app (pyproject.toml [tool.mypy])"
   }
 }

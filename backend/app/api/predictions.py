@@ -1,7 +1,9 @@
+import json
 from datetime import date
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.core.permissions import get_current_user, verify_facility_access
@@ -9,13 +11,30 @@ from app.core.security import limiter
 from app.database.session import get_db
 from app.ml.forecasting import forecast_daily_demand
 from app.models import ConsumptionHistory, Inventory, Prediction, User
-from app.schemas import PredictionOut, PredictionRunRequest
-from app.services.intelligence_service import get_usable_stock_map, run_predictions
+from app.schemas import PredictionOut, PredictionRunAccepted, PredictionRunRequest
+from app.services._common import get_usable_stock_map
 from app.services.prediction_worker import prediction_worker
+from app.services.predictions_service import run_predictions
 from app.utils.audit import log_audit
 from app.utils.queries import get_facility_and_medicine_maps, resolve_facility_scope
 
 router = APIRouter(prefix="/api/predictions", tags=["Predictions"])
+
+
+def _parse_feature_importances(raw: str | None) -> dict[str, float]:
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    result: dict[str, float] = {}
+    for key, value in parsed.items():
+        if isinstance(value, (int, float)):
+            result[str(key)] = float(value)
+    return result
 
 
 def _serialize_predictions(db: Session, preds: List[Prediction]) -> List[PredictionOut]:
@@ -49,8 +68,14 @@ def _serialize_predictions(db: Session, preds: List[Prediction]) -> List[Predict
                 available_stock=usable,
                 safety_stock=med.minimum_safety_stock if med else 0,
                 predicted_daily_demand=p.predicted_daily_demand,
+                demand_low=p.demand_low,
+                demand_high=p.demand_high,
                 days_of_stock=p.days_of_stock,
+                dos_low=p.dos_low,
+                dos_high=p.dos_high,
                 predicted_stockout_date=p.predicted_stockout_date,
+                stockout_date_earliest=p.stockout_date_earliest,
+                stockout_date_latest=p.stockout_date_latest,
                 risk_level=p.risk_level,
                 model_name=p.model_name,
                 mae=p.mae,
@@ -58,6 +83,7 @@ def _serialize_predictions(db: Session, preds: List[Prediction]) -> List[Predict
                 reorder_point=p.reorder_point,
                 confidence_note=p.confidence_note,
                 contributing_factors=p.contributing_factors,
+                model_feature_importances=_parse_feature_importances(p.model_feature_importances),
                 generated_at=p.generated_at,
             )
         )
@@ -74,22 +100,45 @@ def _serialize_prediction(db: Session, p: Prediction) -> PredictionOut:
 def trigger_predictions(
     request: Request,
     payload: PredictionRunRequest,
+    sync: bool = Query(default=False),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Run demand forecasting and stockout risk evaluation for the authorized scope."""
+    """Run demand forecasting and stockout risk evaluation for the authorized scope.
+
+    By default this dispatches asynchronously (202 Accepted with a job_id;
+    poll GET /api/predictions/status). ``?sync=true`` keeps the legacy
+    synchronous behaviour for CLI/tests that need the rows immediately.
+    """
     fac_id = resolve_facility_scope(current_user, payload.facility_id)
-    preds = run_predictions(db, facility_id=fac_id, medicine_id=payload.medicine_id)
+    if sync:
+        preds = run_predictions(db, facility_id=fac_id, medicine_id=payload.medicine_id)
+        log_audit(
+            db,
+            current_user.id,
+            "PREDICTIONS_RUN",
+            "prediction",
+            None,
+            f"Executed stockout & ML demand forecasting for {len(preds)} facility-medicine pairs.",
+        )
+        db.commit()
+        return _serialize_predictions(db, preds)
+
+    def _runner(session: Session) -> List[Prediction]:
+        return run_predictions(session, facility_id=fac_id, medicine_id=payload.medicine_id)
+
+    job_id = prediction_worker.submit(runner=_runner)
     log_audit(
         db,
         current_user.id,
-        "PREDICTIONS_RUN",
+        "PREDICTIONS_REQUESTED",
         "prediction",
         None,
-        f"Executed stockout & ML demand forecasting for {len(preds)} facility-medicine pairs.",
+        f"Dispatched asynchronous stockout forecasting job {job_id}.",
     )
     db.commit()
-    return _serialize_predictions(db, preds)
+    accepted = PredictionRunAccepted(job_id=job_id or "", status="running", sync=False)
+    return JSONResponse(status_code=202, content=accepted.model_dump(mode="json"))
 
 
 @router.get("", response_model=List[PredictionOut])
@@ -121,19 +170,27 @@ def list_predictions(
 
 @router.get("/status")
 def prediction_warmup_status(
+    job_id: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Return background prediction warmup status and persisted prediction count for the caller's scope."""
-    status_info = prediction_worker.get_status()
+    """Return background prediction job status and persisted prediction count for the caller's scope."""
+    status_info: dict[str, object] = dict(prediction_worker.get_status())
+    if job_id:
+        job = prediction_worker.get_job(job_id)
+        status_info["job"] = job
+        if job is not None:
+            status_info["job_id"] = job["job_id"]
+            status_info["status"] = job["status"]
     facility_id = resolve_facility_scope(current_user, None)
     pred_q = db.query(Prediction)
     if facility_id is not None:
         pred_q = pred_q.filter(Prediction.facility_id == facility_id)
-    status_info["persisted_predictions"] = pred_q.count()
+    persisted = pred_q.count()
+    status_info["persisted_predictions"] = persisted
     if facility_id is not None:
         # Scoped callers must not see the network-wide worker count.
-        status_info["last_count"] = status_info["persisted_predictions"]
+        status_info["last_count"] = persisted
     return status_info
 
 
@@ -169,11 +226,16 @@ def compare_prediction_models(
         .order_by(ConsumptionHistory.consumption_date.asc())
         .all()
     )
-    forecast = forecast_daily_demand([r[0] for r in rows])
+    forecast = forecast_daily_demand(
+        [r[0] for r in rows], medicine_id=p.medicine_id, facility_id=p.facility_id
+    )
     return {
         "prediction_id": p.id,
         "selected_model": forecast.model_name,
         "history_days": len(rows),
         "confidence_note": forecast.confidence_note,
         "models": forecast.model_comparison,
+        "demand_low": forecast.demand_low,
+        "demand_high": forecast.demand_high,
+        "model_feature_importances": forecast.model_feature_importances,
     }

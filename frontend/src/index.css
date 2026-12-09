@@ -10,9 +10,21 @@
   }
 
   /* Consistent visible keyboard focus for every interactive element that
-     does not already set its own ring utilities. */
+     does not already set its own ring utilities. brand-700 (#047857) has
+     5.48:1 contrast on white (>= 4.5:1), unlike brand-600 (3.77:1). */
   :focus-visible {
-    outline: 2px solid #059669;
+    outline: 2px solid #047857;
     outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

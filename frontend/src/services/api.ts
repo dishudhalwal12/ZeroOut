@@ -1,28 +1,53 @@
-import axios from 'axios';
+import axios, { type AxiosRequestConfig } from 'axios';
 
+/**
+ * Browser SPA authenticates exclusively with httpOnly cookies
+ * (access_token + rotating refresh_token, SameSite=Lax). No JWT is ever
+ * stored in web storage; `withCredentials` sends the cookies and the
+ * 15-minute access cookie is transparently refreshed on 401.
+ */
 export const api = axios.create({
   baseURL: '',
   timeout: 120000,
+  withCredentials: true,
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('zeroout_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+type RetriableConfig = AxiosRequestConfig & { _retried?: boolean };
+
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function tryRefreshSession(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = axios
+      .post('/api/auth/refresh', {}, { withCredentials: true, timeout: 30000 })
+      .then(() => true)
+      .catch(() => false)
+      .finally(() => {
+        refreshInFlight = null;
+      });
   }
-  return config;
-});
+  return refreshInFlight;
+}
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401 && !window.location.pathname.includes('/login')) {
-      localStorage.removeItem('zeroout_token');
-      localStorage.removeItem('zeroout_user');
-      window.location.href = '/login';
+  async (error) => {
+    const config = error?.config as RetriableConfig | undefined;
+    const url = config?.url ?? '';
+    const isAuthEndpoint =
+      url.includes('/api/auth/login') || url.includes('/api/auth/refresh');
+    if (error?.response?.status === 401 && config && !config._retried && !isAuthEndpoint) {
+      config._retried = true;
+      const refreshed = await tryRefreshSession();
+      if (refreshed) {
+        return api(config);
+      }
+      if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error);
-  }
+  },
 );
 
 export function getErrorMessage(err: unknown): string {

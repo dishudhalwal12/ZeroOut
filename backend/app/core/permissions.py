@@ -1,12 +1,12 @@
-from typing import Callable, Iterable, Optional
+from collections.abc import Callable, Iterable
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token
 from app.database.session import get_db
-from app.models import User
+from app.models import RevokedToken, User
 
 ROLE_SYSTEM_ADMIN = "System Administrator"
 ROLE_NETWORK_ADMIN = "Network Administrator"
@@ -20,11 +20,14 @@ ALL_ROLES = {
     ROLE_PROCUREMENT_OFFICER,
 }
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+# auto_error=False: the browser SPA authenticates with the httpOnly
+# access_token cookie; Bearer remains a fallback for API/CLI clients.
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 
 
 def get_current_user(
-    token: str = Depends(oauth2_scheme),
+    request: Request,
+    token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> User:
     credentials_exception = HTTPException(
@@ -32,14 +35,22 @@ def get_current_user(
         detail="Could not validate authentication credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    payload = decode_access_token(token)
+    effective_token = token or request.cookies.get("access_token")
+    if not effective_token:
+        raise credentials_exception
+    payload = decode_access_token(effective_token)
     if payload is None:
         raise credentials_exception
+    jti = payload.get("jti")
+    if isinstance(jti, str) and jti:
+        revoked = db.query(RevokedToken).filter(RevokedToken.jti == jti).first()
+        if revoked is not None:
+            raise credentials_exception
     sub = payload.get("sub")
     if sub is None:
         raise credentials_exception
     try:
-        user_id = int(sub)
+        user_id = int(str(sub))
     except (TypeError, ValueError):
         raise credentials_exception
 
@@ -67,7 +78,7 @@ def is_network_wide_role(user: User) -> bool:
     return user.role in {ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER}
 
 
-def verify_facility_access(user: User, facility_id: Optional[int]) -> None:
+def verify_facility_access(user: User, facility_id: int | None) -> None:
     if is_network_wide_role(user):
         return
     if user.facility_id is None or facility_id != user.facility_id:
