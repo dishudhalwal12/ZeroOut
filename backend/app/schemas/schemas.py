@@ -173,6 +173,33 @@ class BatchOut(BaseModel):
     created_at: datetime
 
 
+class ExpiryBatchOut(BaseModel):
+    """One FEFO batch projection with its wastage-prevention recommendation."""
+
+    batch_id: int
+    batch_number: str
+    facility_id: int
+    facility_name: str
+    medicine_id: int
+    medicine_name: str
+    quantity: int
+    expiry_date: date
+    days_remaining: int
+    expiry_category: str
+    expected_consumed_before_expiry: int
+    quantity_at_risk: int
+    recommended_action: str
+    action_rationale: str
+    storage_requirements: str
+
+
+class ExpiryOverviewOut(BaseModel):
+    counts: Dict[str, int]
+    units: Dict[str, int]
+    total_batches: int
+    at_risk_batches: List[ExpiryBatchOut]
+
+
 # --- Consumption ---
 class ConsumptionCreate(BaseModel):
     facility_id: int

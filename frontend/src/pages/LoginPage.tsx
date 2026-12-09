@@ -78,7 +78,7 @@ export const LoginPage: React.FC = () => {
               Email Address
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Mail className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
               <input
                 id="email"
                 type="email"
@@ -97,7 +97,7 @@ export const LoginPage: React.FC = () => {
               Password
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Lock className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
               <input
                 id="password"
                 type="password"

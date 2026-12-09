@@ -13,6 +13,7 @@ import {
 import { api, getErrorMessage } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import {
+  AccessibleChart,
   Badge,
   Button,
   Card,
@@ -213,8 +214,8 @@ export const FacilitiesPage: React.FC = () => {
 
       <Card className="p-4">
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input
+          <Search className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
+          <input aria-label="Search facilities"
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -232,8 +233,12 @@ export const FacilitiesPage: React.FC = () => {
               Regional Facility Geospatial Distribution (Lat / Lon Coordinates)
             </h2>
           </div>
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
+          <AccessibleChart
+                label={'Regional facility distribution by latitude and longitude'}
+                heightClass="h-56"
+                summary={filtered.map((f) => ({ label: f.facility_name, value: `${f.latitude}, ${f.longitude}` }))}
+              >
+                <ResponsiveContainer width="100%" height="100%">
               <ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis type="number" dataKey="longitude" name="Longitude" domain={['auto', 'auto']} tick={{ fontSize: 11 }} />
@@ -247,7 +252,7 @@ export const FacilitiesPage: React.FC = () => {
                 <Scatter name="Facilities" data={filtered} fill="#065f46" />
               </ScatterChart>
             </ResponsiveContainer>
-          </div>
+              </AccessibleChart>
         </Card>
       )}
 

@@ -1,10 +1,11 @@
+import time
 from datetime import date, datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
 
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session, joinedload
 
-from app.algorithms.expiry import analyze_fefo_batches, classify_expiry_category
+from app.algorithms.expiry import analyze_fefo_batches
 from app.algorithms.optimization import (
     DonorBatchOption,
     ReceiverNeed,
@@ -245,7 +246,23 @@ def run_predictions(
     return generated
 
 
+EXPIRY_CACHE_TTL_SECONDS = 10.0
+
+# Read-only projection cache: {facility_id: (monotonic_timestamp, payload)}.
+# Consumers must treat the returned mapping as immutable.
+_expiry_overview_cache: Dict[Optional[int], Tuple[float, Dict]] = {}
+
+
+def invalidate_expiry_cache() -> None:
+    """Drop cached expiry projections after any batch/inventory mutation."""
+    _expiry_overview_cache.clear()
+
+
 def get_expiry_overview(db: Session, facility_id: Optional[int] = None) -> Dict:
+    cached = _expiry_overview_cache.get(facility_id)
+    if cached is not None and (time.monotonic() - cached[0]) < EXPIRY_CACHE_TTL_SECONDS:
+        return cached[1]
+
     ref_date = date.today()
     query = (
         db.query(MedicineBatch)
@@ -310,17 +327,21 @@ def get_expiry_overview(db: Session, facility_id: Optional[int] = None) -> Dict:
                         "expiry_category": fefo.expiry_category,
                         "expected_consumed_before_expiry": fefo.expected_consumed_before_expiry,
                         "quantity_at_risk": fefo.quantity_at_risk,
+                        "recommended_action": fefo.recommended_action,
+                        "action_rationale": fefo.action_rationale,
                         "storage_requirements": b_obj.storage_requirements,
                     }
                 )
 
     at_risk_items.sort(key=lambda x: x["days_remaining"])
-    return {
+    payload = {
         "counts": counts,
         "units": units,
         "total_batches": len(batches),
         "at_risk_batches": at_risk_items,
     }
+    _expiry_overview_cache[facility_id] = (time.monotonic(), payload)
+    return payload
 
 
 def analyze_redistribution(

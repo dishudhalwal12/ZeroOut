@@ -119,8 +119,8 @@ export const PredictionsPage: React.FC = () => {
 
       <Card className="p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input
+          <Search className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
+          <input aria-label="Search predictions"
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -155,15 +155,15 @@ export const PredictionsPage: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
                 <tr>
-                  <th className="py-3 px-4">Facility &amp; Medicine</th>
-                  <th className="py-3 px-4">Usable / Safety</th>
-                  <th className="py-3 px-4">Daily Demand</th>
-                  <th className="py-3 px-4">DOS &amp; Stockout</th>
-                  <th className="py-3 px-4">ROP</th>
-                  <th className="py-3 px-4">Risk</th>
-                  <th className="py-3 px-4">Selected Model &amp; Metrics</th>
-                  <th className="py-3 px-4">Contributing Factors</th>
-                  <th className="py-3 px-4 text-right">Compare</th>
+                  <th scope="col" className="py-3 px-4">Facility &amp; Medicine</th>
+                  <th scope="col" className="py-3 px-4">Usable / Safety</th>
+                  <th scope="col" className="py-3 px-4">Daily Demand</th>
+                  <th scope="col" className="py-3 px-4">DOS &amp; Stockout</th>
+                  <th scope="col" className="py-3 px-4">ROP</th>
+                  <th scope="col" className="py-3 px-4">Risk</th>
+                  <th scope="col" className="py-3 px-4">Selected Model &amp; Metrics</th>
+                  <th scope="col" className="py-3 px-4">Contributing Factors</th>
+                  <th scope="col" className="py-3 px-4 text-right">Compare</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
@@ -239,9 +239,9 @@ export const PredictionsPage: React.FC = () => {
             <table className="w-full text-left border-collapse text-sm">
               <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
                 <tr>
-                  <th className="py-2 px-3">Model</th>
-                  <th className="py-2 px-3">MAE</th>
-                  <th className="py-2 px-3">RMSE</th>
+                  <th scope="col" className="py-2 px-3">Model</th>
+                  <th scope="col" className="py-2 px-3">MAE</th>
+                  <th scope="col" className="py-2 px-3">RMSE</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">

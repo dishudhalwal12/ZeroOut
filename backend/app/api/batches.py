@@ -11,8 +11,8 @@ from app.core.permissions import (
 )
 from app.database.session import get_db
 from app.models import Inventory, MedicineBatch, User
-from app.schemas import BatchCreate, BatchOut, BatchUpdate
-from app.services.intelligence_service import get_expiry_overview
+from app.schemas import BatchCreate, BatchOut, BatchUpdate, ExpiryBatchOut, ExpiryOverviewOut
+from app.services.intelligence_service import get_expiry_overview, invalidate_expiry_cache
 from app.utils.audit import log_audit
 from app.utils.queries import resolve_facility_scope
 
@@ -89,6 +89,7 @@ def create_batch(
     )
     db.commit()
     db.refresh(batch)
+    invalidate_expiry_cache()
     return _serialize_batch(batch)
 
 
@@ -119,6 +120,7 @@ def update_batch(
     log_audit(db, current_user.id, "BATCH_UPDATED", "batch", batch.id, f"Updated batch {batch.batch_number}.")
     db.commit()
     db.refresh(batch)
+    invalidate_expiry_cache()
     return _serialize_batch(batch)
 
 
@@ -137,9 +139,10 @@ def delete_batch(
     log_audit(db, current_user.id, "BATCH_DELETED", "batch", batch.id, f"Deleted batch {batch.batch_number}.")
     db.delete(batch)
     db.commit()
+    invalidate_expiry_cache()
 
 
-@router.get("/api/expiry/overview")
+@router.get("/api/expiry/overview", response_model=ExpiryOverviewOut)
 def expiry_overview(
     facility_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
@@ -149,7 +152,7 @@ def expiry_overview(
     return get_expiry_overview(db, facility_id=facility_id)
 
 
-@router.get("/api/expiry/at-risk")
+@router.get("/api/expiry/at-risk", response_model=List[ExpiryBatchOut])
 def expiry_at_risk(
     facility_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),

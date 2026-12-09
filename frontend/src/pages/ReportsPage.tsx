@@ -10,7 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api, getErrorMessage } from '../services/api';
-import { Button, Card, ErrorBanner, LoadingSpinner, StatCard } from '../components/UI';
+import { AccessibleChart, Button, Card, ErrorBanner, LoadingSpinner, StatCard } from '../components/UI';
 
 interface ReportSummary {
   risk_counts: Record<string, number>;
@@ -110,7 +110,11 @@ export const ReportsPage: React.FC = () => {
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
                 Stockout Risk Breakdown
               </h2>
-              <div className="h-64">
+              <AccessibleChart
+                label={'Stockout risk breakdown by level'}
+                heightClass="h-64"
+                summary={riskChart.map((r) => ({ label: r.name, value: r.count }))}
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={riskChart}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -120,14 +124,18 @@ export const ReportsPage: React.FC = () => {
                     <Bar dataKey="count" fill="#065f46" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
+              </AccessibleChart>
             </Card>
 
             <Card className="p-5">
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
                 Inventory Units by Expiry Category
               </h2>
-              <div className="h-64">
+              <AccessibleChart
+                label={'Inventory units by expiry category'}
+                heightClass="h-64"
+                summary={expiryChart.map((e) => ({ label: e.name, value: e.units }))}
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={expiryChart}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -137,7 +145,7 @@ export const ReportsPage: React.FC = () => {
                     <Bar dataKey="units" fill="#0d9488" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
+              </AccessibleChart>
             </Card>
           </div>
         </>

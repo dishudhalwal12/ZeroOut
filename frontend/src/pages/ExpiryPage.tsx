@@ -27,7 +27,25 @@ interface AtRiskBatch {
   expiry_category: string;
   expected_consumed_before_expiry: number;
   quantity_at_risk: number;
+  recommended_action: string;
+  action_rationale: string;
   storage_requirements: string;
+}
+
+const ACTION_LABELS: Record<string, string> = {
+  DISPOSE_EXPIRED: 'Dispose expired',
+  URGENT_REDISTRIBUTE: 'Urgent redistribute',
+  PRIORITIZE_FEFO_DISPENSE: 'Prioritize FEFO',
+  REDUCE_REORDER_AND_MONITOR: 'Reduce reorder',
+  SAFE_HOLD: 'Safe hold',
+};
+
+function actionVariant(action: string): 'critical' | 'high' | 'medium' | 'low' | 'neutral' {
+  if (action === 'DISPOSE_EXPIRED') return 'critical';
+  if (action === 'URGENT_REDISTRIBUTE') return 'high';
+  if (action === 'PRIORITIZE_FEFO_DISPENSE') return 'medium';
+  if (action === 'REDUCE_REORDER_AND_MONITOR') return 'low';
+  return 'neutral';
 }
 
 interface InventoryOption {
@@ -243,8 +261,8 @@ export const ExpiryPage: React.FC = () => {
 
       <Card className="p-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input
+          <Search className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
+          <input aria-label="Search batches"
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -276,13 +294,14 @@ export const ExpiryPage: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
                 <tr>
-                  <th className="py-3 px-4">Batch &amp; Storage</th>
-                  <th className="py-3 px-4">Facility &amp; Medicine</th>
-                  <th className="py-3 px-4">Qty</th>
-                  <th className="py-3 px-4">Expiry &amp; Days Left</th>
-                  <th className="py-3 px-4">FEFO Consumed / At Risk</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4 text-right">Action</th>
+                  <th scope="col" className="py-3 px-4">Batch &amp; Storage</th>
+                  <th scope="col" className="py-3 px-4">Facility &amp; Medicine</th>
+                  <th scope="col" className="py-3 px-4">Qty</th>
+                  <th scope="col" className="py-3 px-4">Expiry &amp; Days Left</th>
+                  <th scope="col" className="py-3 px-4">FEFO Consumed / At Risk</th>
+                  <th scope="col" className="py-3 px-4">Category</th>
+                  <th scope="col" className="py-3 px-4">Recommended Action</th>
+                  <th scope="col" className="py-3 px-4 text-right">Batch</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
@@ -312,6 +331,12 @@ export const ExpiryPage: React.FC = () => {
                     </td>
                     <td className="py-3 px-4">
                       <Badge variant={riskVariant(b.expiry_category)}>{b.expiry_category}</Badge>
+                    </td>
+                    <td className="py-3 px-4 max-w-xs">
+                      <Badge variant={actionVariant(b.recommended_action)}>
+                        {ACTION_LABELS[b.recommended_action] || b.recommended_action}
+                      </Badge>
+                      <p className="mt-1 text-[11px] leading-snug text-slate-600">{b.action_rationale}</p>
                     </td>
                     <td className="py-3 px-4 text-right">
                       <Button

@@ -110,11 +110,47 @@ def health_check(db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1"))
         return {"status": "healthy", "database": "connected", "app": settings.APP_NAME}
-    except Exception as exc:
+    except Exception:
+        # CWE-209: never echo driver/DSN details to the client.
+        logger.exception("Health check database probe failed")
         return JSONResponse(
             status_code=503,
-            content={"status": "unhealthy", "database": "error", "detail": str(exc)},
+            content={"status": "unhealthy", "database": "error"},
         )
+
+
+_CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "font-src 'self' data:; "
+    "connect-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "frame-ancestors 'none'"
+)
+
+_DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()"
+    )
+    if not request.url.path.startswith(_DOCS_PATHS):
+        response.headers.setdefault("Content-Security-Policy", _CONTENT_SECURITY_POLICY)
+    if settings.ENVIRONMENT == "production":
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
+    return response
 
 
 # Serve React production build when present
@@ -164,12 +200,27 @@ async def serve_root():
     )
 
 
-if _HAS_FRONTEND:
-    @app.get("/{full_path:path}", include_in_schema=False)
-    async def serve_spa(request: Request, full_path: str):
-        if full_path.startswith("api/") or full_path in ("health", "docs", "openapi.json", "redoc"):
-            return JSONResponse(status_code=404, content={"detail": "Not found"})
-        candidate = FRONTEND_DIST / full_path
-        if full_path and candidate.exists() and candidate.is_file():
-            return FileResponse(str(candidate))
-        return FileResponse(str(FRONTEND_DIST / "index.html"))
+def resolve_static_candidate(full_path: str):
+    """Return a resolved file inside the built frontend, or None.
+
+    Guards the SPA catch-all against path traversal (CWE-22): any path that
+    escapes ``frontend/dist`` is rejected before it can be served.
+    """
+    dist_root = FRONTEND_DIST.resolve()
+    candidate = (dist_root / full_path).resolve()
+    if full_path and candidate.is_relative_to(dist_root) and candidate.is_file():
+        return candidate
+    return None
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+async def serve_spa(request: Request, full_path: str):
+    if full_path.startswith("api/") or full_path in ("health", "docs", "openapi.json", "redoc"):
+        return JSONResponse(status_code=404, content={"detail": "Not found"})
+    if not _HAS_FRONTEND:
+        return JSONResponse(status_code=404, content={"detail": "Not found"})
+
+    candidate = resolve_static_candidate(full_path)
+    if candidate is not None:
+        return FileResponse(str(candidate))
+    return FileResponse(str(FRONTEND_DIST.resolve() / "index.html"))

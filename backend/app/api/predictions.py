@@ -7,9 +7,9 @@ from sqlalchemy.orm import Session
 from app.core.permissions import get_current_user
 from app.database.session import get_db
 from app.ml.forecasting import forecast_daily_demand
-from app.models import ConsumptionHistory, Facility, Inventory, Medicine, Prediction, User
+from app.models import ConsumptionHistory, Inventory, Prediction, User
 from app.schemas import PredictionOut, PredictionRunRequest
-from app.services.intelligence_service import get_usable_stock, get_usable_stock_map, run_predictions
+from app.services.intelligence_service import get_usable_stock_map, run_predictions
 from app.services.prediction_worker import prediction_worker
 from app.utils.audit import log_audit
 from app.utils.queries import get_facility_and_medicine_maps, resolve_facility_scope
@@ -64,6 +64,7 @@ def _serialize_predictions(db: Session, preds: List[Prediction]) -> List[Predict
 
 
 def _serialize_prediction(db: Session, p: Prediction) -> PredictionOut:
+    """Serialize a single prediction through the shared bulk serializer."""
     return _serialize_predictions(db, [p])[0]
 
 

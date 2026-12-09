@@ -218,8 +218,8 @@ export const MedicinesPage: React.FC = () => {
 
       <Card className="p-4">
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input
+          <Search className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
+          <input aria-label="Search medicines"
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -237,14 +237,14 @@ export const MedicinesPage: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
                 <tr>
-                  <th className="py-3 px-4">Code</th>
-                  <th className="py-3 px-4">Medicine &amp; Generic</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Criticality</th>
-                  <th className="py-3 px-4">Safety Stock</th>
-                  <th className="py-3 px-4">Unit Price</th>
-                  <th className="py-3 px-4">Storage</th>
-                  {user?.role === 'System Administrator' && <th className="py-3 px-4 text-right">Action</th>}
+                  <th scope="col" className="py-3 px-4">Code</th>
+                  <th scope="col" className="py-3 px-4">Medicine &amp; Generic</th>
+                  <th scope="col" className="py-3 px-4">Category</th>
+                  <th scope="col" className="py-3 px-4">Criticality</th>
+                  <th scope="col" className="py-3 px-4">Safety Stock</th>
+                  <th scope="col" className="py-3 px-4">Unit Price</th>
+                  <th scope="col" className="py-3 px-4">Storage</th>
+                  {user?.role === 'System Administrator' && <th scope="col" className="py-3 px-4 text-right">Action</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">

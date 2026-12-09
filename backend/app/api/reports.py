@@ -2,15 +2,20 @@ import csv
 import io
 from typing import List
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.permissions import ROLE_SYSTEM_ADMIN, get_current_user, require_roles
+from app.core.security import limiter
 from app.database.session import get_db
-from app.models import Alert, AuditLog, Facility, Medicine, Prediction, Recommendation, Transfer, User
+from app.models import Alert, AuditLog, Prediction, Recommendation, Transfer, User
 from app.schemas import AlertOut, AuditLogOut
-from app.services.intelligence_service import get_expiry_overview, run_predictions
+from app.services.intelligence_service import (
+    get_expiry_overview,
+    invalidate_expiry_cache,
+    run_predictions,
+)
 from app.utils.audit import log_audit
 from app.utils.queries import get_facility_and_medicine_maps
 from app.utils.seed import seed_database
@@ -127,12 +132,15 @@ def list_audit_logs(
 
 
 @router.post("/api/admin/reset-demo")
+@limiter.limit("3/minute")
 def reset_demo_data(
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
 ):
     stats = seed_database(db, force_reset=True)
     run_predictions(db)
+    invalidate_expiry_cache()
     log_audit(db, current_user.id, "DEMO_RESET", "system", None, "Reset simulated demo dataset to initial seed state.")
     db.commit()
     return {"message": "Simulated demo dataset reset successfully", "stats": stats}

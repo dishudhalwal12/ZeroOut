@@ -17,7 +17,11 @@ from app.schemas import (
     InventoryOut,
     InventoryUpdate,
 )
-from app.services.intelligence_service import get_usable_stock, get_usable_stock_map
+from app.services.intelligence_service import (
+    get_usable_stock,
+    get_usable_stock_map,
+    invalidate_expiry_cache,
+)
 from app.utils.audit import log_audit
 from app.utils.queries import resolve_facility_scope
 
@@ -97,6 +101,7 @@ def create_inventory(
     )
     db.commit()
     db.refresh(inv)
+    invalidate_expiry_cache()
     return _serialize_inventory(db, inv)
 
 
@@ -167,6 +172,7 @@ def update_inventory(
     )
     db.commit()
     db.refresh(inv)
+    invalidate_expiry_cache()
     return _serialize_inventory(db, inv)
 
 
@@ -245,4 +251,5 @@ def record_consumption(
     )
     db.commit()
     db.refresh(entry)
+    invalidate_expiry_cache()
     return entry

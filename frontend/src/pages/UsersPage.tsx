@@ -134,10 +134,10 @@ export const UsersPage: React.FC = () => {
           <table className="w-full text-left border-collapse">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
               <tr>
-                <th className="py-3 px-4">Name</th>
-                <th className="py-3 px-4">Email</th>
-                <th className="py-3 px-4">Role</th>
-                <th className="py-3 px-4">Status</th>
+                <th scope="col" className="py-3 px-4">Name</th>
+                <th scope="col" className="py-3 px-4">Email</th>
+                <th scope="col" className="py-3 px-4">Role</th>
+                <th scope="col" className="py-3 px-4">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">

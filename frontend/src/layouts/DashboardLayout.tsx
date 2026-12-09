@@ -65,7 +65,9 @@ export const DashboardLayout: React.FC = () => {
       </a>
       {/* Mobile backdrop */}
       {sidebarOpen && (
-        <div
+        <button
+          type="button"
+          aria-label="Close navigation overlay"
           className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
@@ -86,11 +88,11 @@ export const DashboardLayout: React.FC = () => {
               <span className="font-bold text-base tracking-tight text-white block leading-tight">
                 ZeroOut
               </span>
-              <span className="text-[11px] text-slate-400">Supply Intelligence</span>
+              <span className="text-[11px] text-slate-600">Supply Intelligence</span>
             </div>
           </div>
           <button
-            className="lg:hidden text-slate-400 hover:text-white"
+            className="lg:hidden text-slate-600 hover:text-white"
             onClick={() => setSidebarOpen(false)}
             aria-label="Close navigation"
           >

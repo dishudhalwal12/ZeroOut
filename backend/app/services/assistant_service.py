@@ -3,9 +3,29 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import Facility, Inventory, Medicine, Prediction, Recommendation
+from app.models import Facility, Medicine, Prediction, Recommendation
 from app.services.intelligence_service import get_expiry_overview, run_predictions
 from app.utils.queries import get_facility_and_medicine_maps
+
+
+def supply_chain_action(risk_level: str) -> str:
+    """Deterministic supply-chain action that reduces risk for a shortage."""
+    if risk_level == "Critical":
+        return (
+            "Trigger emergency redistribution from the nearest surplus facility; if no donor "
+            "passes the expiry and transport checks, approve expedited procurement immediately."
+        )
+    if risk_level == "High":
+        return (
+            "Run redistribution analysis for this medicine and pre-approve a safety-stock "
+            "procurement buffer before stock reaches the reorder point."
+        )
+    if risk_level == "Medium":
+        return (
+            "Keep the medicine under weekly review and place a routine purchase order sized to "
+            "the planning period plus safety stock."
+        )
+    return "No action required; coverage is above the reorder point."
 
 
 def _gather_context(db: Session, facility_id: Optional[int] = None) -> Dict[str, Any]:
@@ -59,9 +79,19 @@ def _gather_context(db: Session, facility_id: Optional[int] = None) -> Dict[str,
                 "days_of_stock": p.days_of_stock,
                 "risk_level": p.risk_level,
                 "stockout_date": str(p.predicted_stockout_date) if p.predicted_stockout_date else None,
+                "contributing_factors": p.contributing_factors
+                or "Risk derived from projected demand against usable stock and supplier lead time.",
+                "recommended_action": supply_chain_action(p.risk_level),
             }
             for p in critical_preds
         ],
+        "affected_facilities": sorted(
+            {
+                fac_map[p.facility_id].facility_name
+                for p in critical_preds
+                if p.facility_id in fac_map
+            }
+        ),
         "expiring_batches": [
             {
                 "batch_number": b["batch_number"],
@@ -70,6 +100,8 @@ def _gather_context(db: Session, facility_id: Optional[int] = None) -> Dict[str,
                 "quantity": b["quantity"],
                 "days_remaining": b["days_remaining"],
                 "quantity_at_risk": b["quantity_at_risk"],
+                "recommended_action": b["recommended_action"],
+                "action_rationale": b["action_rationale"],
             }
             for b in expiring_soon
         ],
@@ -146,7 +178,7 @@ def _deterministic_answer(question: str, ctx: Dict[str, Any]) -> str:
             f"- **Recommended Action:** Use the Interactive What-If Simulation module to test full network redistribution and procurement impact."
         )
 
-    # Default: Stockout & Risk summary
+    # Default: Stockout & Risk summary (Why + Affected Facilities + Action)
     shortages = ctx["critical_shortages"]
     if not shortages:
         return "All monitored facilities currently have healthy inventory coverage with no critical stockout risks."
@@ -155,9 +187,15 @@ def _deterministic_answer(question: str, ctx: Dict[str, Any]) -> str:
         lines.append(
             f"- **{s['medicine_name']}** at **{s['facility_name']}**: "
             f"**{s['risk_level']} Risk** — {s['days_of_stock']} days of stock left "
-            f"(Demand: {s['daily_demand']}/day, Stockout: {s['stockout_date'] or 'N/A'})."
+            f"(Demand: {s['daily_demand']}/day, Stockout: {s['stockout_date'] or 'N/A'}).\n"
+            f"  - **Why:** {s['contributing_factors']}\n"
+            f"  - **Recommended action:** {s['recommended_action']}"
         )
-    lines.append("\n**Recommended Action:** Review Smart Redistribution proposals first; initiate Procurement where no safe donor exists.")
+    if ctx.get("affected_facilities"):
+        lines.append(
+            "\n**Affected facilities:** " + ", ".join(ctx["affected_facilities"])
+        )
+    lines.append("\n**Network-level action:** Review Smart Redistribution proposals first; initiate Procurement where no safe donor exists.")
     return "\n".join(lines)
 
 
@@ -185,7 +223,7 @@ def answer_assistant_query(
         )
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{settings.GEMINI_MODEL}:generateContent?key={gemini_key}"
+            f"{settings.GEMINI_MODEL}:generateContent"
         )
         payload = {
             "contents": [
@@ -195,7 +233,11 @@ def answer_assistant_query(
         }
         try:
             with httpx.Client(timeout=12.0) as client:
-                resp = client.post(url, json=payload)
+                resp = client.post(
+                    url,
+                    json=payload,
+                    headers={"x-goog-api-key": gemini_key},
+                )
                 resp.raise_for_status()
                 data = resp.json()
                 text = data["candidates"][0]["content"]["parts"][0]["text"]

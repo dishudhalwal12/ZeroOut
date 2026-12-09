@@ -197,13 +197,13 @@ export const ProcurementPage: React.FC = () => {
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
                     <tr>
-                      <th className="py-3 px-4">Medicine &amp; Facility</th>
-                      <th className="py-3 px-4">Recommended Qty</th>
-                      <th className="py-3 px-4">Est. Cost</th>
-                      <th className="py-3 px-4">Required By / Lead Time</th>
-                      <th className="py-3 px-4">Urgency</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 text-right">Review</th>
+                      <th scope="col" className="py-3 px-4">Medicine &amp; Facility</th>
+                      <th scope="col" className="py-3 px-4">Recommended Qty</th>
+                      <th scope="col" className="py-3 px-4">Est. Cost</th>
+                      <th scope="col" className="py-3 px-4">Required By / Lead Time</th>
+                      <th scope="col" className="py-3 px-4">Urgency</th>
+                      <th scope="col" className="py-3 px-4">Status</th>
+                      <th scope="col" className="py-3 px-4 text-right">Review</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
@@ -274,14 +274,14 @@ export const ProcurementPage: React.FC = () => {
               <table className="w-full text-left border-collapse">
                 <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
                   <tr>
-                    <th className="py-3 px-4">PO #</th>
-                    <th className="py-3 px-4">Facility</th>
-                    <th className="py-3 px-4">Medicine</th>
-                    <th className="py-3 px-4">Supplier</th>
-                    <th className="py-3 px-4">Qty</th>
-                    <th className="py-3 px-4">Expected Delivery</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Action</th>
+                    <th scope="col" className="py-3 px-4">PO #</th>
+                    <th scope="col" className="py-3 px-4">Facility</th>
+                    <th scope="col" className="py-3 px-4">Medicine</th>
+                    <th scope="col" className="py-3 px-4">Supplier</th>
+                    <th scope="col" className="py-3 px-4">Qty</th>
+                    <th scope="col" className="py-3 px-4">Expected Delivery</th>
+                    <th scope="col" className="py-3 px-4">Status</th>
+                    <th scope="col" className="py-3 px-4 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">

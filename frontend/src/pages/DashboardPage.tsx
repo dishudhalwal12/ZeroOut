@@ -28,6 +28,7 @@ import {
 } from 'recharts';
 import { api, getErrorMessage } from '../services/api';
 import {
+  AccessibleChart,
   Badge,
   Button,
   Card,
@@ -262,7 +263,11 @@ export const DashboardPage: React.FC = () => {
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
                 Network Consumption Trend ({daysFilter} Days)
               </h2>
-              <div className="h-64">
+              <AccessibleChart
+                label={`Network medicine consumption trend over the last ${daysFilter} days`}
+                heightClass="h-64"
+                summary={trends.map((t) => ({ label: t.date, value: t.quantity_consumed }))}
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={trends}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -278,14 +283,18 @@ export const DashboardPage: React.FC = () => {
                     />
                   </AreaChart>
                 </ResponsiveContainer>
-              </div>
+              </AccessibleChart>
             </Card>
 
             <Card className="p-5">
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
                 Stockout Risk Distribution
               </h2>
-              <div className="h-64">
+              <AccessibleChart
+                label={'Stockout risk distribution by risk level'}
+                heightClass="h-64"
+                summary={riskDist.map((r) => ({ label: r.risk_level, value: r.count }))}
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -308,7 +317,7 @@ export const DashboardPage: React.FC = () => {
                     <Tooltip />
                   </PieChart>
                 </ResponsiveContainer>
-              </div>
+              </AccessibleChart>
               <div className="flex flex-wrap justify-center gap-3 mt-2">
                 {riskDist.map((r) => (
                   <div key={r.risk_level} className="flex items-center gap-1.5 text-xs">
@@ -331,7 +340,11 @@ export const DashboardPage: React.FC = () => {
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
                 Facility-Wise Inventory Comparison (Units)
               </h2>
-              <div className="h-64">
+              <AccessibleChart
+                label={'Facility-wise inventory comparison in units'}
+                heightClass="h-64"
+                summary={facComp.map((f) => ({ label: f.facility_code, value: f.total_units }))}
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={facComp}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -341,14 +354,18 @@ export const DashboardPage: React.FC = () => {
                     <Bar dataKey="total_units" fill="#047857" radius={[4, 4, 0, 0]} name="Total Units" />
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
+              </AccessibleChart>
             </Card>
 
             <Card className="p-5">
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
                 Batch Expiry Monitoring
               </h2>
-              <div className="h-64">
+              <AccessibleChart
+                label={'Batch expiry monitoring by category'}
+                heightClass="h-64"
+                summary={expiryChartData.map((e) => ({ label: e.name, value: e.value }))}
+              >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={expiryChartData} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -358,7 +375,7 @@ export const DashboardPage: React.FC = () => {
                     <Bar dataKey="value" fill="#0d9488" radius={[0, 4, 4, 0]} name="Batches" />
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
+              </AccessibleChart>
             </Card>
           </div>
 
@@ -401,7 +418,7 @@ export const DashboardPage: React.FC = () => {
                       </span>
                       <p className="text-xs text-slate-600">{log.description}</p>
                     </div>
-                    <span className="text-[10px] text-slate-400 shrink-0">
+                    <span className="text-[10px] text-slate-600 shrink-0">
                       {new Date(log.timestamp).toLocaleTimeString()}
                     </span>
                   </div>

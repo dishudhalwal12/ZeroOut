@@ -106,10 +106,10 @@ export const AlertsPage: React.FC = () => {
           <table className="w-full text-left border-collapse">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
               <tr>
-                <th className="py-2.5 px-4">Timestamp</th>
-                <th className="py-2.5 px-4">Action</th>
-                <th className="py-2.5 px-4">Entity</th>
-                <th className="py-2.5 px-4">Description</th>
+                <th scope="col" className="py-2.5 px-4">Timestamp</th>
+                <th scope="col" className="py-2.5 px-4">Action</th>
+                <th scope="col" className="py-2.5 px-4">Entity</th>
+                <th scope="col" className="py-2.5 px-4">Description</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">

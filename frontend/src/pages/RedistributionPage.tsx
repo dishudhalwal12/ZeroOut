@@ -146,7 +146,7 @@ export const RedistributionPage: React.FC = () => {
           <label className="block text-xs font-semibold text-slate-700 mb-1">
             Planning Horizon (Days)
           </label>
-          <input
+          <input aria-label="Planning horizon in days"
             type="number"
             min={7}
             max={90}
@@ -159,7 +159,7 @@ export const RedistributionPage: React.FC = () => {
           <label className="block text-xs font-semibold text-slate-700 mb-1">
             Unmet Demand Penalty Weight
           </label>
-          <input
+          <input aria-label="Unmet demand penalty weight"
             type="number"
             min={1}
             max={50}
@@ -172,7 +172,7 @@ export const RedistributionPage: React.FC = () => {
           <label className="block text-xs font-semibold text-slate-700 mb-1">
             Transport Distance Weight
           </label>
-          <input
+          <input aria-label="Transport distance weight"
             type="number"
             min={0}
             max={20}
@@ -206,7 +206,7 @@ export const RedistributionPage: React.FC = () => {
 
                   <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-brand-800">
                     <span>{p.source_facility_name}</span>
-                    <ArrowRight className="w-4 h-4 text-slate-400" />
+                    <ArrowRight className="w-4 h-4 text-slate-600" />
                     <span>{p.destination_facility_name}</span>
                     <Badge variant="navy">{p.recommended_quantity} units</Badge>
                     <span className="text-xs text-slate-500">

@@ -13,6 +13,74 @@ class BatchExpiryStatus:
     expiry_category: str
     expected_consumed_before_expiry: int
     quantity_at_risk: int
+    recommended_action: str
+    action_rationale: str
+
+
+ACTION_DISPOSE = "DISPOSE_EXPIRED"
+ACTION_URGENT_REDISTRIBUTE = "URGENT_REDISTRIBUTE"
+ACTION_PRIORITIZE_FEFO = "PRIORITIZE_FEFO_DISPENSE"
+ACTION_REDUCE_REORDER = "REDUCE_REORDER_AND_MONITOR"
+ACTION_SAFE_HOLD = "SAFE_HOLD"
+
+
+def recommend_expiry_action(
+    days_remaining: int,
+    quantity: int,
+    quantity_at_risk: int,
+) -> tuple[str, str]:
+    """Deterministic wastage-prevention action for one batch.
+
+    The mapping is intentionally rule-based (no randomness, no model calls) so the
+    recommendation is reproducible and auditable for every batch.
+    """
+    if quantity <= 0:
+        return (
+            ACTION_SAFE_HOLD,
+            "No usable units remain in this batch; no wastage action is required.",
+        )
+    if days_remaining <= 0:
+        return (
+            ACTION_DISPOSE,
+            f"Batch expired {abs(days_remaining)} day(s) ago. Quarantine and dispose of "
+            f"{quantity} unit(s); it must never be dispensed or redistributed.",
+        )
+    if days_remaining <= 15:
+        if quantity_at_risk > 0:
+            return (
+                ACTION_URGENT_REDISTRIBUTE,
+                f"{quantity_at_risk} of {quantity} unit(s) will expire within {days_remaining} "
+                "day(s). Redistribute to a higher-demand facility now to avoid wastage.",
+            )
+        return (
+            ACTION_PRIORITIZE_FEFO,
+            f"All {quantity} unit(s) are projected to be consumed within {days_remaining} "
+            "day(s). Dispense strictly in FEFO order to guarantee consumption.",
+        )
+    if days_remaining <= 45:
+        if quantity_at_risk > 0:
+            return (
+                ACTION_PRIORITIZE_FEFO,
+                f"{quantity_at_risk} of {quantity} unit(s) are at risk before expiry in "
+                f"{days_remaining} day(s). Prioritise FEFO dispensing and offer surplus to "
+                "network peers.",
+            )
+        return (
+            ACTION_PRIORITIZE_FEFO,
+            f"Batch enters the 45-day window in {days_remaining} day(s) and is projected to "
+            "clear. Keep it at the front of the dispensing queue.",
+        )
+    if quantity_at_risk > 0:
+        return (
+            ACTION_REDUCE_REORDER,
+            f"{quantity_at_risk} of {quantity} unit(s) are projected to remain unused at expiry. "
+            "Reduce the next reorder quantity and monitor consumption.",
+        )
+    return (
+        ACTION_SAFE_HOLD,
+        f"Coverage is healthy ({days_remaining} day(s) remaining, no projected wastage). "
+        "No action required.",
+    )
 
 
 def classify_expiry_category(expiry_date: date, ref_date: date) -> str:
@@ -56,6 +124,8 @@ def analyze_fefo_batches(
             cumulative_consumed += expected_consumed
             at_risk = max(0, qty - expected_consumed)
 
+        action, rationale = recommend_expiry_action(days_rem, qty, at_risk)
+
         results.append(
             BatchExpiryStatus(
                 batch_id=b["id"],
@@ -66,6 +136,8 @@ def analyze_fefo_batches(
                 expiry_category=category,
                 expected_consumed_before_expiry=expected_consumed,
                 quantity_at_risk=at_risk,
+                recommended_action=action,
+                action_rationale=rationale,
             )
         )
 

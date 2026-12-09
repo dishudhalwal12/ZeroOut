@@ -115,13 +115,13 @@ export const TransfersPage: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
                 <tr>
-                  <th className="py-3 px-4">ID</th>
-                  <th className="py-3 px-4">Medicine &amp; Batch</th>
-                  <th className="py-3 px-4">Route</th>
-                  <th className="py-3 px-4">Quantity</th>
-                  <th className="py-3 px-4">Transit</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th scope="col" className="py-3 px-4">ID</th>
+                  <th scope="col" className="py-3 px-4">Medicine &amp; Batch</th>
+                  <th scope="col" className="py-3 px-4">Route</th>
+                  <th scope="col" className="py-3 px-4">Quantity</th>
+                  <th scope="col" className="py-3 px-4">Transit</th>
+                  <th scope="col" className="py-3 px-4">Status</th>
+                  <th scope="col" className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">

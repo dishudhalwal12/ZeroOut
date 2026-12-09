@@ -3,11 +3,35 @@ import { Bot, Send, Sparkles } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
 import { Badge, Button, Card, ErrorBanner } from '../components/UI';
 
+interface ShortageEvidence {
+  facility_name: string;
+  medicine_name: string;
+  risk_level: string;
+  days_of_stock: number;
+  contributing_factors: string;
+  recommended_action: string;
+}
+
+interface ExpiryEvidence {
+  medicine_name: string;
+  facility_name: string;
+  days_remaining: number;
+  quantity_at_risk: number;
+  recommended_action: string;
+}
+
+interface SupportingData {
+  critical_shortages?: ShortageEvidence[];
+  affected_facilities?: string[];
+  expiring_batches?: ExpiryEvidence[];
+}
+
 interface Message {
   role: 'user' | 'assistant';
   text: string;
   provider?: string;
   disclaimer?: string;
+  supportingData?: SupportingData;
 }
 
 const SAMPLE_QUESTIONS = [
@@ -46,6 +70,7 @@ export const AssistantPage: React.FC = () => {
           text: res.data.answer,
           provider: res.data.provider,
           disclaimer: res.data.disclaimer,
+          supportingData: res.data.supporting_data,
         },
       ]);
     } catch (err) {
@@ -102,6 +127,56 @@ export const AssistantPage: React.FC = () => {
                   </div>
                 )}
                 <div>{m.text}</div>
+                {m.role === 'assistant' && m.supportingData && (
+                  <details className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
+                    <summary className="cursor-pointer text-xs font-semibold text-brand-800">
+                      Decision Evidence (Why • Affected Facilities • Recommended Action)
+                    </summary>
+                    <div className="mt-2 space-y-3 text-xs text-slate-700">
+                      {(m.supportingData.critical_shortages || []).length > 0 && (
+                        <div>
+                          <p className="font-semibold text-slate-800">At-risk medicines (why)</p>
+                          <ul className="mt-1 space-y-2">
+                            {(m.supportingData.critical_shortages || []).slice(0, 4).map((s) => (
+                              <li key={`${s.facility_name}-${s.medicine_name}`}>
+                                <span className="font-medium">
+                                  {s.medicine_name} @ {s.facility_name}
+                                </span>{' '}
+                                — {s.risk_level} risk, {s.days_of_stock} days of stock.
+                                <br />
+                                <span className="text-slate-600">Why: {s.contributing_factors}</span>
+                                <br />
+                                <span className="text-slate-600">Action: {s.recommended_action}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {(m.supportingData.affected_facilities || []).length > 0 && (
+                        <div>
+                          <p className="font-semibold text-slate-800">Affected facilities</p>
+                          <p className="text-slate-600">
+                            {(m.supportingData.affected_facilities || []).join(', ')}
+                          </p>
+                        </div>
+                      )}
+                      {(m.supportingData.expiring_batches || []).length > 0 && (
+                        <div>
+                          <p className="font-semibold text-slate-800">Expiry actions</p>
+                          <ul className="mt-1 space-y-1">
+                            {(m.supportingData.expiring_batches || []).slice(0, 4).map((b) => (
+                              <li key={`${b.medicine_name}-${b.facility_name}-${b.days_remaining}`}>
+                                {b.medicine_name} @ {b.facility_name}: {b.quantity_at_risk} units at
+                                risk in {b.days_remaining} days →{' '}
+                                <span className="font-medium">{b.recommended_action}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </details>
+                )}
                 {m.disclaimer && (
                   <p className="mt-3 pt-2 border-t border-slate-200 text-[11px] text-slate-500">
                     {m.disclaimer}
@@ -119,7 +194,7 @@ export const AssistantPage: React.FC = () => {
           }}
           className="flex gap-2 pt-3 border-t border-slate-200"
         >
-          <input
+          <input aria-label="Ask the decision assistant"
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}

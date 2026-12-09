@@ -1,7 +1,7 @@
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 import math
-from typing import Dict, List, Optional
+from typing import Dict, List, Tuple
 
 try:
     from ortools.linear_solver import pywraplp
@@ -77,6 +77,126 @@ class OptimizedTransferPlan:
     priority: str
 
 
+def _ortools_allocate(
+    donors: List["DonorBatchOption"],
+    receivers: List["ReceiverNeed"],
+    edges: List[tuple],
+    weight_transport_cost: float,
+    weight_unmet_demand: float,
+    weight_expiry_saving: float,
+) -> Tuple[List[tuple], bool]:
+    """Solve the redistribution MIP with CBC.
+
+    Returns ``(allocations, failed)``. ``failed`` is True whenever the engine is
+    unavailable or the solver returns a non-optimal/non-feasible status, so the
+    caller can fall back to the deterministic FEFO plan instead of silently
+    returning an empty proposal list.
+    """
+    if not ORTOOLS_AVAILABLE:
+        return [], True
+
+    solver = pywraplp.Solver.CreateSolver("CBC")
+    if solver is None:
+        return [], True
+
+    x = {}
+    for d_idx, r_idx, _dist, _transport, _days in edges:
+        ub = min(
+            donors[d_idx].eligible_surplus,
+            donors[d_idx].batch_quantity,
+            receivers[r_idx].requirement_qty,
+        )
+        x[(d_idx, r_idx)] = solver.IntVar(0, ub, f"x_{d_idx}_{r_idx}")
+
+    unmet = {
+        r_idx: solver.NumVar(0, receivers[r_idx].requirement_qty, f"unmet_{r_idx}")
+        for r_idx in range(len(receivers))
+    }
+
+    # Index edges once so each constraint is built in O(edges), not O(F*D*E).
+    edges_by_donor: Dict[int, List[tuple]] = {}
+    edges_by_receiver: Dict[int, List[tuple]] = {}
+    for edge in edges:
+        edges_by_donor.setdefault(edge[0], []).append(edge)
+        edges_by_receiver.setdefault(edge[1], []).append(edge)
+
+    # Donor facility surplus constraint: the conservative (minimum) per-facility
+    # eligible surplus bounds the sum of all of that facility's batch variables.
+    facility_batches: Dict[int, List[int]] = {}
+    for d_idx, d in enumerate(donors):
+        facility_batches.setdefault(d.facility_id, []).append(d_idx)
+
+    for _fac_id, d_indices in facility_batches.items():
+        fac_surplus = min(donors[di].eligible_surplus for di in d_indices)
+        vars_for_fac = [
+            x[(edge[0], edge[1])] for di in d_indices for edge in edges_by_donor.get(di, [])
+        ]
+        if vars_for_fac:
+            solver.Add(sum(vars_for_fac) <= fac_surplus)
+
+    # Individual batch capacity constraint
+    for d_idx, d in enumerate(donors):
+        vars_for_batch = [x[(edge[0], edge[1])] for edge in edges_by_donor.get(d_idx, [])]
+        if vars_for_batch:
+            solver.Add(sum(vars_for_batch) <= d.batch_quantity)
+
+    # Receiver demand balance
+    for r_idx, r in enumerate(receivers):
+        vars_for_rec = [x[(edge[0], edge[1])] for edge in edges_by_receiver.get(r_idx, [])]
+        solver.Add(sum(vars_for_rec) + unmet[r_idx] == r.requirement_qty)
+
+    # Objective function
+    objective = solver.Objective()
+    for r_idx in range(len(receivers)):
+        objective.SetCoefficient(unmet[r_idx], weight_unmet_demand)
+
+    for d_idx, r_idx, dist_km, _, days_to_expiry in edges:
+        dist_norm = dist_km / 100.0
+        # Higher urgency bonus if the batch expires sooner (within 60 days)
+        expiry_urgency = max(0.0, (60.0 - min(60, days_to_expiry)) / 60.0)
+        cost_coeff = (weight_transport_cost * dist_norm) - (weight_expiry_saving * expiry_urgency)
+        objective.SetCoefficient(x[(d_idx, r_idx)], cost_coeff)
+
+    objective.SetMinimization()
+    status = solver.Solve()
+
+    if status not in (pywraplp.Solver.OPTIMAL, pywraplp.Solver.FEASIBLE):
+        # INFEASIBLE / UNBOUNDED / ABNORMAL / NOT_SOLVED -> deterministic fallback
+        return [], True
+
+    allocations: List[tuple] = []
+    for d_idx, r_idx, dist_km, transport_days, _ in edges:
+        qty = int(round(x[(d_idx, r_idx)].solution_value()))
+        if qty > 0:
+            allocations.append((d_idx, r_idx, qty, dist_km, transport_days))
+    return allocations, False
+
+
+def _greedy_fefo_allocate(
+    donors: List["DonorBatchOption"],
+    receivers: List["ReceiverNeed"],
+    edges: List[tuple],
+) -> List[tuple]:
+    """Deterministic FEFO-then-distance fallback plan (no solver required)."""
+    rem_fac_surplus: Dict[int, int] = {}
+    for d in donors:
+        current = rem_fac_surplus.get(d.facility_id, d.eligible_surplus)
+        rem_fac_surplus[d.facility_id] = min(current, d.eligible_surplus)
+    rem_batch_qty = {i: d.batch_quantity for i, d in enumerate(donors)}
+    rem_req = {i: r.requirement_qty for i, r in enumerate(receivers)}
+
+    allocations: List[tuple] = []
+    for d_idx, r_idx, dist_km, transport_days, _ in sorted(edges, key=lambda e: (e[4], e[2])):
+        fac_id = donors[d_idx].facility_id
+        qty = min(rem_fac_surplus[fac_id], rem_batch_qty[d_idx], rem_req[r_idx])
+        if qty > 0:
+            allocations.append((d_idx, r_idx, qty, dist_km, transport_days))
+            rem_fac_surplus[fac_id] -= qty
+            rem_batch_qty[d_idx] -= qty
+            rem_req[r_idx] -= qty
+    return allocations
+
+
 def optimize_redistribution(
     donors: List[DonorBatchOption],
     receivers: List[ReceiverNeed],
@@ -129,89 +249,19 @@ def optimize_redistribution(
     if not edges:
         return []
 
-    allocations: List[tuple] = []  # (d_idx, r_idx, qty, dist_km, transport_days)
+    allocations, solver_failed = _ortools_allocate(
+        donors,
+        receivers,
+        edges,
+        weight_transport_cost,
+        weight_unmet_demand,
+        weight_expiry_saving,
+    )
 
-    if ORTOOLS_AVAILABLE:
-        solver = pywraplp.Solver.CreateSolver("CBC")
-        if solver is not None:
-            x = {}
-            for d_idx, r_idx, dist_km, transport_days, days_to_expiry in edges:
-                ub = min(donors[d_idx].eligible_surplus, donors[d_idx].batch_quantity, receivers[r_idx].requirement_qty)
-                x[(d_idx, r_idx)] = solver.IntVar(0, ub, f"x_{d_idx}_{r_idx}")
-
-            unmet = {
-                r_idx: solver.NumVar(0, receivers[r_idx].requirement_qty, f"unmet_{r_idx}")
-                for r_idx in range(len(receivers))
-            }
-
-            # Donor facility total surplus constraint (across batches of same facility)
-            facility_batches: Dict[int, List[int]] = {}
-            for d_idx, d in enumerate(donors):
-                facility_batches.setdefault(d.facility_id, []).append(d_idx)
-
-            for fac_id, d_indices in facility_batches.items():
-                fac_surplus = donors[d_indices[0]].eligible_surplus
-                vars_for_fac = [
-                    x[(di, ri)]
-                    for di in d_indices
-                    for (d_i, ri, _, _, _) in edges
-                    if d_i == di
-                ]
-                if vars_for_fac:
-                    solver.Add(sum(vars_for_fac) <= fac_surplus)
-
-            # Individual batch capacity constraint
-            for d_idx, d in enumerate(donors):
-                vars_for_batch = [
-                    x[(di, ri)] for (di, ri, _, _, _) in edges if di == d_idx
-                ]
-                if vars_for_batch:
-                    solver.Add(sum(vars_for_batch) <= d.batch_quantity)
-
-            # Receiver demand balance
-            for r_idx, r in enumerate(receivers):
-                vars_for_rec = [
-                    x[(di, ri)] for (di, ri, _, _, _) in edges if ri == r_idx
-                ]
-                solver.Add(sum(vars_for_rec) + unmet[r_idx] == r.requirement_qty)
-
-            # Objective function
-            objective = solver.Objective()
-            for r_idx in range(len(receivers)):
-                objective.SetCoefficient(unmet[r_idx], weight_unmet_demand)
-
-            for d_idx, r_idx, dist_km, _, days_to_expiry in edges:
-                dist_norm = dist_km / 100.0
-                # Higher urgency bonus if batch expires sooner (within 60 days)
-                expiry_urgency = max(0.0, (60.0 - min(60, days_to_expiry)) / 60.0)
-                cost_coeff = (weight_transport_cost * dist_norm) - (weight_expiry_saving * expiry_urgency)
-                objective.SetCoefficient(x[(d_idx, r_idx)], cost_coeff)
-
-            objective.SetMinimization()
-            status = solver.Solve()
-
-            if status in (pywraplp.Solver.OPTIMAL, pywraplp.Solver.FEASIBLE):
-                for d_idx, r_idx, dist_km, transport_days, _ in edges:
-                    qty = int(round(x[(d_idx, r_idx)].solution_value()))
-                    if qty > 0:
-                        allocations.append((d_idx, r_idx, qty, dist_km, transport_days))
-
-    # Deterministic fallback if OR-Tools was unavailable or returned nothing
-    if not allocations and not ORTOOLS_AVAILABLE:
-        rem_fac_surplus = {d.facility_id: d.eligible_surplus for d in donors}
-        rem_batch_qty = {i: d.batch_quantity for i, d in enumerate(donors)}
-        rem_req = {i: r.requirement_qty for i, r in enumerate(receivers)}
-
-        # Sort edges by expiry (FEFO) then distance
-        sorted_edges = sorted(edges, key=lambda e: (e[4], e[2]))
-        for d_idx, r_idx, dist_km, transport_days, _ in sorted_edges:
-            d = donors[d_idx]
-            qty = min(rem_fac_surplus[d.facility_id], rem_batch_qty[d_idx], rem_req[r_idx])
-            if qty > 0:
-                allocations.append((d_idx, r_idx, qty, dist_km, transport_days))
-                rem_fac_surplus[d.facility_id] -= qty
-                rem_batch_qty[d_idx] -= qty
-                rem_req[r_idx] -= qty
+    # Deterministic fallback when OR-Tools is unavailable, cannot start, or the
+    # solver returns INFEASIBLE / non-optimal status.
+    if not allocations and (solver_failed or not ORTOOLS_AVAILABLE):
+        allocations = _greedy_fefo_allocate(donors, receivers, edges)
 
     # Build rich proposal objects
     donor_running_stock = {d.facility_id: d.total_usable_stock for d in donors}

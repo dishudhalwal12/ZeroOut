@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.algorithms.optimization import estimate_transport_days, haversine_km
 from app.core.permissions import get_current_user
 from app.database.session import get_db
-from app.models import Facility, Inventory, Medicine, MedicineBatch, Recommendation, User
+from app.models import Inventory, MedicineBatch, Recommendation, User
 from app.schemas import RedistributionAnalyzeRequest, RedistributionProposalOut
 from app.services.intelligence_service import analyze_redistribution, get_usable_stock_map
 from app.utils.audit import log_audit

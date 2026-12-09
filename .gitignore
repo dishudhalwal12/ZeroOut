@@ -43,3 +43,10 @@ Thumbs.db
 *.db-wal
 *.db-shm
 *.sqlite-*
+
+# Coverage artifacts
+coverage/
+coverage.xml
+lcov.info
+frontend/coverage/
+frontend/coverage.xml

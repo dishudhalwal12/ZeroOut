@@ -99,7 +99,7 @@ export const SimulationPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Facility</label>
-            <select
+            <select aria-label="Select facility for simulation"
               value={facilityId}
               onChange={(e) => setFacilityId(Number(e.target.value))}
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
@@ -114,7 +114,7 @@ export const SimulationPage: React.FC = () => {
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Medicine</label>
-            <select
+            <select aria-label="Select medicine for simulation"
               value={medicineId}
               onChange={(e) => setMedicineId(Number(e.target.value))}
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
@@ -131,7 +131,7 @@ export const SimulationPage: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Demand Change: <strong>{demandMultiplier > 0 ? `+${demandMultiplier}%` : `${demandMultiplier}%`}</strong>
             </label>
-            <input
+            <input aria-label="Current inventory override"
               type="range"
               min={-50}
               max={200}
@@ -146,7 +146,7 @@ export const SimulationPage: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Override Current Inventory (optional)
             </label>
-            <input
+            <input aria-label="Daily demand override"
               type="number"
               min={0}
               value={inventoryOverride}
@@ -160,7 +160,7 @@ export const SimulationPage: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Override Supplier Lead Time (days)
             </label>
-            <input
+            <input aria-label="Demand surge multiplier percentage"
               type="number"
               min={1}
               max={180}
@@ -175,7 +175,7 @@ export const SimulationPage: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Override Safety Stock (optional)
             </label>
-            <input
+            <input aria-label="Lead time override in days"
               type="number"
               min={0}
               value={safetyOverride}
@@ -189,7 +189,7 @@ export const SimulationPage: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Shift Batch Expiry Dates (days)
             </label>
-            <input
+            <input aria-label="Safety stock override"
               type="number"
               min={-365}
               max={365}

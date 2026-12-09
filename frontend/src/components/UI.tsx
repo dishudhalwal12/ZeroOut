@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
 
 export const Card: React.FC<{
@@ -98,8 +98,12 @@ export const StatCard: React.FC<{
 };
 
 export const LoadingSpinner: React.FC<{ label?: string }> = ({ label = 'Loading data...' }) => (
-  <div className="flex items-center justify-center py-12 text-slate-500 gap-2">
-    <Loader2 className="w-5 h-5 animate-spin text-brand-700" />
+  <div
+    role="status"
+    aria-live="polite"
+    className="flex items-center justify-center py-12 text-slate-500 gap-2"
+  >
+    <Loader2 className="w-5 h-5 animate-spin text-brand-700" aria-hidden="true" />
     <span className="text-sm">{label}</span>
   </div>
 );
@@ -172,19 +176,79 @@ export const ConfirmDialog: React.FC<{
   onConfirm,
   onCancel,
 }) => {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const previouslyFocused = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    previouslyFocused.current = document.activeElement as HTMLElement | null;
+
+    const getFocusable = () =>
+      Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ) ?? []
+      );
+
+    const initial = getFocusable();
+    (initial[initial.length - 1] ?? dialogRef.current)?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCancel();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previouslyFocused.current?.focus?.();
+    };
+  }, [open, onCancel]);
+
   if (!open) return null;
+
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-dialog-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }}
     >
-      <Card className="max-w-md w-full p-6">
-        <h3 id="confirm-dialog-title" className="text-lg font-semibold text-slate-900">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        tabIndex={-1}
+        className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+      >
+        <h3 id={titleId} className="text-lg font-semibold text-slate-900">
           {title}
         </h3>
-        <p className="mt-2 text-sm text-slate-600">{message}</p>
+        <p id={descriptionId} className="mt-2 text-sm text-slate-600">
+          {message}
+        </p>
         <div className="mt-6 flex justify-end gap-3">
           <Button variant="outline" onClick={onCancel}>
             Cancel
@@ -193,7 +257,44 @@ export const ConfirmDialog: React.FC<{
             {confirmLabel}
           </Button>
         </div>
-      </Card>
+      </div>
     </div>
   );
 };
+
+/**
+ * Accessible chart wrapper.
+ *
+ * Renders the chart as a single `role="img"` with a descriptive `aria-label`,
+ * and pairs it with an `.sr-only` data table so screen-reader users receive the
+ * same key figures as sighted users (WCAG 2.2 AA, 1.1.1 + 1.3.1).
+ */
+export const AccessibleChart: React.FC<{
+  label: string;
+  summary: { label: string; value: string | number }[];
+  heightClass?: string;
+  children: React.ReactNode;
+}> = ({ label, summary, heightClass = 'h-64', children }) => (
+  <div>
+    <div role="img" aria-label={label} className={`${heightClass} w-full`}>
+      {children}
+    </div>
+    <table className="sr-only">
+      <caption>{label}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Series</th>
+          <th scope="col">Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        {summary.map((row) => (
+          <tr key={`${row.label}-${row.value}`}>
+            <th scope="row">{row.label}</th>
+            <td>{row.value}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+);

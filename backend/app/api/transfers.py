@@ -5,13 +5,15 @@ from sqlalchemy.orm import Session
 from app.core.permissions import (
     ROLE_FACILITY_MANAGER,
     ROLE_NETWORK_ADMIN,
+    ROLE_PROCUREMENT_OFFICER,
     ROLE_SYSTEM_ADMIN,
     get_current_user,
     is_network_wide_role,
     require_roles,
+    verify_facility_access,
 )
 from app.database.session import get_db
-from app.models import Facility, Medicine, MedicineBatch, Transfer, User
+from app.models import MedicineBatch, Transfer, User
 from app.schemas import TransferCreate, TransferOut
 from app.services.transfer_service import (
     approve_transfer,
@@ -91,8 +93,19 @@ def list_transfers(
 def propose_transfer(
     payload: TransferCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(
+        require_roles(
+            [
+                ROLE_SYSTEM_ADMIN,
+                ROLE_NETWORK_ADMIN,
+                ROLE_FACILITY_MANAGER,
+                ROLE_PROCUREMENT_OFFICER,
+            ]
+        )
+    ),
 ):
+    # A facility-scoped user may only propose transfers out of their own facility.
+    verify_facility_access(current_user, payload.source_facility_id)
     t = create_transfer_proposal(
         db=db,
         source_facility_id=payload.source_facility_id,

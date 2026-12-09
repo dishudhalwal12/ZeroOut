@@ -3,7 +3,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models import Inventory, Medicine, MedicineBatch, Transfer
-from app.services.intelligence_service import get_usable_stock
+from app.services.intelligence_service import get_usable_stock, invalidate_expiry_cache
 from app.utils.audit import log_audit
 
 
@@ -84,6 +84,7 @@ def create_transfer_proposal(
     )
     db.commit()
     db.refresh(transfer)
+    invalidate_expiry_cache()
     return transfer
 
 
@@ -134,6 +135,7 @@ def approve_transfer(db: Session, transfer_id: int, approver_id: int) -> Transfe
     )
     db.commit()
     db.refresh(transfer)
+    invalidate_expiry_cache()
     return transfer
 
 
@@ -163,6 +165,7 @@ def reject_transfer(db: Session, transfer_id: int, user_id: int) -> Transfer:
     )
     db.commit()
     db.refresh(transfer)
+    invalidate_expiry_cache()
     return transfer
 
 
@@ -199,6 +202,7 @@ def dispatch_transfer(db: Session, transfer_id: int, user_id: int) -> Transfer:
     )
     db.commit()
     db.refresh(transfer)
+    invalidate_expiry_cache()
     return transfer
 
 
@@ -266,4 +270,5 @@ def receive_transfer(db: Session, transfer_id: int, user_id: int) -> Transfer:
     )
     db.commit()
     db.refresh(transfer)
+    invalidate_expiry_cache()
     return transfer

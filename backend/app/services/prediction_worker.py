@@ -1,6 +1,6 @@
 import logging
 import threading
-import time
+
 from typing import Any, Callable, Dict, Optional
 
 from sqlalchemy.orm import Session
