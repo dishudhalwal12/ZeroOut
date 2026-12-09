@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react';
  * re-renders never re-run the effect or re-steal focus.
  */
 export function useAccessibleDialog(
-  dialogRef: React.RefObject<HTMLDivElement | null>,
+  dialogRef: React.RefObject<HTMLElement | null>,
   active: boolean,
   onClose: () => void,
   options?: { dismissible?: boolean },

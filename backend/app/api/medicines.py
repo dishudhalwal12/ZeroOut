@@ -1,5 +1,5 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.permissions import (
@@ -22,10 +22,12 @@ VALID_CRITICALITY = {"Critical", "Essential", "Standard"}
 
 @router.get("", response_model=List[MedicineOut])
 def list_medicines(
+    limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    return db.query(Medicine).order_by(Medicine.id.asc()).all()
+    return db.query(Medicine).order_by(Medicine.id.asc()).offset(offset).limit(limit).all()
 
 
 @router.post("", response_model=MedicineOut, status_code=status.HTTP_201_CREATED)

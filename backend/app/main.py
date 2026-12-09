@@ -41,14 +41,39 @@ settings = get_settings()
 logger = logging.getLogger("zeroout")
 
 
+_WEAK_SECRET_SUBSTRINGS = (
+    "dev-insecure",
+    "replace-with",
+    "changeme",
+    "change-in-production",
+    "your-secret",
+    "placeholder",
+    "example",
+    "secret-key-min",
+)
+
+
 def validate_production_secret(cfg) -> None:
-    """Fail fast in production when SECRET_KEY is the dev default or too short."""
-    if cfg.ENVIRONMENT == "production" and (
-        cfg.SECRET_KEY.startswith("dev-insecure") or len(cfg.SECRET_KEY) < 32
-    ):
+    """Fail fast in production on default, placeholder, short, or low-entropy secrets.
+
+    Rejects (case-insensitively,ignoring ``_``/``-`` differences) any secret
+    that is shorter than 32 characters, contains a known placeholder
+    substring, or has trivial entropy (fewer than 10 distinct characters).
+    """
+    if cfg.ENVIRONMENT != "production":
+        return
+    secret = cfg.SECRET_KEY or ""
+    normalized = secret.lower().replace("_", "-")
+    weak = (
+        len(secret) < 32
+        or len(set(secret)) < 10
+        or any(marker in normalized for marker in _WEAK_SECRET_SUBSTRINGS)
+    )
+    if weak:
         raise RuntimeError(
-            "Refusing to start in production with a default or short SECRET_KEY; "
-            "set a random SECRET_KEY of at least 32 characters."
+            "Refusing to start in production with a default, placeholder, short, "
+            "or low-entropy SECRET_KEY; set a random SECRET_KEY of at least "
+            "32 characters with high entropy."
         )
 
 
@@ -132,6 +157,16 @@ for router_module in [
     reports,
 ]:
     app.include_router(router_module.router)
+
+# Pre-build every route dependant and effective-route context on this startup
+# (main) thread. FastAPI otherwise builds included-router parameter fields
+# lazily on the first request in a worker thread; that construction runs
+# through ModelField, whose internal warnings suppression is not
+# thread-safe, intermittently leaking Pydantic
+# UnsupportedFieldAttributeWarning ('alias' on a standalone parameter field).
+# Generating the schema once here performs all of that construction
+# single-threaded at startup, so request handling never rebuilds fields.
+app.openapi()
 
 
 @app.get("/health")

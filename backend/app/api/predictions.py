@@ -98,6 +98,7 @@ def list_predictions(
     medicine_id: Optional[int] = Query(default=None),
     risk_level: Optional[str] = Query(default=None),
     limit: int = Query(default=500, ge=1, le=2000),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -114,7 +115,7 @@ def list_predictions(
     if risk_level:
         q = q.filter(Prediction.risk_level == risk_level)
 
-    preds = q.order_by(Prediction.days_of_stock.asc()).limit(limit).all()
+    preds = q.order_by(Prediction.days_of_stock.asc()).offset(offset).limit(limit).all()
     return _serialize_predictions(db, preds)
 
 

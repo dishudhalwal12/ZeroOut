@@ -168,8 +168,13 @@ def reject_procurement_rec(
 
 
 @router.get("/api/suppliers", response_model=List[SupplierOut])
-def list_suppliers(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    return db.query(Supplier).order_by(Supplier.id.asc()).all()
+def list_suppliers(
+    limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    return db.query(Supplier).order_by(Supplier.id.asc()).offset(offset).limit(limit).all()
 
 
 @router.post("/api/suppliers", response_model=SupplierOut, status_code=status.HTTP_201_CREATED)
@@ -189,6 +194,8 @@ def create_supplier(
 
 @router.get("/api/purchase-orders", response_model=List[PurchaseOrderOut])
 def list_purchase_orders(
+    limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -196,7 +203,7 @@ def list_purchase_orders(
     fac_scope = resolve_facility_scope(current_user, None)
     if fac_scope is not None:
         q = q.filter(PurchaseOrder.facility_id == fac_scope)
-    pos = q.order_by(PurchaseOrder.id.desc()).all()
+    pos = q.order_by(PurchaseOrder.id.desc()).offset(offset).limit(limit).all()
     fac_map, med_map = get_facility_and_medicine_maps(db)
     sup_map = {s.id: s for s in db.query(Supplier).all()}
     out = []
@@ -291,15 +298,23 @@ def receive_purchase_order(
     if po.status == "received":
         raise HTTPException(status_code=400, detail="Purchase order already received")
 
+    # Lock the target Inventory (then its existing batches, ordered by id)
+    # before crediting stock, so back-to-back receipts cannot lose updates.
     inv = (
         db.query(Inventory)
         .filter(Inventory.facility_id == po.facility_id, Inventory.medicine_id == po.medicine_id)
+        .order_by(Inventory.id.asc())
+        .with_for_update()
         .first()
     )
     if not inv:
         inv = Inventory(facility_id=po.facility_id, medicine_id=po.medicine_id, total_quantity=0, reserved_quantity=0)
         db.add(inv)
         db.flush()
+    else:
+        db.query(MedicineBatch).filter(
+            MedicineBatch.inventory_id == inv.id
+        ).order_by(MedicineBatch.id.asc()).with_for_update().all()
 
     inv.total_quantity += po.quantity
     med = db.query(Medicine).filter(Medicine.id == po.medicine_id).first()

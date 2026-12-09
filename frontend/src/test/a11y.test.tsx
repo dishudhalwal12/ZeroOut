@@ -10,6 +10,29 @@ import { ExpiryPage } from '../pages/ExpiryPage';
 import { AccessibleChart, ConfirmDialog, LoadingSpinner } from '../components/UI';
 import { api } from '../services/api';
 
+function mockMobileViewport() {
+  const listeners = new Set<(event: { matches: boolean }) => void>();
+  const mediaQuery = {
+    matches: true,
+    media: '(max-width: 1023px)',
+    onchange: null,
+    addEventListener: (_type: string, callback: (event: { matches: boolean }) => void) => {
+      listeners.add(callback);
+    },
+    removeEventListener: (_type: string, callback: (event: { matches: boolean }) => void) => {
+      listeners.delete(callback);
+    },
+    addListener: (callback: (event: { matches: boolean }) => void) => {
+      listeners.add(callback);
+    },
+    removeListener: (callback: (event: { matches: boolean }) => void) => {
+      listeners.delete(callback);
+    },
+    dispatchEvent: () => true,
+  };
+  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue(mediaQuery));
+}
+
 function setSession() {
   window.localStorage.setItem(
     'zeroout_user',
@@ -171,6 +194,90 @@ describe('Accessibility contracts', () => {
     fireEvent.click(screen.getByRole('button', { name: /open navigation/i }));
     expect(screen.getByRole('button', { name: /close navigation overlay/i })).toBeInTheDocument();
     window.localStorage.clear();
+  });
+
+  it('mobile drawer toggle exposes aria-expanded and aria-controls', () => {
+    mockMobileViewport();
+    setSession();
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <DashboardLayout />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+
+    const toggle = screen.getByRole('button', { name: /open navigation/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls', 'primary-navigation-drawer');
+    expect(document.getElementById('primary-navigation-drawer')).not.toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    window.localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it('closed mobile drawer is inert, aria-hidden and invisible off-screen', () => {
+    mockMobileViewport();
+    setSession();
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <DashboardLayout />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+
+    const drawer = document.getElementById('primary-navigation-drawer')!;
+    expect(drawer).toHaveAttribute('aria-hidden', 'true');
+    expect(drawer).toHaveAttribute('inert');
+    expect(drawer.className).toContain('max-lg:invisible');
+    expect(drawer.className).toContain('-translate-x-full');
+    window.localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  it('open mobile drawer traps focus, inerts background and restores focus on Escape', async () => {
+    mockMobileViewport();
+    setSession();
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <DashboardLayout />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+
+    const toggle = screen.getByRole('button', { name: /open navigation/i });
+    const drawer = document.getElementById('primary-navigation-drawer')!;
+    const pageWrapper = screen.getByRole('main').parentElement!;
+
+    toggle.focus();
+    fireEvent.click(toggle);
+
+    expect(drawer).not.toHaveAttribute('inert');
+    expect(drawer).not.toHaveAttribute('aria-hidden', 'true');
+    expect(drawer.className).not.toContain('max-lg:invisible');
+    expect(pageWrapper).toHaveAttribute('inert');
+    expect(drawer.contains(document.activeElement)).toBe(true);
+
+    const focusable = Array.from(
+      drawer.querySelectorAll<HTMLElement>('button:not([disabled]), [href]')
+    );
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    last.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'false'));
+    expect(document.activeElement).toBe(toggle);
+    expect(pageWrapper).not.toHaveAttribute('inert');
+    expect(drawer).toHaveAttribute('inert');
+    window.localStorage.clear();
+    vi.unstubAllGlobals();
   });
 
   it('DashboardPage renders all four charts with role=img and sr-only twins', async () => {

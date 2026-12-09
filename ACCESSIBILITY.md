@@ -20,7 +20,7 @@ every interactive control is keyboard reachable.
 
 | Success criterion | Implementation |
 |---|---|
-| **2.1.1 Keyboard** | All actions are native `<button>`, `<a>`, `<input>`, `<select>`; the previously clickable mobile backdrop `<div>` is now a `<button type="button" aria-label="Close navigation overlay">` |
+| **2.1.1 Keyboard** | All actions are native `<button>`, `<a>`, `<input>`, `<select>`; the previously clickable mobile backdrop `<div>` is now a `<button type="button" aria-label="Close navigation overlay">`. The mobile navigation drawer (`#primary-navigation-drawer`) is `inert` + `aria-hidden` + `max-lg:invisible` when closed on mobile (removed from tab order and the accessibility tree, not merely translated off-screen), traps Tab via the shared `useAccessibleDialog` hook when open with the background content `inert`, closes on Escape restoring focus to the toggle, and the toggle exposes `aria-expanded` / `aria-controls="primary-navigation-drawer"` |
 | **2.4.1 Bypass blocks** | "Skip to main content" link, visually hidden until focused (`sr-only focus:not-sr-only`), targeting `#main-content` — present in both `DashboardLayout` and `LoginPage` |
 | **2.4.3 Focus order** | Dialogs move focus inside on open and restore it to the trigger on close |
 | **2.4.7 Focus visible** | Global `:focus-visible` ring in `index.css` (`2px solid #059669`, 3.77:1 on white) **plus** explicit `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2` on raw `<button>` elements on light surfaces (UI dismiss buttons, layout back, assistant quick prompts, login quick-fill, delete icon-buttons). Interactive elements inside dark `brand-900`/`brand-800` sidebar containers (nav links, close button, Sign Out, skip links) instead use `focus-visible:ring-emerald-300 focus-visible:ring-offset-brand-900` — emerald-300 `#6ee7b7` computes to **6.38:1** on `brand-900` (`#064e3b`) and **5.04:1** on `brand-800` (`#065f46`), both well above 3:1. Shared `Button`/inputs carry `focus:ring-2` utilities |
@@ -78,6 +78,9 @@ backdrop click and Tab-trap dismissal while busy` (dismissal works again after `
 | Loading announced | `a11y.test.tsx::LoadingSpinner is an aria-live status region` |
 | Dialog ARIA + Escape + trap + restore | `a11y.test.tsx` (two dialog tests) |
 | Skip link, `<main>`, keyboard backdrop | `a11y.test.tsx::DashboardLayout exposes a skip link, main landmark and keyboard backdrop` |
+| Mobile drawer toggle ARIA | `a11y.test.tsx::mobile drawer toggle exposes aria-expanded and aria-controls` |
+| Closed mobile drawer removed from tab order/AT | `a11y.test.tsx::closed mobile drawer is inert, aria-hidden and invisible off-screen` |
+| Open mobile drawer trap + background inert + Escape restore | `a11y.test.tsx::open mobile drawer traps focus, inerts background and restores focus on Escape` |
 | Login skip link + `<main>` landmark | `coverage-lift.test.tsx::LoginPage landmark and successful sign-in` (skip link `href="#main-content"`, `role="main"` contains the Sign In button) |
 | Busy dialog dismissal guard | `coverage-lift.test.tsx::ConfirmDialog busy guard` (Escape/backdrop/Tab ignored while busy; Escape + backdrop work after `busy` clears) |
 | `scope="col"` on data tables | `a11y.test.tsx::ExpiryPage renders Recommended Action badges, rationale and scope=col headers` |

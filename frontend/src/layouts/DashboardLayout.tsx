@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -23,12 +23,61 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
+
+const MOBILE_QUERY = '(max-width: 1023px)';
 
 export const DashboardLayout: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  const [isMobile, setIsMobile] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia(MOBILE_QUERY).matches;
+  });
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia(MOBILE_QUERY);
+    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  // Closed mobile drawer: remove it from the tab order and accessibility tree
+  // entirely (inert + aria-hidden + visibility), not just off-screen.
+  useEffect(() => {
+    const drawer = drawerRef.current;
+    if (!drawer) return;
+    if (isMobile && !sidebarOpen) drawer.setAttribute('inert', '');
+    else drawer.removeAttribute('inert');
+  }, [isMobile, sidebarOpen]);
+
+  // Open mobile drawer: background content behind the overlay is inert so
+  // Tab can never escape behind the drawer.
+  useEffect(() => {
+    const page = pageRef.current;
+    if (!page) return;
+    if (isMobile && sidebarOpen) page.setAttribute('inert', '');
+    else page.removeAttribute('inert');
+  }, [isMobile, sidebarOpen]);
+
+  const closeSidebar = () => {
+    // Remove background inert synchronously so focus restoration to the
+    // toggle (performed by useAccessibleDialog cleanup) targets a live element.
+    pageRef.current?.removeAttribute('inert');
+    setSidebarOpen(false);
+  };
+
+  const openSidebar = () => {
+    drawerRef.current?.removeAttribute('inert');
+    setSidebarOpen(true);
+  };
+
+  useAccessibleDialog(drawerRef, isMobile && sidebarOpen, closeSidebar);
 
   const navItems = [
     { to: '/', label: 'Central Dashboard', icon: LayoutDashboard },
@@ -69,14 +118,17 @@ export const DashboardLayout: React.FC = () => {
           type="button"
           aria-label="Close navigation overlay"
           className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
-          onClick={() => setSidebarOpen(false)}
+          onClick={closeSidebar}
         />
       )}
 
       {/* Sidebar */}
       <aside
+        id="primary-navigation-drawer"
+        ref={drawerRef}
+        aria-hidden={isMobile && !sidebarOpen}
         className={`fixed inset-y-0 left-0 z-40 w-64 h-screen bg-brand-900 text-slate-100 flex flex-col shrink-0 transition-transform duration-200 lg:sticky lg:top-0 lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full max-lg:invisible'
         }`}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-brand-800">
@@ -93,7 +145,7 @@ export const DashboardLayout: React.FC = () => {
           </div>
           <button
             className="rounded lg:hidden text-emerald-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
-            onClick={() => setSidebarOpen(false)}
+            onClick={closeSidebar}
             aria-label="Close navigation"
           >
             <X className="w-5 h-5" />
@@ -108,7 +160,7 @@ export const DashboardLayout: React.FC = () => {
                 key={item.to}
                 to={item.to}
                 end={item.to === '/'}
-                onClick={() => setSidebarOpen(false)}
+                onClick={closeSidebar}
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900 ${
                     isActive
@@ -140,13 +192,15 @@ export const DashboardLayout: React.FC = () => {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div ref={pageRef} className="flex-1 flex flex-col min-w-0">
         <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-20">
           <div className="flex items-center gap-3">
             <button
               className="lg:hidden p-1.5 rounded-md text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
-              onClick={() => setSidebarOpen(true)}
+              onClick={openSidebar}
               aria-label="Open navigation"
+              aria-expanded={sidebarOpen}
+              aria-controls="primary-navigation-drawer"
             >
               <Menu className="w-5 h-5" />
             </button>

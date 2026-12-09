@@ -337,23 +337,28 @@ def test_worker_status_never_leaks_exception_detail():
 
 
 def test_production_secret_validation_fails_fast():
-    dev_default = SimpleNamespace(
-        ENVIRONMENT="production", SECRET_KEY="dev-insecure-secret-key-change-in-production-32chars"
+    weak_values = [
+        "dev-insecure-secret-key-change-in-production-32chars",  # dev default
+        "replace-with-a-strong-random-secret-key-min-32-chars",  # legacy .env.example placeholder
+        "REPLACE_WITH_32_CHAR_RANDOM_SECRET",  # current .env.example placeholder
+        "changeme-changeme-changeme-changeme12",
+        "your-secret-key-here-your-secret-key",
+        "placeholder-placeholder-placeholder12",
+        "example-key-example-key-example-key1",
+        "too-short",
+        "x" * 48,  # long enough but trivially low entropy (<10 distinct chars)
+    ]
+    for value in weak_values:
+        cfg = SimpleNamespace(ENVIRONMENT="production", SECRET_KEY=value)
+        try:
+            validate_production_secret(cfg)
+            raise AssertionError(f"expected RuntimeError for weak secret: {value!r}")
+        except RuntimeError:
+            pass
+
+    strong = SimpleNamespace(
+        ENVIRONMENT="production", SECRET_KEY="K7$vQ9!mZ2#xL8&pR4@wT6^nB3*Yd5%hN9_q"
     )
-    try:
-        validate_production_secret(dev_default)
-        raise AssertionError("expected RuntimeError for dev default secret")
-    except RuntimeError:
-        pass
-
-    short = SimpleNamespace(ENVIRONMENT="production", SECRET_KEY="too-short")
-    try:
-        validate_production_secret(short)
-        raise AssertionError("expected RuntimeError for short secret")
-    except RuntimeError:
-        pass
-
-    strong = SimpleNamespace(ENVIRONMENT="production", SECRET_KEY="x" * 48)
     validate_production_secret(strong)  # must not raise
     dev_env = SimpleNamespace(ENVIRONMENT="development", SECRET_KEY="dev-insecure-whatever")
     validate_production_secret(dev_env)  # dev stays permissive

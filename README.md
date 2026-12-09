@@ -12,8 +12,8 @@ Built for the PromptWars × Technical Community University challenge:
 | | |
 |---|---|
 | **Stack** | React 18 + TypeScript + Vite + Tailwind · FastAPI + SQLAlchemy 2 + Pydantic v2 · PostgreSQL / SQLite · scikit-learn · Google OR-Tools |
-| **Tests** | **248 automated tests passing** (174 backend pytest · 74 frontend vitest) |
-| **Coverage** | **98.28 %** backend statements (2,904 stmts, 50 missed) / **91.71 %** backend branches · **99.01 %** frontend statements (89.78 % branches, 81.12 % funcs) |
+| **Tests** | **255 automated tests passing** (178 backend pytest · 77 frontend vitest) |
+| **Coverage** | **98.32 %** backend statements (2,918 stmts, 49 missed) / **91.78 %** backend branches · **99.02 %** frontend statements (89.77 % branches, 80.51 % funcs) |
 | **Repo size** | **< 2.2 MB including `.git`** · single branch `main` on `origin` |
 | **Data** | 100 % simulated (`seed=42`) — no patient or hospital data |
 
@@ -256,8 +256,8 @@ says so in `confidence_note`.
 | Error disclosure | `/health` logs server-side and returns a constant 503 payload (CWE-209); prediction-worker `/status` exposes only a generic error string and scopes both `persisted_predictions` and `last_count` to the caller’s facility; FK/constraint violations map to a clean 422 |
 | Secret custody | Gemini key sent as `x-goog-api-key` header, never in a query string |
 | Abuse control | `slowapi`: login 15/min, assistant 20/min, demo reset 3/min, predictions run 10/min, redistribution analyze 5/min, procurement analyze 10/min |
-| Transport | Explicit CORS allow-list, `TrustedHostMiddleware` in production; production startup **fails fast** on a default/short `SECRET_KEY`; `index.html` served `no-store`, hashed `/assets/*` immutable |
-| Integrity | Atomic stock reconciliation with `with_for_update()` row locks on transfer, purchase-order and procurement-recommendation transitions, immutable audit log, parameterised SQL only |
+| Transport | Explicit CORS allow-list, `TrustedHostMiddleware` in production; production startup **fails fast** on a default, placeholder, short, or low-entropy `SECRET_KEY`; `index.html` served `no-store`, hashed `/assets/*` immutable |
+| Integrity | Atomic stock reconciliation with deterministic `Transfer → Inventory → MedicineBatch` `with_for_update()` row locks on transfer approve/reject/dispatch/receive and purchase-order receipt (plus procurement-recommendation transitions), immutable audit log, parameterised SQL only |
 
 Full detail, including OWASP Top-10 mapping and the tests that prove each control:
 [`SECURITY.md`](SECURITY.md).
@@ -269,7 +269,7 @@ Full detail, including OWASP Top-10 mapping and the tests that prove each contro
 | Charts | All 7 figures wrapped in `AccessibleChart` → `role="img"` + descriptive `aria-label` + paired `.sr-only` data table; the visual SVG subtree is `aria-hidden="true"` |
 | Landmarks | `<aside>`, `<nav>`, `<header>`, `<main id="main-content">` on authenticated pages and on the Login page |
 | Skip link | `sr-only focus:not-sr-only` → `#main-content` (dashboard layout and Login page) |
-| Dialogs | `role="dialog"`, `aria-modal`, `aria-labelledby`, `aria-describedby`, Escape, focus trap, focus restoration via the shared `useAccessibleDialog` hook (ConfirmDialog + Predictions compare modal; callback held in a ref so parent re-renders never re-steal focus); ConfirmDialog focuses Cancel first, disables both buttons while busy, and ignores Escape/backdrop dismissal while busy (`dismissible: !busy`) |
+| Dialogs | `role="dialog"`, `aria-modal`, `aria-labelledby`, `aria-describedby`, Escape, focus trap, focus restoration via the shared `useAccessibleDialog` hook (ConfirmDialog + Predictions compare modal; callback held in a ref so parent re-renders never re-steal focus); ConfirmDialog focuses Cancel first, disables both buttons while busy, and ignores Escape/backdrop dismissal while busy (`dismissible: !busy`); the mobile navigation drawer reuses the same hook — closed on mobile it is `inert` + `aria-hidden` + `max-lg:invisible`, open it traps Tab with the background `inert` and restores focus to the `aria-expanded`/`aria-controls` toggle on Escape |
 | Async state | `LoadingSpinner` → `role="status" aria-live="polite"`; `SuccessBanner` → `role="status"`; `ErrorBanner` → `role="alert"` |
 | Tables | `scope="col"` on all 68 column headers |
 | Contrast | Body `#0f172a` 17.85:1, muted floor `slate-600` (`#475569`) 7.58:1, brand green `#065f46` 7.68:1 on white; input borders `slate-500` (`#64748b`) 4.76:1 on white; dark sidebar audited separately — `emerald-100` subtitle 8.57:1 on `brand-900`, weakest dark pairing (`slate-300` on `brand-800` hover) 5.18:1, Sign Out `text-white` on `brand-700` hover 5.48:1, zero dark-on-dark pairings; zero `text-slate-400/500` in `frontend/src` |
@@ -283,12 +283,12 @@ Measured in this repository at this commit.
 
 | Suite | Tests | Passed | Failed | Coverage |
 |---|---:|---:|---:|---|
-| Backend — `cd backend && pytest -v --cov=app --cov-branch` | 174 | **174** | 0 | **98.28 %** statements (2,904 stmts, 50 missed) / **91.71 %** branches (700 branches, 58 partial); combined 97.00 % |
-| Frontend — `cd frontend && npm run test:coverage` | 74 | **74** | 0 | **99.01 %** statements / **89.78 %** branches / **81.12 %** funcs (zero stderr warnings) |
+| Backend — `cd backend && pytest -v --cov=app --cov-branch` | 178 | **178** | 0 | **98.32 %** statements (2,918 stmts, 49 missed) / **91.78 %** branches (706 branches, 58 partial); combined 97.05 % |
+| Frontend — `cd frontend && npm run test:coverage` | 77 | **77** | 0 | **99.02 %** statements / **89.77 %** branches / **80.51 %** funcs (zero stderr warnings) |
 | TypeScript — `npx tsc --noEmit` (strict + noUnusedLocals/Parameters) | — | ✅ 0 errors | 0 | — |
 | Lint — `ruff check app tests` · `npm run lint` (oxlint) | — | ✅ 0 errors, 0 warnings | 0 | — |
-| Production build — `npm run build` | — | ✅ Vite phase 1.02 s; full `tsc && vite build` wall 1.97 s (final measured run; 19 JS chunks, 280.15 kB gzip by Vite’s per-chunk figures) | 0 | — |
-| **Total** | **248** | **248** | **0** | |
+| Production build — `npm run build` | — | ✅ Vite phase 1.06 s; full `tsc && vite build` wall 1.98 s (final measured run; 19 JS chunks, 280.42 kB gzip by Vite’s per-chunk figures) | 0 | — |
+| **Total** | **255** | **255** | **0** | |
 
 Backend coverage highlights (per-module combined cover): `algorithms/expiry.py`, `algorithms/procurement.py`, `algorithms/stockout.py`, `api/assistant.py`, `api/dashboard.py`, `api/facilities.py`, `api/medicines.py`, `api/reports.py`, `api/simulation.py`, `api/transfers.py`, `core/config.py`, `core/permissions.py`, `core/security.py`, `database/base.py`, `models/models.py`, `schemas/schemas.py`, `utils/audit.py`, `utils/queries.py` at 100 %;
 `api/auth.py` 99 %, `api/batches.py` 98 %, `api/predictions.py` 98 %, `api/procurement.py` 99 %, `services/assistant_service.py` 97 %, `services/intelligence_service.py` 96 %, `utils/seed.py` 99 %.
@@ -369,7 +369,7 @@ ZeroOut/
 │   │   ├── utils/               # audit, query helpers, deterministic seed
 │   │   └── main.py              # app assembly, security headers, SPA hosting
 │   ├── alembic/                 # migration environment + initial schema
-│   ├── tests/                   # 174 pytest tests (algorithms, API, security, worker, patch/surgical/coverage-lift regressions)
+│   ├── tests/                   # 178 pytest tests (algorithms, API, security, worker, patch/surgical/coverage-lift regressions)
 │   ├── requirements.txt
 │   ├── pyproject.toml         # ruff configuration
 │   └── pytest.ini
@@ -382,7 +382,7 @@ ZeroOut/
 │   │   ├── pages/               # 16 pages: 15 lazily-loaded + LoginPage (eager)
 │   │   ├── services/api.ts      # axios instance + error normalisation
 │   │   ├── hooks/               # useAccessibleDialog (shared dialog focus/Escape/trap/restore)
-│   │   ├── test/                # 74 vitest tests, 7 files (a11y, pages, interactions, app routes, redistribution/expiry/dialogs, coverage-lift)
+│   │   ├── test/                # 77 vitest tests, 7 files (a11y, pages, interactions, app routes, redistribution/expiry/dialogs, coverage-lift)
 │   │   ├── App.tsx              # routes + code splitting
 │   │   ├── index.css            # Tailwind layers, pure-white base
 │   │   └── main.tsx

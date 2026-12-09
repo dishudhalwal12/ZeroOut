@@ -1,5 +1,5 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.permissions import (
@@ -81,10 +81,12 @@ def get_me(current_user: User = Depends(get_current_user)):
 
 @router.get("/api/users", response_model=List[UserOut])
 def list_users(
+    limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
 ):
-    return db.query(User).order_by(User.id.asc()).all()
+    return db.query(User).order_by(User.id.asc()).offset(offset).limit(limit).all()
 
 
 @router.put("/api/users/{user_id}", response_model=UserOut)

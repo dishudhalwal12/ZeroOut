@@ -1,5 +1,5 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.permissions import (
@@ -21,6 +21,8 @@ router = APIRouter(prefix="/api/facilities", tags=["Facilities"])
 
 @router.get("", response_model=List[FacilityOut])
 def list_facilities(
+    limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -28,7 +30,7 @@ def list_facilities(
     if not is_network_wide_role(current_user):
         # Fail closed: a facility-scoped user without a facility sees nothing.
         q = q.filter(Facility.id == current_user.facility_id)
-    return q.order_by(Facility.id.asc()).all()
+    return q.order_by(Facility.id.asc()).offset(offset).limit(limit).all()
 
 
 @router.post("", response_model=FacilityOut, status_code=status.HTTP_201_CREATED)

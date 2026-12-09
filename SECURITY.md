@@ -127,7 +127,7 @@ secret never appears in the response body.
 
 | Secret | Storage | Notes |
 |---|---|---|
-| `SECRET_KEY` | env / Render `generateValue` | never committed; `.env` is git-ignored; **production startup fails fast** (`RuntimeError` in `main.py::validate_production_secret`) if it is still the dev default or shorter than 32 chars |
+| `SECRET_KEY` | env / Render `generateValue` | never committed; `.env` is git-ignored; **production startup fails fast** (`RuntimeError` in `main.py::validate_production_secret`) if it is the dev default, contains a known placeholder substring (`dev-insecure`, `replace-with`, `changeme`, `your-secret`, `placeholder`, `example`, `secret-key-min`, …), is shorter than 32 chars, or has trivial entropy (<10 distinct characters) — the shipped `.env.example` placeholder `REPLACE_WITH_32_CHAR_RANDOM_SECRET` is therefore rejected in production |
 | `GEMINI_API_KEY` | env only | optional — app degrades to deterministic mode |
 | Database URL | env | SQLite fallback for local dev only |
 | JWT | client storage | sent as `Authorization: Bearer …` |
@@ -163,9 +163,11 @@ facility-less-manager case.
 ## 8. Data Integrity
 
 - **Parameterised SQL only** — SQLAlchemy ORM/Core expressions; no string-built SQL.
-- **Atomic stock mutations** — transfer approve/reject/dispatch/receive, PO receive and
-  procurement-recommendation approve/reject lock the transfer/PO/recommendation row with
-  `with_for_update()` (enforced on PostgreSQL, no-op on SQLite) and reconcile batches.
+- **Atomic stock mutations** — transfer approve/reject/dispatch/receive and PO receive lock
+  rows in deterministic order (`Transfer`/`PurchaseOrder` → `Inventory` → `MedicineBatch`,
+  ordered by `id`) with `with_for_update()` (enforced on PostgreSQL, no-op on SQLite);
+  procurement-recommendation approve/reject lock the recommendation row the same way.
+  All batch/inventory counters are mutated only while those locks are held.
   Procurement approve/reject only transition from `pending` (otherwise **409 Conflict**).
   Direct transfer creation and dispatch both enforce the solver's rules: batch must survive
   `ceil(transit) + 7d` and its storage must match the medicine's requirement

@@ -131,19 +131,33 @@ def approve_transfer(db: Session, transfer_id: int, approver_id: int) -> Transfe
             detail=f"Transfer cannot be approved from status '{transfer.status}'",
         )
 
-    batch = db.query(MedicineBatch).filter(MedicineBatch.id == transfer.batch_id).with_for_update().first()
-    if not batch or batch.expiry_date <= date.today():
+    # Lock in deterministic order (Transfer -> Inventory -> MedicineBatch) so
+    # concurrent approve/dispatch/reject paths cannot deadlock or lose updates.
+    peek = db.query(MedicineBatch).filter(MedicineBatch.id == transfer.batch_id).first()
+    if not peek or peek.expiry_date <= date.today():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Batch is expired or unavailable",
         )
-    if batch.quantity < transfer.quantity:
+    source_inv = (
+        db.query(Inventory)
+        .filter(Inventory.id == peek.inventory_id)
+        .order_by(Inventory.id.asc())
+        .with_for_update()
+        .first()
+    )
+    batch = (
+        db.query(MedicineBatch)
+        .filter(MedicineBatch.id == transfer.batch_id)
+        .order_by(MedicineBatch.id.asc())
+        .with_for_update()
+        .first()
+    )
+    if not batch or batch.quantity < transfer.quantity:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Insufficient batch quantity for approval",
         )
-
-    source_inv = batch.inventory
     med = db.query(Medicine).filter(Medicine.id == transfer.medicine_id).first()
     usable = get_usable_stock(db, source_inv, date.today())
     if usable - transfer.quantity < med.minimum_safety_stock:
@@ -183,9 +197,17 @@ def reject_transfer(db: Session, transfer_id: int, user_id: int) -> Transfer:
         )
 
     if transfer.status == "approved":
-        batch = db.query(MedicineBatch).filter(MedicineBatch.id == transfer.batch_id).first()
-        if batch:
-            batch.inventory.reserved_quantity = max(0, batch.inventory.reserved_quantity - transfer.quantity)
+        peek = db.query(MedicineBatch).filter(MedicineBatch.id == transfer.batch_id).first()
+        if peek:
+            source_inv = (
+                db.query(Inventory)
+                .filter(Inventory.id == peek.inventory_id)
+                .order_by(Inventory.id.asc())
+                .with_for_update()
+                .first()
+            )
+            if source_inv:
+                source_inv.reserved_quantity = max(0, source_inv.reserved_quantity - transfer.quantity)
 
     transfer.status = "rejected"
     log_audit(
@@ -214,14 +236,31 @@ def dispatch_transfer(db: Session, transfer_id: int, user_id: int, actor: Option
             detail="Only approved transfers can be dispatched",
         )
 
-    batch = db.query(MedicineBatch).filter(MedicineBatch.id == transfer.batch_id).first()
+    # Lock in deterministic order (Transfer -> Inventory -> MedicineBatch)
+    # before decrementing any stock counters.
+    peek = db.query(MedicineBatch).filter(MedicineBatch.id == transfer.batch_id).first()
+    if not peek:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Insufficient batch stock to dispatch")
+    source_inv = (
+        db.query(Inventory)
+        .filter(Inventory.id == peek.inventory_id)
+        .order_by(Inventory.id.asc())
+        .with_for_update()
+        .first()
+    )
+    batch = (
+        db.query(MedicineBatch)
+        .filter(MedicineBatch.id == transfer.batch_id)
+        .order_by(MedicineBatch.id.asc())
+        .with_for_update()
+        .first()
+    )
     if not batch or batch.quantity < transfer.quantity:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Insufficient batch stock to dispatch")
     _med = db.query(Medicine).filter(Medicine.id == transfer.medicine_id).first()
     _validate_batch_transferable(batch, _med, transfer.transportation_time_days, date.today())
 
-    source_inv = batch.inventory
-    if source_inv.total_quantity < transfer.quantity:
+    if source_inv is None or source_inv.total_quantity < transfer.quantity:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Insufficient total inventory to dispatch")
 
     batch.quantity -= transfer.quantity
@@ -256,12 +295,16 @@ def receive_transfer(db: Session, transfer_id: int, user_id: int, actor: Optiona
         )
 
     source_batch = db.query(MedicineBatch).filter(MedicineBatch.id == transfer.batch_id).first()
+    # Lock in deterministic order (Transfer -> Inventory -> MedicineBatch)
+    # before crediting destination stock.
     dest_inv = (
         db.query(Inventory)
         .filter(
             Inventory.facility_id == transfer.destination_facility_id,
             Inventory.medicine_id == transfer.medicine_id,
         )
+        .order_by(Inventory.id.asc())
+        .with_for_update()
         .first()
     )
     if not dest_inv:
@@ -288,6 +331,8 @@ def receive_transfer(db: Session, transfer_id: int, user_id: int, actor: Optiona
                 MedicineBatch.batch_number == batch_num,
                 MedicineBatch.expiry_date == source_batch.expiry_date,
             )
+            .order_by(MedicineBatch.id.asc())
+            .with_for_update()
             .first()
         )
     if dest_batch:

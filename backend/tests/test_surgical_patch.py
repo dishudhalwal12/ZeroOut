@@ -332,3 +332,100 @@ def test_gemini_empty_answer_falls_back_to_deterministic(client: TestClient, mon
     )
     assert response.status_code == 200, response.text
     assert response.json()["provider"] == "Deterministic Supply-Chain Engine"
+
+
+def _function_section(source: str, name: str) -> str:
+    start = source.index(f"def {name}(")
+    following = source.find("\ndef ", start + 1)
+    return source[start:] if following == -1 else source[start:following]
+
+
+def test_stock_mutation_paths_apply_row_locks_in_deterministic_order():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    transfer_src = (root / "app" / "services" / "transfer_service.py").read_text()
+    approve = _function_section(transfer_src, "approve_transfer")
+    reject = _function_section(transfer_src, "reject_transfer")
+    dispatch = _function_section(transfer_src, "dispatch_transfer")
+    receive = _function_section(transfer_src, "receive_transfer")
+    for section in (approve, reject, dispatch):
+        assert ".with_for_update()" in section
+        assert "order_by(Inventory.id.asc())" in section
+    for section in (approve, dispatch, receive):
+        assert "order_by(MedicineBatch.id.asc())" in section
+        assert ".with_for_update()" in section
+    # Transfer row is always locked first in every mutation path.
+    for section in (approve, reject, dispatch, receive):
+        assert section.index(".with_for_update()") < section.index("order_by(Inventory.id.asc())")
+
+    procurement_src = (root / "app" / "api" / "procurement.py").read_text()
+    po_receive = _function_section(procurement_src, "receive_purchase_order")
+    assert "order_by(Inventory.id.asc())" in po_receive
+    assert "order_by(MedicineBatch.id.asc())" in po_receive
+    assert po_receive.count(".with_for_update()") >= 3
+
+
+def test_sequential_double_dispatch_and_receive_preserve_stock_invariants(client: TestClient):
+    admin = login(client, SYSTEM_ADMIN)
+    source_inv = _inventory(client, admin, 2, 1)
+    batch = _make_batch(client, admin, source_inv["id"], "TEST-LOCK-001", 50, 180, "Room Temperature (15-25C)")
+    source_before = _inventory(client, admin, 2, 1)["total_quantity"]
+    dest_before = _inventory(client, admin, 1, 1)["total_quantity"]
+
+    created = client.post("/api/transfers", headers=admin, json=_transfer_payload(batch, quantity=5))
+    assert created.status_code == 201, created.text
+    tid = created.json()["id"]
+    assert client.post(f"/api/transfers/{tid}/approve", headers=admin).status_code == 200
+    assert client.post(f"/api/transfers/{tid}/dispatch", headers=admin).status_code == 200
+    # Second dispatch must be rejected without moving stock again.
+    assert client.post(f"/api/transfers/{tid}/dispatch", headers=admin).status_code == 400
+    assert client.post(f"/api/transfers/{tid}/receive", headers=admin).status_code == 200
+    # Second receive must be rejected without crediting stock again.
+    assert client.post(f"/api/transfers/{tid}/receive", headers=admin).status_code == 400
+
+    assert _inventory(client, admin, 2, 1)["total_quantity"] == source_before - 5
+    assert _inventory(client, admin, 1, 1)["total_quantity"] == dest_before + 5
+    batches = client.get("/api/batches?limit=1000&facility_id=2&medicine_id=1", headers=admin).json()
+    moved = next(b for b in batches if b["batch_number"] == "TEST-LOCK-001")
+    assert moved["quantity"] == 45
+
+
+def test_po_receive_applies_exactly_once(client: TestClient):
+    admin = login(client, SYSTEM_ADMIN)
+    suppliers = client.get("/api/suppliers", headers=admin).json()
+    assert suppliers
+    created = client.post(
+        "/api/purchase-orders",
+        headers=admin,
+        json={"facility_id": 1, "medicine_id": 1, "supplier_id": suppliers[0]["id"], "quantity": 7},
+    )
+    assert created.status_code == 201, created.text
+    po_id = created.json()["id"]
+    before = _inventory(client, admin, 1, 1)["total_quantity"]
+    assert client.post(f"/api/purchase-orders/{po_id}/receive", headers=admin).status_code == 200
+    assert client.post(f"/api/purchase-orders/{po_id}/receive", headers=admin).status_code == 400
+    assert _inventory(client, admin, 1, 1)["total_quantity"] == before + 7
+
+
+def test_bounded_pagination_on_collection_endpoints(client: TestClient):
+    admin = login(client, SYSTEM_ADMIN)
+    assert client.post("/api/predictions/run", headers=admin, json={}).status_code == 200
+    collections = [
+        "/api/suppliers",
+        "/api/purchase-orders",
+        "/api/users",
+        "/api/medicines",
+        "/api/facilities",
+        "/api/predictions",
+    ]
+    for path in collections:
+        total = client.get(f"{path}?limit=1000&offset=0", headers=admin).json()
+        first = client.get(f"{path}?limit=2&offset=0", headers=admin).json()
+        second = client.get(f"{path}?limit=2&offset=2", headers=admin).json()
+        assert len(first) == min(2, len(total)), path
+        assert len(first) + len(second) <= len(total), path
+        first_ids = {row["id"] for row in first}
+        second_ids = {row["id"] for row in second}
+        assert first_ids.isdisjoint(second_ids), path
+        assert client.get(f"{path}?limit=0", headers=admin).status_code == 422, path
