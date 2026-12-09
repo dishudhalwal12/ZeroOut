@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
-import { useQueryResource } from '../hooks/useQueryResource';
+import { invalidateQueryCache, useQueryResource } from '../hooks/useQueryResource';
 import { Badge, Button, Card, ErrorBanner, LoadingSpinner, SuccessBanner, riskVariant } from '../components/UI';
 
 interface AlertItem {
@@ -48,7 +48,7 @@ export const AlertsPage: React.FC = () => {
     try {
       await api.post(`/api/alerts/${id}/resolve`);
       setSuccess(`Alert #${id} marked as resolved.`);
-      alertsQuery.invalidate();
+      invalidateQueryCache('alerts-and-audit');
     } catch (err) {
       setError(getErrorMessage(err));
     }

@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
+import { invalidateQueryCache, useQueryResource } from '../hooks/useQueryResource';
 import { useAuth } from '../contexts/AuthContext';
 import {
   Badge,
@@ -28,13 +29,12 @@ interface Medicine {
 
 export const MedicinesPage: React.FC = () => {
   const { user } = useAuth();
-  const [medicines, setMedicines] = useState<Medicine[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Medicine | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
 
   const [form, setForm] = useState({
@@ -54,21 +54,16 @@ export const MedicinesPage: React.FC = () => {
     user?.role === 'Network Administrator' ||
     user?.role === 'Procurement Officer';
 
-  const loadMedicines = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get('/api/medicines');
-      setMedicines(res.data);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const listQuery = useQueryResource<Medicine[]>(
+    ['medicines'],
+    async (signal) => (await api.get('/api/medicines', { signal })).data,
+  );
+  const medicines = listQuery.data ?? [];
+  const loading = listQuery.isLoading;
 
-  useEffect(() => {
-    loadMedicines();
-  }, [loadMedicines]);
+  const loadMedicines = useCallback(async () => {
+    invalidateQueryCache('medicines');
+  }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,6 +120,9 @@ export const MedicinesPage: React.FC = () => {
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {listQuery.isError && !error && !queryErrorDismissed && (
+        <ErrorBanner message={getErrorMessage(listQuery.error)} onDismiss={() => setQueryErrorDismissed(true)} />
+      )}
       {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
 
       {showForm && (

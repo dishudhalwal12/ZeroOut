@@ -85,11 +85,19 @@ def test_production_without_admin_env_fails_cleanly():
         os.remove(path)
 
 
-def _login(client: TestClient, credentials):
+def _login(client: TestClient, credentials, bearer: bool = False):
     email, password = credentials
-    response = client.post("/api/auth/login", json={"email": email, "password": password})
+    headers = {"X-Token-Response": "bearer"} if bearer else None
+    response = client.post(
+        "/api/auth/login", json={"email": email, "password": password}, headers=headers
+    )
     assert response.status_code == 200, response.text
     return response
+
+
+def _bearer_headers(client: TestClient, credentials) -> dict:
+    resp = _login(client, credentials, bearer=True)
+    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
 
 
 def test_login_sets_httponly_samesite_cookies(client: TestClient):
@@ -97,15 +105,35 @@ def test_login_sets_httponly_samesite_cookies(client: TestClient):
     header = str(response.headers).lower()
     assert "httponly" in header
     assert "samesite=lax" in header
-    assert response.json()["access_token"]
+
+
+def test_default_login_and_refresh_bodies_contain_no_tokens(client: TestClient):
+    client.cookies.clear()
+    login_resp = _login(client, NETWORK)
+    body = login_resp.json()
+    assert "access_token" not in body
+    assert "refresh_token" not in body
+    assert body["token_type"] == "cookie"
+    assert body["user"]["email"] == NETWORK[0]
+
+    refreshed = client.post("/api/auth/refresh", json={})
+    assert refreshed.status_code == 200, refreshed.text
+    refresh_body = refreshed.json()
+    assert "access_token" not in refresh_body
+    assert "refresh_token" not in refresh_body
+    assert refresh_body["token_type"] == "cookie"
 
 
 def test_refresh_rotation_and_logout_revocation(client: TestClient):
-    login_resp = _login(client, NETWORK)
+    login_resp = _login(client, NETWORK, bearer=True)
     old_refresh = login_resp.json()["refresh_token"]
     assert old_refresh
 
-    refreshed = client.post("/api/auth/refresh", json={"refresh_token": old_refresh})
+    refreshed = client.post(
+        "/api/auth/refresh",
+        json={"refresh_token": old_refresh},
+        headers={"X-Token-Response": "bearer"},
+    )
     assert refreshed.status_code == 200, refreshed.text
     new_refresh = refreshed.json()["refresh_token"]
     new_access = refreshed.json()["access_token"]
@@ -134,11 +162,11 @@ def test_refresh_rotation_and_logout_revocation(client: TestClient):
 
 def test_cookie_auth_and_bearer_fallback(client: TestClient):
     client.cookies.clear()
-    login_resp = _login(client, NETWORK)
+    login_resp = _login(client, NETWORK, bearer=True)
     # Cookie-only request (no Authorization header).
     me_cookie = client.get("/api/auth/me")
     assert me_cookie.status_code == 200, me_cookie.text
-    # Bearer fallback for API/CLI clientsStill works.
+    # Bearer fallback for API/CLI clients still works.
     token = login_resp.json()["access_token"]
     me_bearer = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me_bearer.status_code == 200
@@ -152,8 +180,7 @@ def test_short_login_password_returns_422(client: TestClient):
 
 
 def test_admin_creation_requires_12_char_password(client: TestClient):
-    admin = _login(client, SYSADMIN)
-    headers = {"Authorization": f"Bearer {admin.json()['access_token']}"}
+    headers = _bearer_headers(client, SYSADMIN)
     response = client.post(
         "/api/auth/register",
         headers=headers,
@@ -168,8 +195,7 @@ def test_admin_creation_requires_12_char_password(client: TestClient):
 
 
 def test_account_lockout_after_repeated_bad_logins(client: TestClient):
-    admin = _login(client, SYSADMIN)
-    headers = {"Authorization": f"Bearer {admin.json()['access_token']}"}
+    headers = _bearer_headers(client, SYSADMIN)
     email = f"lockout-{uuid.uuid4().hex[:8]}@zeroout.ai"
     created = client.post(
         "/api/auth/register",
@@ -198,3 +224,40 @@ def test_account_lockout_after_repeated_bad_logins(client: TestClient):
         "/api/auth/login", json={"email": email, "password": "Disposable!26"}
     )
     assert locked.status_code == 429
+
+
+def test_refresh_rate_limit_returns_429(client: TestClient, rate_limiter_enabled):
+    statuses = []
+    for _ in range(31):
+        resp = client.post("/api/auth/refresh", json={"refresh_token": "invalid-token"})
+        statuses.append(resp.status_code)
+    assert statuses[:30] == [401] * 30
+    assert statuses[30] == 429
+
+
+def test_logout_with_bearer_refresh_token_revokes_it(client: TestClient):
+    login_resp = _login(client, NETWORK, bearer=True)
+    refresh_token = login_resp.json()["refresh_token"]
+    client.cookies.clear()
+    logout = client.post(
+        "/api/auth/logout",
+        headers={"Authorization": f"Bearer {refresh_token}"},
+    )
+    assert logout.status_code == 200, logout.text
+    reused = client.post("/api/auth/refresh", json={"refresh_token": refresh_token})
+    assert reused.status_code == 401
+
+
+def test_typeless_or_jtiless_jwt_is_rejected(client: TestClient):
+    import jwt as pyjwt
+
+    from app.core.config import get_settings
+
+    secret = get_settings().SECRET_KEY
+    # Valid signature + expiry but no type/jti claims -> must fail closed.
+    typeless = pyjwt.encode({"sub": "1"}, secret, algorithm="HS256")
+    resp = client.get("/api/auth/me", headers={"Authorization": f"Bearer {typeless}"})
+    assert resp.status_code == 401
+    typed_no_jti = pyjwt.encode({"sub": "1", "type": "access"}, secret, algorithm="HS256")
+    resp2 = client.get("/api/auth/me", headers={"Authorization": f"Bearer {typed_no_jti}"})
+    assert resp2.status_code == 401

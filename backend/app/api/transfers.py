@@ -71,7 +71,7 @@ def list_transfers(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[TransferOut]:
     q = db.query(Transfer)
     if not is_network_wide_role(current_user):
         # Fail closed: facility_id None matches nothing (columns are NOT NULL).
@@ -106,7 +106,7 @@ def propose_transfer(
             ]
         )
     ),
-):
+) -> TransferOut:
     # A facility-scoped user may only propose transfers out of their own facility.
     verify_facility_access(current_user, payload.source_facility_id)
     t = create_transfer_proposal(
@@ -127,7 +127,7 @@ def approve(
     transfer_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
-):
+) -> TransferOut:
     t = approve_transfer(db, transfer_id, current_user.id)
     return _serialize_transfer(db, t)
 
@@ -137,7 +137,7 @@ def reject(
     transfer_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
-):
+) -> TransferOut:
     t = reject_transfer(db, transfer_id, current_user.id)
     return _serialize_transfer(db, t)
 
@@ -147,7 +147,7 @@ def dispatch(
     transfer_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])),
-):
+) -> TransferOut:
     t = dispatch_transfer(db, transfer_id, current_user.id, actor=current_user)
     return _serialize_transfer(db, t)
 
@@ -157,6 +157,6 @@ def receive(
     transfer_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])),
-):
+) -> TransferOut:
     t = receive_transfer(db, transfer_id, current_user.id, actor=current_user)
     return _serialize_transfer(db, t)

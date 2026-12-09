@@ -28,7 +28,7 @@ REF = date(2026, 1, 15)
 
 def login(client, credentials):
     email, password = credentials
-    response = client.post("/api/auth/login", json={"email": email, "password": password})
+    response = client.post("/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"})
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
@@ -360,8 +360,17 @@ def test_production_secret_validation_fails_fast():
         ENVIRONMENT="production", SECRET_KEY="K7$vQ9!mZ2#xL8&pR4@wT6^nB3*Yd5%hN9_q"
     )
     validate_production_secret(strong)  # must not raise
-    dev_env = SimpleNamespace(ENVIRONMENT="development", SECRET_KEY="dev-insecure-whatever")
-    validate_production_secret(dev_env)  # dev stays permissive
+    dev_env = SimpleNamespace(
+        ENVIRONMENT="development", SECRET_KEY="dev-local-secret-key-0123456789abcdef-XYZ"
+    )
+    validate_production_secret(dev_env)  # >= 32 chars passes outside production
+    # Short secrets are rejected in ALL environments.
+    short_dev = SimpleNamespace(ENVIRONMENT="development", SECRET_KEY="short")
+    try:
+        validate_production_secret(short_dev)
+        raise AssertionError("expected RuntimeError for short dev secret")
+    except RuntimeError:
+        pass
 
 
 def test_expiry_cache_invalidated_by_po_receive_and_prediction_run(client: TestClient):

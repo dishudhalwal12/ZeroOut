@@ -26,7 +26,7 @@ def list_medicines(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
-):
+) -> List[Medicine]:
     return db.query(Medicine).order_by(Medicine.id.asc()).offset(offset).limit(limit).all()
 
 
@@ -35,7 +35,7 @@ def create_medicine(
     payload: MedicineCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER])),
-):
+) -> Medicine:
     if payload.criticality not in VALID_CRITICALITY:
         raise HTTPException(status_code=400, detail=f"Invalid criticality. Must be one of: {sorted(VALID_CRITICALITY)}")
     if db.query(Medicine).filter(Medicine.medicine_code == payload.medicine_code).first():
@@ -55,7 +55,7 @@ def update_medicine(
     payload: MedicineUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER])),
-):
+) -> Medicine:
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")
@@ -75,7 +75,7 @@ def delete_medicine(
     medicine_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
-):
+) -> None:
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")

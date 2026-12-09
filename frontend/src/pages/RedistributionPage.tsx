@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, CheckCircle, Play, ShoppingCart, Truck } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
+import { invalidateQueryCache, useQueryResource } from '../hooks/useQueryResource';
 import {
   Badge,
   Button,
@@ -42,46 +43,42 @@ interface Proposal {
 
 export const RedistributionPage: React.FC = () => {
   const navigate = useNavigate();
-  const [proposals, setProposals] = useState<Proposal[]>([]);
-  const [unmatchedCritical, setUnmatchedCritical] = useState<
-    { id: number; facility_id: number; facility_name: string; medicine_id: number; medicine_name: string; days_of_stock: number }[]
-  >([]);
-  const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
 
   const [planningDays, setPlanningDays] = useState(14);
   const [weightUnmet, setWeightUnmet] = useState(10);
   const [weightTransport, setWeightTransport] = useState(1);
 
-  const loadRecommendations = useCallback(async () => {
-    setLoading(true);
-    try {
+  const redistributionQuery = useQueryResource(
+    ['redistribution'],
+    async (signal) => {
       const [res, critRes] = await Promise.all([
-        api.get('/api/redistribution/recommendations'),
-        api.get('/api/predictions?risk_level=Critical'),
+        api.get('/api/redistribution/recommendations', { signal }),
+        api.get('/api/predictions?risk_level=Critical', { signal }),
       ]);
-      setProposals(res.data);
-      const matchedPairs = new Set(
-        res.data.map((p: Proposal) => `${p.destination_facility_id}-${p.medicine_id}`)
-      );
-      setUnmatchedCritical(
-        critRes.data.filter(
-          (c: { facility_id: number; medicine_id: number }) =>
-            !matchedPairs.has(`${c.facility_id}-${c.medicine_id}`)
-        )
-      );
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      return {
+        proposals: res.data as Proposal[],
+        critical: critRes.data as {
+          id: number; facility_id: number; facility_name: string; medicine_id: number; medicine_name: string; days_of_stock: number | null;
+        }[],
+      };
+    },
+  );
+  const proposals = redistributionQuery.data?.proposals ?? [];
+  const loading = redistributionQuery.isLoading;
+  const matchedPairs = new Set(
+    proposals.map((p) => `${p.destination_facility_id}-${p.medicine_id}`),
+  );
+  const unmatchedCritical = (redistributionQuery.data?.critical ?? []).filter(
+    (c) => !matchedPairs.has(`${c.facility_id}-${c.medicine_id}`),
+  );
 
-  useEffect(() => {
-    loadRecommendations();
-  }, [loadRecommendations]);
+  const loadRecommendations = useCallback(async () => {
+    invalidateQueryCache('redistribution');
+  }, []);
 
   const handleAnalyze = async () => {
     setAnalyzing(true);
@@ -94,7 +91,7 @@ export const RedistributionPage: React.FC = () => {
         weight_transport_cost: weightTransport,
         weight_expiry_saving: 3.0,
       });
-      setProposals(res.data);
+      loadRecommendations();
       setSuccess(`OR-Tools optimization generated ${res.data.length} validated redistribution proposals.`);
     } catch (err) {
       setError(getErrorMessage(err));
@@ -139,14 +136,17 @@ export const RedistributionPage: React.FC = () => {
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {redistributionQuery.isError && !error && !queryErrorDismissed && (
+        <ErrorBanner message={getErrorMessage(redistributionQuery.error)} onDismiss={() => setQueryErrorDismissed(true)} />
+      )}
       {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
 
       <Card className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50">
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">
+          <label htmlFor="redist-planning-days" className="block text-xs font-semibold text-slate-700 mb-1">
             Planning Horizon (Days)
           </label>
-          <input aria-label="Planning horizon in days"
+          <input id="redist-planning-days" aria-label="Planning horizon in days"
             type="number"
             min={7}
             max={90}
@@ -156,10 +156,10 @@ export const RedistributionPage: React.FC = () => {
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">
+          <label htmlFor="redist-unmet-weight" className="block text-xs font-semibold text-slate-700 mb-1">
             Unmet Demand Penalty Weight
           </label>
-          <input aria-label="Unmet demand penalty weight"
+          <input id="redist-unmet-weight" aria-label="Unmet demand penalty weight"
             type="number"
             min={1}
             max={50}
@@ -169,10 +169,10 @@ export const RedistributionPage: React.FC = () => {
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">
+          <label htmlFor="redist-transport-weight" className="block text-xs font-semibold text-slate-700 mb-1">
             Transport Distance Weight
           </label>
-          <input aria-label="Transport distance weight"
+          <input id="redist-transport-weight" aria-label="Transport distance weight"
             type="number"
             min={0}
             max={20}
@@ -275,7 +275,7 @@ export const RedistributionPage: React.FC = () => {
               <div key={c.id} className="p-2.5 rounded-lg bg-white border border-amber-200">
                 <p className="font-semibold text-slate-900">{c.medicine_name}</p>
                 <p className="text-slate-600">{c.facility_name}</p>
-                <p className="text-red-700 font-medium mt-0.5">{c.days_of_stock} days of stock left</p>
+                <p className="text-red-700 font-medium mt-0.5">{c.days_of_stock ?? '∞'} days of stock left</p>
               </div>
             ))}
           </div>

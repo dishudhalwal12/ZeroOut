@@ -15,6 +15,7 @@ Model card (see also README "Model Card & Backtest"):
 """
 
 import hashlib
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple, TypedDict
 
@@ -36,7 +37,11 @@ RF_PARAMS: Dict[str, object] = {
     "max_depth": 4,
     "min_samples_leaf": 2,
     "random_state": 42,
+    # Pinned for byte-identical results across runs/CPUs (tree order fixed).
+    "n_jobs": 1,
 }
+# GradientBoostingRegressor is single-threaded by construction in
+# scikit-learn (no n_jobs parameter); random_state=42 pins its determinism.
 GB_PARAMS: Dict[str, object] = {
     "n_estimators": 50,
     "max_depth": 3,
@@ -88,7 +93,10 @@ def _uncertainty_band(prediction: float, residuals: np.ndarray) -> Tuple[float, 
     return round(demand_low, 2), round(demand_high, 2)
 
 
-_forecast_cache: Dict[str, ForecastModelResult] = {}
+# Bounded LRU: at most MAX_FORECAST_CACHE_ENTRIES trained forecasts are
+# retained; least-recently-used entries are evicted first.
+MAX_FORECAST_CACHE_ENTRIES = 1024
+_forecast_cache: "OrderedDict[str, ForecastModelResult]" = OrderedDict()
 
 
 def forecast_cache_key(
@@ -144,9 +152,12 @@ def forecast_daily_demand(
     cache_key = forecast_cache_key(daily_quantities, medicine_id, facility_id)
     cached = _forecast_cache.get(cache_key)
     if cached is not None:
+        _forecast_cache.move_to_end(cache_key)
         return cached
     result = _forecast_daily_demand_uncached(daily_quantities)
     _forecast_cache[cache_key] = result
+    while len(_forecast_cache) > MAX_FORECAST_CACHE_ENTRIES:
+        _forecast_cache.popitem(last=False)
     return result
 
 

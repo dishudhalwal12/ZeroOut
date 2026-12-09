@@ -1,13 +1,13 @@
 """Shared stock helpers used by the domain intelligence services."""
 
-from datetime import date
-from typing import Dict, List
+from datetime import date, datetime, timezone
+from typing import Dict, List, Optional, Tuple
 
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.algorithms.stockout import IncomingStock
-from app.models import Inventory, MedicineBatch, PurchaseOrder, Supplier
+from app.models import ConsumptionHistory, Inventory, MedicineBatch, Prediction, PurchaseOrder, Supplier
 
 
 def get_usable_stock(db: Session, inv: Inventory, ref_date: date) -> int:
@@ -52,7 +52,7 @@ def get_average_lead_time(db: Session) -> int:
     return max(3, int(round(avg_lt))) if avg_lt else 7
 
 
-def _get_incoming_orders(db: Session, facility_id: int, medicine_id: int, ref_date: date) -> List[IncomingStock]:
+def get_incoming_orders(db: Session, facility_id: int, medicine_id: int, ref_date: date) -> List[IncomingStock]:
     pos = (
         db.query(PurchaseOrder)
         .filter(
@@ -66,5 +66,62 @@ def _get_incoming_orders(db: Session, facility_id: int, medicine_id: int, ref_da
     return [IncomingStock(delivery_date=po.expected_delivery_date, quantity=po.quantity) for po in pos]
 
 
-# Public alias (the leading-underscore original is kept for compatibility).
-get_incoming_orders = _get_incoming_orders
+def _as_aware(value: Optional[datetime]) -> Optional[datetime]:
+    if value is None:
+        return None
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
+def predictions_are_stale(
+    db: Session,
+    facility_id: Optional[int] = None,
+    medicine_id: Optional[int] = None,
+) -> bool:
+    """True when predictions are missing or predate the latest stock mutation.
+
+    Compares the newest ``Prediction.generated_at`` against the newest
+    ``Inventory.updated_at`` and ``ConsumptionHistory.consumption_date``
+    in the requested scope, so analyze endpoints refresh forecasts
+    whenever underlying inventory/consumption data changed afterwards.
+    """
+    pred_q = db.query(func.max(Prediction.generated_at))
+    inv_q = db.query(func.max(Inventory.updated_at))
+    cons_q = db.query(func.max(ConsumptionHistory.consumption_date))
+    if facility_id is not None:
+        pred_q = pred_q.filter(Prediction.facility_id == facility_id)
+        inv_q = inv_q.filter(Inventory.facility_id == facility_id)
+        cons_q = cons_q.filter(ConsumptionHistory.facility_id == facility_id)
+    if medicine_id is not None:
+        pred_q = pred_q.filter(Prediction.medicine_id == medicine_id)
+        inv_q = inv_q.filter(Inventory.medicine_id == medicine_id)
+        cons_q = cons_q.filter(ConsumptionHistory.medicine_id == medicine_id)
+    latest_pred = _as_aware(pred_q.scalar())
+    if latest_pred is None:
+        return True
+    latest_inv = _as_aware(inv_q.scalar())
+    if latest_inv is not None and latest_inv > latest_pred:
+        return True
+    latest_cons = cons_q.scalar()
+    if latest_cons is not None and latest_cons > latest_pred.date():
+        return True
+    return False
+
+
+def history_demand_map(
+    db: Session, ref_date: date, window_days: int = 30
+) -> Dict[Tuple[int, int], float]:
+    """Mean daily consumption over the trailing window, per (facility, medicine)."""
+    from datetime import timedelta
+
+    since = ref_date - timedelta(days=window_days)
+    rows = (
+        db.query(
+            ConsumptionHistory.facility_id,
+            ConsumptionHistory.medicine_id,
+            func.avg(ConsumptionHistory.quantity_consumed),
+        )
+        .filter(ConsumptionHistory.consumption_date >= since)
+        .group_by(ConsumptionHistory.facility_id, ConsumptionHistory.medicine_id)
+        .all()
+    )
+    return {(fid, mid): float(avg or 0.0) for fid, mid, avg in rows}

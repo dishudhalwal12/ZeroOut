@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Check, Play, ShoppingCart, XCircle } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
+import { invalidateQueryCache, useQueryResource } from '../hooks/useQueryResource';
 import {
   Badge,
   Button,
@@ -26,6 +27,8 @@ interface ProcRec {
   estimated_cost: number | null;
   explanation: string;
   status: string;
+  purchase_order_id?: number | null;
+  supplier_id?: number | null;
 }
 
 interface PurchaseOrder {
@@ -40,33 +43,38 @@ interface PurchaseOrder {
 }
 
 export const ProcurementPage: React.FC = () => {
-  const [recs, setRecs] = useState<ProcRec[]>([]);
-  const [pos, setPos] = useState<PurchaseOrder[]>([]);
-  const [suppliers, setSuppliers] = useState<{ id: number; supplier_name: string; average_lead_time_days: number }[]>([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState<number>(1);
   const [planningDays, setPlanningDays] = useState(30);
-  const [loading, setLoading] = useState(true);
+  const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
+  const procurementQuery = useQueryResource(
+    ['procurement'],
+    async (signal) => {
       const [recRes, poRes, supRes] = await Promise.all([
-        api.get('/api/procurement/recommendations'),
-        api.get('/api/purchase-orders'),
-        api.get('/api/suppliers'),
+        api.get('/api/procurement/recommendations', { signal }),
+        api.get('/api/purchase-orders', { signal }),
+        api.get('/api/suppliers', { signal }),
       ]);
-      setRecs(recRes.data);
-      setPos(poRes.data);
-      setSuppliers(supRes.data);
-      if (supRes.data.length) setSelectedSupplierId(supRes.data[0].id);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
+      return {
+        recs: recRes.data as ProcRec[],
+        pos: poRes.data as PurchaseOrder[],
+        suppliers: supRes.data as { id: number; supplier_name: string; average_lead_time_days: number }[],
+      };
+    },
+  );
+  const recs = procurementQuery.data?.recs ?? [];
+  const pos = procurementQuery.data?.pos ?? [];
+  const suppliers = procurementQuery.data?.suppliers ?? [];
+  const loading = procurementQuery.isLoading;
+  const effectiveSupplierId = suppliers.some((s) => s.id === selectedSupplierId)
+    ? selectedSupplierId
+    : suppliers[0]?.id ?? selectedSupplierId;
+
+  const loadData = useCallback(async () => {
+    invalidateQueryCache('procurement');
   }, []);
 
   const handleCreatePO = async (r: ProcRec) => {
@@ -75,7 +83,7 @@ export const ProcurementPage: React.FC = () => {
     try {
       await api.post('/api/purchase-orders', {
         facility_id: r.facility_id,
-        supplier_id: selectedSupplierId,
+        supplier_id: effectiveSupplierId,
         medicine_id: r.medicine_id,
         quantity: r.recommended_quantity,
       });
@@ -86,9 +94,6 @@ export const ProcurementPage: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
 
   const handleAnalyze = async () => {
     setAnalyzing(true);
@@ -98,7 +103,7 @@ export const ProcurementPage: React.FC = () => {
       const res = await api.post('/api/procurement/analyze', {
         planning_period_days: planningDays,
       });
-      setRecs(res.data);
+      loadData();
       setSuccess(`Generated ${res.data.length} procurement recommendations for ${planningDays}-day planning horizon.`);
     } catch (err) {
       setError(getErrorMessage(err));
@@ -144,7 +149,7 @@ export const ProcurementPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2.5">
           <select
             aria-label="Default supplier for PO"
-            value={selectedSupplierId}
+            value={effectiveSupplierId}
             onChange={(e) => setSelectedSupplierId(Number(e.target.value))}
             className="px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
           >
@@ -172,6 +177,9 @@ export const ProcurementPage: React.FC = () => {
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {procurementQuery.isError && !error && !queryErrorDismissed && (
+        <ErrorBanner message={getErrorMessage(procurementQuery.error)} onDismiss={() => setQueryErrorDismissed(true)} />
+      )}
       {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
 
       {loading ? (
@@ -250,7 +258,10 @@ export const ProcurementPage: React.FC = () => {
                               </Button>
                             </>
                           )}
-                          {r.status === 'approved' && (
+                          {r.status === 'approved' && r.purchase_order_id != null && (
+                            <Badge variant="low">{`PO #${r.purchase_order_id} linked`}</Badge>
+                          )}
+                          {r.status === 'approved' && r.purchase_order_id == null && (
                             <Button size="sm" onClick={() => handleCreatePO(r)}>
                               Create PO
                             </Button>

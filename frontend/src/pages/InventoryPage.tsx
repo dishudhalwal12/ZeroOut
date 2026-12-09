@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Search } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
+import { invalidateQueryCache, useQueryResource } from '../hooks/useQueryResource';
 import { Badge, Button, Card, ErrorBanner, LoadingSpinner, SuccessBanner } from '../components/UI';
 
 interface InventoryRow {
@@ -19,29 +20,23 @@ interface InventoryRow {
 }
 
 export const InventoryPage: React.FC = () => {
-  const [rows, setRows] = useState<InventoryRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editTotal, setEditTotal] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
+  const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const loadInventory = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get('/api/inventory?limit=1000');
-      setRows(res.data);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const listQuery = useQueryResource<InventoryRow[]>(
+    ['inventory'],
+    async (signal) => (await api.get('/api/inventory?limit=1000', { signal })).data,
+  );
+  const rows = listQuery.data ?? [];
+  const loading = listQuery.isLoading;
 
-  useEffect(() => {
-    loadInventory();
-  }, [loadInventory]);
+  const loadInventory = useCallback(async () => {
+    invalidateQueryCache('inventory');
+  }, []);
 
   const handleSave = async (id: number) => {
     setError(null);
@@ -73,6 +68,9 @@ export const InventoryPage: React.FC = () => {
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {listQuery.isError && !error && !queryErrorDismissed && (
+        <ErrorBanner message={getErrorMessage(listQuery.error)} onDismiss={() => setQueryErrorDismissed(true)} />
+      )}
       {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
 
       <Card className="p-4">

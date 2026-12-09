@@ -13,6 +13,7 @@ class MedicineBase(BaseModel):
     minimum_safety_stock: int = Field(ge=0, default=50)
     unit_price: float = Field(ge=0.0, default=10.0)
     storage_requirements: str = Field(default="Room Temperature (15-25C)", max_length=120)
+    default_shelf_life_days: int = Field(default=365, ge=1, le=3650)
     is_active: bool = True
 
 
@@ -29,6 +30,7 @@ class MedicineUpdate(BaseModel):
     minimum_safety_stock: Optional[int] = Field(default=None, ge=0)
     unit_price: Optional[float] = Field(default=None, ge=0.0)
     storage_requirements: Optional[str] = Field(default=None, max_length=120)
+    default_shelf_life_days: Optional[int] = Field(default=None, ge=1, le=3650)
     is_active: Optional[bool] = None
 
 

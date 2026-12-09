@@ -81,8 +81,8 @@ def test_days_of_stock_zero_stock_returns_zero():
     assert calculate_days_of_stock(-10, 5.0) == 0.0
 
 
-def test_days_of_stock_zero_demand_returns_sentinel():
-    assert calculate_days_of_stock(100, 0.0) == 999.0
+def test_days_of_stock_zero_demand_returns_none():
+    assert calculate_days_of_stock(100, 0.0) is None
 
 
 def test_days_of_stock_rounds_to_two_decimals():

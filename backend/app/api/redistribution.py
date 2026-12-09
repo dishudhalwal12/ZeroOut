@@ -26,7 +26,7 @@ def run_redistribution_analysis(
     payload: RedistributionAnalyzeRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
-):
+) -> List[RedistributionProposalOut]:
     proposals = analyze_redistribution(db, payload)
     log_audit(
         db,
@@ -47,7 +47,7 @@ def get_redistribution_recommendations(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[RedistributionProposalOut]:
     facility_id = resolve_facility_scope(current_user, None)
     q = db.query(Recommendation).filter(Recommendation.recommendation_type == "redistribution")
     if facility_id is not None:

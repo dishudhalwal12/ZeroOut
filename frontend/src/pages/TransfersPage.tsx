@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Check, PackageCheck, Send, XCircle } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
+import { invalidateQueryCache, useQueryResource } from '../hooks/useQueryResource';
 import { useAuth } from '../contexts/AuthContext';
 import {
   Badge,
@@ -28,9 +29,8 @@ interface Transfer {
 
 export const TransfersPage: React.FC = () => {
   const { user } = useAuth();
-  const [transfers, setTransfers] = useState<Transfer[]>([]);
-  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
+  const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
@@ -43,22 +43,19 @@ export const TransfersPage: React.FC = () => {
   const canApprove =
     user?.role === 'System Administrator' || user?.role === 'Network Administrator';
 
-  const loadTransfers = useCallback(async () => {
-    setLoading(true);
-    try {
+  const transfersQuery = useQueryResource<Transfer[]>(
+    ['transfers', statusFilter],
+    async (signal) => {
       const param = statusFilter ? `?status=${statusFilter}&limit=1000` : '?limit=1000';
-      const res = await api.get(`/api/transfers${param}`);
-      setTransfers(res.data);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [statusFilter]);
+      return (await api.get(`/api/transfers${param}`, { signal })).data;
+    },
+  );
+  const transfers = transfersQuery.data ?? [];
+  const loading = transfersQuery.isLoading;
 
-  useEffect(() => {
-    loadTransfers();
-  }, [loadTransfers]);
+  const loadTransfers = useCallback(async () => {
+    invalidateQueryCache('transfers');
+  }, []);
 
   const executeAction = async () => {
     if (!confirmAction) return;
@@ -104,6 +101,9 @@ export const TransfersPage: React.FC = () => {
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {transfersQuery.isError && !error && !queryErrorDismissed && (
+        <ErrorBanner message={getErrorMessage(transfersQuery.error)} onDismiss={() => setQueryErrorDismissed(true)} />
+      )}
       {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
 
       {loading ? (

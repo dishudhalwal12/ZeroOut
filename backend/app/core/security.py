@@ -80,10 +80,13 @@ def decode_token(token: str, expected_type: str | None = None) -> dict[str, obje
         )
     except jwt.PyJWTError:
         return None
-    if expected_type is not None and payload.get("type") != expected_type:
-        # Legacy CLI/API tokens minted before typed tokens carry no ``type``;
-        # accept those only for access tokens, never for refresh.
-        if not (expected_type == "access" and "type" not in payload):
+    if expected_type is not None:
+        # Every JWT must carry an explicit type and jti (no legacy typeless
+        # fallback): wrong/missing type or missing jti fails closed.
+        if payload.get("type") != expected_type:
+            return None
+        jti = payload.get("jti")
+        if not isinstance(jti, str) or not jti:
             return None
     return payload
 

@@ -1,6 +1,6 @@
 import csv
 import io
-from typing import List
+from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
@@ -16,6 +16,7 @@ from app.core.permissions import (
     require_roles,
     verify_facility_access,
 )
+from app.core.config import get_settings
 from app.core.security import limiter
 from app.database.session import get_db
 from app.models import Alert, AuditLog, Prediction, Recommendation, Transfer, User
@@ -32,11 +33,22 @@ from app.utils.seed import seed_database
 router = APIRouter(tags=["Reports, Alerts & Admin"])
 
 
+def escape_csv_cell(value: object) -> object:
+    """Neutralise spreadsheet formula injection (CSV injection).
+
+    String cells whose first character would be interpreted as a formula
+    by spreadsheet applications are prefixed with a single quote.
+    """
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
 @router.get("/api/reports/summary")
 def reports_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> Dict[str, Any]:
     facility_id = resolve_facility_scope(current_user, None)
     pred_q = db.query(Prediction)
     if facility_id is not None:
@@ -81,7 +93,7 @@ def reports_summary(
 def export_predictions_csv(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> StreamingResponse:
     facility_id = resolve_facility_scope(current_user, None)
     output = io.StringIO()
     writer = csv.writer(output)
@@ -109,13 +121,13 @@ def export_predictions_csv(
         med = med_map[p.medicine_id].medicine_name if p.medicine_id in med_map else "Unknown"
         writer.writerow(
             [
-                fac,
-                med,
+                escape_csv_cell(fac),
+                escape_csv_cell(med),
                 p.predicted_daily_demand,
                 p.days_of_stock,
                 p.predicted_stockout_date or "",
-                p.risk_level,
-                p.model_name,
+                escape_csv_cell(p.risk_level),
+                escape_csv_cell(p.model_name),
                 p.mae if p.mae is not None else "",
                 p.rmse if p.rmse is not None else "",
                 p.reorder_point,
@@ -134,7 +146,7 @@ def export_predictions_csv(
 def list_alerts(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[Alert]:
     facility_id = resolve_facility_scope(current_user, None)
     q = db.query(Alert)
     if facility_id is not None:
@@ -147,7 +159,7 @@ def resolve_alert(
     alert_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> Alert:
     alert = db.query(Alert).filter(Alert.id == alert_id).first()
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
@@ -163,7 +175,7 @@ def resolve_alert(
 def list_audit_logs(
     db: Session = Depends(get_db),
     _: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
-):
+) -> List[AuditLog]:
     return db.query(AuditLog).order_by(AuditLog.timestamp.desc()).limit(100).all()
 
 
@@ -173,10 +185,17 @@ def reset_demo_data(
     request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
-):
-    stats = seed_database(db, force_reset=True)
-    run_predictions(db)
-    invalidate_expiry_cache()
-    log_audit(db, current_user.id, "DEMO_RESET", "system", None, "Reset simulated demo dataset to initial seed state.")
-    db.commit()
+) -> Dict[str, Any]:
+    settings = get_settings()
+    if settings.ENVIRONMENT == "production" and not settings.allow_demo_seed:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    try:
+        stats = seed_database(db, force_reset=True)
+        run_predictions(db)
+        invalidate_expiry_cache()
+        log_audit(db, current_user.id, "DEMO_RESET", "system", None, "Reset simulated demo dataset to initial seed state.")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     return {"message": "Simulated demo dataset reset successfully", "stats": stats}

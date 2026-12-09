@@ -1,5 +1,5 @@
 from datetime import date, timedelta
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
@@ -26,6 +26,7 @@ from app.models import (
 )
 from app.schemas import (
     ProcurementAnalyzeRequest,
+    ProcurementApproveRequest,
     ProcurementRecommendationOut,
     PurchaseOrderCreate,
     PurchaseOrderOut,
@@ -45,6 +46,8 @@ def _serialize_proc_rec(
     lead_time: int,
     fac_map: Dict[int, Facility],
     med_map: Dict[int, Medicine],
+    purchase_order_id: Optional[int] = None,
+    supplier_id: Optional[int] = None,
 ) -> ProcurementRecommendationOut:
     fac = fac_map.get(r.facility_id)
     med = med_map.get(r.medicine_id)
@@ -62,8 +65,26 @@ def _serialize_proc_rec(
         estimated_cost=r.estimated_cost,
         explanation=r.explanation,
         status=r.status,
+        purchase_order_id=purchase_order_id,
+        supplier_id=supplier_id,
         created_at=r.created_at,
     )
+
+
+def _po_link_map(db: Session, rec_ids: List[int]) -> Dict[int, PurchaseOrder]:
+    if not rec_ids:
+        return {}
+    rows = (
+        db.query(PurchaseOrder)
+        .filter(PurchaseOrder.recommendation_id.in_(rec_ids))
+        .order_by(PurchaseOrder.id.asc())
+        .all()
+    )
+    result: Dict[int, PurchaseOrder] = {}
+    for po in rows:
+        if po.recommendation_id is not None:
+            result.setdefault(po.recommendation_id, po)
+    return result
 
 
 @router.post("/api/procurement/analyze", response_model=List[ProcurementRecommendationOut])
@@ -73,7 +94,7 @@ def run_procurement_analysis(
     payload: ProcurementAnalyzeRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[ProcurementRecommendationOut]:
     fac_id = resolve_facility_scope(current_user, payload.facility_id)
     recs = analyze_procurement(
         db,
@@ -92,7 +113,15 @@ def run_procurement_analysis(
         f"Generated/updated {len(recs)} procurement recommendations ({payload.planning_period_days}d horizon).",
     )
     db.commit()
-    return [_serialize_proc_rec(r, lt, fac_map, med_map) for r in recs]
+    po_links = _po_link_map(db, [r.id for r in recs if r.id is not None])
+    return [
+        _serialize_proc_rec(
+            r, lt, fac_map, med_map,
+            purchase_order_id=po_links[r.id].id if r.id in po_links else None,
+            supplier_id=po_links[r.id].supplier_id if r.id in po_links else None,
+        )
+        for r in recs
+    ]
 
 
 @router.get("/api/procurement/recommendations", response_model=List[ProcurementRecommendationOut])
@@ -102,7 +131,7 @@ def list_procurement_recommendations(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[ProcurementRecommendationOut]:
     facility_id = resolve_facility_scope(current_user, facility_id)
     q = db.query(Recommendation).filter(Recommendation.recommendation_type == "procurement")
     if facility_id is not None:
@@ -110,15 +139,24 @@ def list_procurement_recommendations(
     recs = q.order_by(Recommendation.id.desc()).offset(offset).limit(limit).all()
     lt = get_average_lead_time(db)
     fac_map, med_map = get_facility_and_medicine_maps(db)
-    return [_serialize_proc_rec(r, lt, fac_map, med_map) for r in recs]
+    po_links = _po_link_map(db, [r.id for r in recs if r.id is not None])
+    return [
+        _serialize_proc_rec(
+            r, lt, fac_map, med_map,
+            purchase_order_id=po_links[r.id].id if r.id in po_links else None,
+            supplier_id=po_links[r.id].supplier_id if r.id in po_links else None,
+        )
+        for r in recs
+    ]
 
 
 @router.post("/api/procurement/recommendations/{rec_id}/approve", response_model=ProcurementRecommendationOut)
 def approve_procurement_rec(
     rec_id: int,
+    payload: ProcurementApproveRequest | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER])),
-):
+) -> ProcurementRecommendationOut:
     rec = (
         db.query(Recommendation)
         .filter(
@@ -132,12 +170,59 @@ def approve_procurement_rec(
         raise HTTPException(status_code=404, detail="Procurement recommendation not found")
     if rec.status != "pending":
         raise HTTPException(status_code=409, detail=f"Procurement recommendation cannot be approved from status '{rec.status}'")
+
+    # Deterministic supplier: explicit supplier_id wins, otherwise the active
+    # supplier with the lowest lead time (tie-break by id ASC).
+    supplier: Optional[Supplier] = None
+    if payload is not None and payload.supplier_id is not None:
+        supplier = db.query(Supplier).filter(Supplier.id == payload.supplier_id).first()
+        if supplier is None or not supplier.is_active:
+            raise HTTPException(status_code=422, detail="Referenced supplier does not exist or is inactive")
+    else:
+        supplier = (
+            db.query(Supplier)
+            .filter(Supplier.is_active.is_(True))
+            .order_by(Supplier.average_lead_time_days.asc(), Supplier.id.asc())
+            .first()
+        )
+    if supplier is None:
+        raise HTTPException(status_code=422, detail="No active supplier available for procurement approval")
+
+    med = db.query(Medicine).filter(Medicine.id == rec.medicine_id).first()
+    estimated_cost = rec.estimated_cost
+    if estimated_cost is None and med is not None:
+        estimated_cost = round(rec.recommended_quantity * med.unit_price, 2)
+
+    order_date = date.today()
+    po = PurchaseOrder(
+        facility_id=rec.facility_id,
+        supplier_id=supplier.id,
+        medicine_id=rec.medicine_id,
+        quantity=rec.recommended_quantity,
+        order_date=order_date,
+        expected_delivery_date=order_date + timedelta(days=supplier.average_lead_time_days),
+        status="confirmed",
+        approved_by=current_user.id,
+        recommendation_id=rec.id,
+        estimated_cost=estimated_cost,
+    )
+    db.add(po)
     rec.status = "approved"
-    log_audit(db, current_user.id, "PROCUREMENT_APPROVED", "recommendation", rec.id, f"Approved procurement recommendation #{rec.id} ({rec.recommended_quantity} units).")
+    db.flush()
+    log_audit(db, current_user.id, "PROCUREMENT_APPROVED", "recommendation", rec.id, f"Approved procurement recommendation #{rec.id} ({rec.recommended_quantity} units); created linked PO #{po.id} via supplier {supplier.id}.")
+    log_audit(db, current_user.id, "PO_CREATED", "purchase_order", po.id, f"Created PO #{po.id} from recommendation #{rec.id} for {po.quantity} units.")
     db.commit()
     db.refresh(rec)
+    db.refresh(po)
     fac_map, med_map = get_facility_and_medicine_maps(db)
-    return _serialize_proc_rec(rec, get_average_lead_time(db), fac_map, med_map)
+    return _serialize_proc_rec(
+        rec,
+        get_average_lead_time(db),
+        fac_map,
+        med_map,
+        purchase_order_id=po.id,
+        supplier_id=po.supplier_id,
+    )
 
 
 @router.post("/api/procurement/recommendations/{rec_id}/reject", response_model=ProcurementRecommendationOut)
@@ -145,7 +230,7 @@ def reject_procurement_rec(
     rec_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER])),
-):
+) -> ProcurementRecommendationOut:
     rec = (
         db.query(Recommendation)
         .filter(
@@ -173,7 +258,7 @@ def list_suppliers(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
-):
+) -> List[Supplier]:
     return db.query(Supplier).order_by(Supplier.id.asc()).offset(offset).limit(limit).all()
 
 
@@ -182,7 +267,7 @@ def create_supplier(
     payload: SupplierCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_PROCUREMENT_OFFICER])),
-):
+) -> Supplier:
     sup = Supplier(**payload.model_dump())
     db.add(sup)
     db.flush()
@@ -198,7 +283,7 @@ def list_purchase_orders(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[PurchaseOrderOut]:
     q = db.query(PurchaseOrder)
     fac_scope = resolve_facility_scope(current_user, None)
     if fac_scope is not None:
@@ -225,6 +310,8 @@ def list_purchase_orders(
                 expected_delivery_date=po.expected_delivery_date,
                 status=po.status,
                 approved_by=po.approved_by,
+                recommendation_id=po.recommendation_id,
+                estimated_cost=po.estimated_cost,
                 created_at=po.created_at,
             )
         )
@@ -236,7 +323,7 @@ def create_purchase_order(
     payload: PurchaseOrderCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER])),
-):
+) -> PurchaseOrderOut:
     sup = db.query(Supplier).filter(Supplier.id == payload.supplier_id).first()
     if not sup:
         raise HTTPException(status_code=404, detail="Supplier not found")
@@ -290,7 +377,7 @@ def receive_purchase_order(
     current_user: User = Depends(
         require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER, ROLE_FACILITY_MANAGER])
     ),
-):
+) -> Dict[str, Any]:
     po = db.query(PurchaseOrder).filter(PurchaseOrder.id == po_id).with_for_update().first()
     if not po:
         raise HTTPException(status_code=404, detail="Purchase order not found")
@@ -323,8 +410,8 @@ def receive_purchase_order(
             inventory_id=inv.id,
             batch_number=f"PO-{po.id}-{date.today().strftime('%Y%m%d')}",
             quantity=po.quantity,
-            manufacturing_date=date.today() - timedelta(days=30),
-            expiry_date=date.today() + timedelta(days=365),
+            manufacturing_date=date.today(),
+            expiry_date=date.today() + timedelta(days=med.default_shelf_life_days if med else 365),
             storage_requirements=med.storage_requirements if med else "Room Temperature (15-25C)",
         )
     )

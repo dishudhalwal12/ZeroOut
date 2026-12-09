@@ -6,12 +6,17 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.algorithms.expiry import classify_expiry_category
 from app.core.permissions import (
+    ROLE_FACILITY_MANAGER,
+    ROLE_NETWORK_ADMIN,
+    ROLE_SYSTEM_ADMIN,
     get_current_user,
+    require_roles,
     verify_facility_access,
 )
 from app.database.session import get_db
 from app.models import Inventory, MedicineBatch, User
 from app.schemas import BatchCreate, BatchOut, BatchUpdate, ExpiryBatchOut, ExpiryOverviewOut
+from app.services.expiry_service import ExpiryBatchData, ExpiryOverviewPayload
 from app.services.intelligence_service import get_expiry_overview, invalidate_expiry_cache
 from app.utils.audit import log_audit
 from app.utils.queries import resolve_facility_scope
@@ -47,7 +52,7 @@ def list_batches(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[BatchOut]:
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     q = (
@@ -70,8 +75,10 @@ def list_batches(
 def create_batch(
     payload: BatchCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
+    current_user: User = Depends(
+        require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])
+    ),
+) -> BatchOut:
     inv = db.query(Inventory).filter(Inventory.id == payload.inventory_id).first()
     if not inv:
         raise HTTPException(status_code=404, detail="Inventory record not found")
@@ -100,8 +107,10 @@ def update_batch(
     batch_id: int,
     payload: BatchUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
+    current_user: User = Depends(
+        require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])
+    ),
+) -> BatchOut:
     batch = db.query(MedicineBatch).filter(MedicineBatch.id == batch_id).first()
     if not batch:
         raise HTTPException(status_code=404, detail="Batch not found")
@@ -130,8 +139,10 @@ def update_batch(
 def delete_batch(
     batch_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
+    current_user: User = Depends(
+        require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])
+    ),
+) -> None:
     batch = db.query(MedicineBatch).filter(MedicineBatch.id == batch_id).first()
     if not batch:
         raise HTTPException(status_code=404, detail="Batch not found")
@@ -149,7 +160,7 @@ def expiry_overview(
     facility_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> ExpiryOverviewPayload:
     facility_id = resolve_facility_scope(current_user, facility_id)
     return get_expiry_overview(db, facility_id=facility_id)
 
@@ -159,6 +170,6 @@ def expiry_at_risk(
     facility_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[ExpiryBatchData]:
     facility_id = resolve_facility_scope(current_user, facility_id)
     return get_expiry_overview(db, facility_id=facility_id)["at_risk_batches"]

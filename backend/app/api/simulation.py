@@ -15,7 +15,7 @@ def simulate_scenario(
     payload: SimulationRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> SimulationResponse:
     verify_facility_access(current_user, payload.facility_id)
     result = run_simulation(db, payload)
     if result is None:

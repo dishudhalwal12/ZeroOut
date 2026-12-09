@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
-import { useQueryResource } from '../hooks/useQueryResource';
+import { invalidateQueryCache, useQueryResource } from '../hooks/useQueryResource';
 import { Badge, Button, Card, ErrorBanner, LoadingSpinner, SuccessBanner } from '../components/UI';
 
 interface UserRow {
@@ -50,7 +50,7 @@ export const UsersPage: React.FC = () => {
       setSuccess(`Created user ${form.email}.`);
       setShowForm(false);
       setForm({ full_name: '', email: '', password: '', role: 'Facility Manager', facility_id: '' });
-      usersQuery.invalidate();
+      invalidateQueryCache('users');
     } catch (err) {
       setError(getErrorMessage(err));
     }

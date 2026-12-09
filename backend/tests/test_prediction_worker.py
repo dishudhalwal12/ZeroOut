@@ -150,3 +150,96 @@ def test_lifespan_startup_does_not_block_on_empty_predictions(monkeypatch):
         fake_db.close.assert_called_once()
 
     asyncio.run(run_lifespan())
+
+
+def test_worker_queues_different_scope_and_coalesces_same_scope():
+    worker = PredictionBackgroundWorker()
+    gate = threading.Event()
+    calls: list[str] = []
+
+    def make_session():
+        return _make_mock_session(prediction_count=0)
+
+    def runner_a(_db):
+        calls.append("a")
+        gate.wait(timeout=5.0)
+        return [1]
+
+    def runner_b(_db):
+        calls.append("b")
+        return [2]
+
+    job_a = worker.submit(runner=runner_a, session_factory=make_session, facility_id=1)
+    assert job_a
+    assert worker.submit(runner=runner_a, session_factory=make_session, facility_id=1) == job_a
+    job_b = worker.submit(runner=runner_b, session_factory=make_session, facility_id=2)
+    assert job_b and job_b != job_a
+    queued_b = worker.get_job(job_b)
+    assert queued_b is not None and queued_b["facility_id"] == 2
+
+    gate.set()
+    assert worker.wait(timeout=5.0) is True
+    assert calls == ["a", "b"]
+    assert worker.get_job(job_a)["status"] == "completed"
+    assert worker.get_job(job_b)["status"] == "completed"
+
+
+def test_async_run_returns_202_and_persists_rows(client):
+    import time as _time
+
+    login_resp = client.post(
+        "/api/auth/login",
+        json={"email": "network@zeroout.ai", "password": "ZeroOutNetwork!26"},
+        headers={"X-Token-Response": "bearer"},
+    )
+    headers = {"Authorization": f"Bearer {login_resp.json()['access_token']}"}
+
+    resp = client.post("/api/predictions/run", headers=headers, json={})
+    assert resp.status_code == 202, resp.text
+    job_id = resp.json()["job_id"]
+    assert job_id
+
+    deadline = _time.time() + 120
+    status = None
+    while _time.time() < deadline:
+        status_resp = client.get(f"/api/predictions/status?job_id={job_id}", headers=headers)
+        assert status_resp.status_code == 200, status_resp.text
+        status = status_resp.json()
+        if status.get("status") == "completed":
+            break
+        _time.sleep(0.25)
+    assert status is not None and status.get("status") == "completed"
+    # The background worker writes through its own SessionLocal (the app DB,
+    # not this module's dependency-overridden test DB), so completion is
+    # evidenced by the job's persisted row count.
+    assert status.get("last_count", 0) > 0
+
+
+def test_scoped_status_job_from_other_scope_is_forbidden(client):
+    import time as _time
+
+    net = client.post(
+        "/api/auth/login",
+        json={"email": "network@zeroout.ai", "password": "ZeroOutNetwork!26"},
+        headers={"X-Token-Response": "bearer"},
+    )
+    net_headers = {"Authorization": f"Bearer {net.json()['access_token']}"}
+    job_resp = client.post("/api/predictions/run", headers=net_headers, json={})
+    assert job_resp.status_code == 202, job_resp.text
+    job_id = job_resp.json()["job_id"]
+
+    mgr_resp = client.post(
+        "/api/auth/login",
+        json={"email": "manager.a@zeroout.ai", "password": "ZeroOutFacility!26"},
+        headers={"X-Token-Response": "bearer"},
+    )
+    mgr_headers = {"Authorization": f"Bearer {mgr_resp.json()['access_token']}"}
+    scoped = client.get(f"/api/predictions/status?job_id={job_id}", headers=mgr_headers)
+    assert scoped.status_code == 403
+
+    deadline = _time.time() + 120
+    while _time.time() < deadline:
+        st = client.get(f"/api/predictions/status?job_id={job_id}", headers=net_headers).json()
+        if st.get("status") == "completed":
+            break
+        _time.sleep(0.25)

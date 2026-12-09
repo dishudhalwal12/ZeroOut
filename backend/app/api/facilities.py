@@ -25,7 +25,7 @@ def list_facilities(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[Facility]:
     q = db.query(Facility)
     if not is_network_wide_role(current_user):
         # Fail closed: a facility-scoped user without a facility sees nothing.
@@ -38,7 +38,7 @@ def create_facility(
     payload: FacilityCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
-):
+) -> Facility:
     if db.query(Facility).filter(Facility.facility_code == payload.facility_code).first():
         raise HTTPException(status_code=400, detail="Facility code already exists")
     fac = Facility(**payload.model_dump())
@@ -55,7 +55,7 @@ def get_facility(
     facility_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> Facility:
     verify_facility_access(current_user, facility_id)
     fac = db.query(Facility).filter(Facility.id == facility_id).first()
     if not fac:
@@ -69,7 +69,7 @@ def update_facility(
     payload: FacilityUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
-):
+) -> Facility:
     fac = db.query(Facility).filter(Facility.id == facility_id).first()
     if not fac:
         raise HTTPException(status_code=404, detail="Facility not found")
@@ -87,7 +87,7 @@ def delete_facility(
     facility_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
-):
+) -> None:
     fac = db.query(Facility).filter(Facility.id == facility_id).first()
     if not fac:
         raise HTTPException(status_code=404, detail="Facility not found")

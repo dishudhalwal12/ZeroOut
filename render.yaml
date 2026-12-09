@@ -35,6 +35,14 @@ services:
       # https://YOUR-SERVICE.example.com (placeholder, not a live URL).
       - key: CORS_ORIGINS
         sync: false
+      # Hosts accepted by TrustedHostMiddleware in production. Set this to
+      # the exact deployed hostname(s) only (comma-separated, no scheme),
+      # in the Render hostname format, e.g.:
+      #   TRUSTED_HOSTS=zeroout.onrender.com
+      # (replace zeroout.onrender.com with your actual Render service host;
+      # never use a wildcard such as *.onrender.com).
+      - key: TRUSTED_HOSTS
+        sync: false
       - key: RATE_LIMIT_STORAGE_URI
         sync: false
       - key: GEMINI_API_KEY

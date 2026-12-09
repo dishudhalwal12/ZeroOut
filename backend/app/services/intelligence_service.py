@@ -7,14 +7,12 @@ keep working; new code should import from the domain modules directly:
 """
 
 from app.services._common import (
-    _get_incoming_orders,
     get_average_lead_time,
     get_incoming_orders,
     get_usable_stock,
     get_usable_stock_map,
 )
 from app.services.expiry_service import (
-    EXPIRY_CACHE_TTL_SECONDS,
     _expiry_overview_cache,
     bump_data_version,
     get_data_version,
@@ -27,9 +25,7 @@ from app.services.redistribution_service import analyze_redistribution
 from app.services.simulation_service import run_simulation
 
 __all__ = [
-    "EXPIRY_CACHE_TTL_SECONDS",
     "_expiry_overview_cache",
-    "_get_incoming_orders",
     "analyze_procurement",
     "analyze_redistribution",
     "bump_data_version",

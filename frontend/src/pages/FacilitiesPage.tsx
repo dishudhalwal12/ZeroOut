@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Building2, MapPin, Plus, Search, Trash2 } from 'lucide-react';
 import {
   CartesianGrid,
@@ -11,6 +11,7 @@ import {
   ZAxis,
 } from 'recharts';
 import { api, getErrorMessage } from '../services/api';
+import { invalidateQueryCache, useQueryResource } from '../hooks/useQueryResource';
 import { useAuth } from '../contexts/AuthContext';
 import {
   AccessibleChart,
@@ -37,13 +38,12 @@ interface Facility {
 
 export const FacilitiesPage: React.FC = () => {
   const { user } = useAuth();
-  const [facilities, setFacilities] = useState<Facility[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Facility | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
 
   const [form, setForm] = useState({
@@ -59,21 +59,16 @@ export const FacilitiesPage: React.FC = () => {
   const canEdit =
     user?.role === 'System Administrator' || user?.role === 'Network Administrator';
 
-  const loadFacilities = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get('/api/facilities');
-      setFacilities(res.data);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const listQuery = useQueryResource<Facility[]>(
+    ['facilities'],
+    async (signal) => (await api.get('/api/facilities', { signal })).data,
+  );
+  const facilities = listQuery.data ?? [];
+  const loading = listQuery.isLoading;
 
-  useEffect(() => {
-    loadFacilities();
-  }, [loadFacilities]);
+  const loadFacilities = useCallback(async () => {
+    invalidateQueryCache('facilities');
+  }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,6 +134,9 @@ export const FacilitiesPage: React.FC = () => {
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {listQuery.isError && !error && !queryErrorDismissed && (
+        <ErrorBanner message={getErrorMessage(listQuery.error)} onDismiss={() => setQueryErrorDismissed(true)} />
+      )}
       {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
 
       {showForm && (

@@ -12,7 +12,7 @@ object-level authorization, transport hardening, and secret custody.
 |---|---|
 | Password hashing | **Argon2id** via `argon2-cffi` — `backend/app/core/security.py::hash_password` / `verify_password` |
 | Token issuance | Typed JWT HS256 (`type=access|refresh`, `exp` + `iat` + unique `jti`) — `create_access_token` / `create_refresh_token` in `core/security.py` |
-| Browser session storage | **`httpOnly`, `SameSite=Lax` cookies** (`Secure` in production): 15-minute access cookie + 7-day rotating refresh cookie; **no JWT in web storage**. `Authorization: Bearer` remains accepted for API/CLI clients only |
+| Browser session storage | **`httpOnly`, `SameSite=Lax` cookies** (`Secure` in production): 15-minute access cookie + 7-day rotating refresh cookie; **no JWT in web storage, and login/refresh JSON bodies contain neither `access_token` nor `refresh_token` by default** (only `{user, token_type: "cookie"}`). CLI/API clients may explicitly opt in to Bearer tokens in the JSON body by sending header `X-Token-Response: bearer`; `Authorization: Bearer …` remains accepted on requests for those clients only |
 | Refresh rotation + revocation | `POST /api/auth/refresh` revokes the presented refresh `jti` (persisted in `refresh_tokens`, Alembic) and issues a fresh pair; `POST /api/auth/logout` revokes the access `jti` (`revoked_tokens` denylist, checked on every request) and all active refresh tokens, then clears the cookies. Reuse of a rotated/revoked refresh token returns **401** |
 | Token validation | `decode_access_token` catches `PyJWTError`, rejects wrong token `type`/revoked `jti`, and fails closed |
 | Session lifetime | Access token **15 minutes** (`ACCESS_TOKEN_EXPIRE_MINUTES`, configurable via env); refresh token 7 days, single-use (rotated) |
@@ -136,6 +136,7 @@ secret never appears in the response body.
 | Database URL | env | SQLite fallback for local dev only |
 | JWT | `httpOnly` cookies (browser) / `Authorization: Bearer` (API/CLI fallback) | access cookie `SameSite=Lax`, `Secure` in production, 15-min `max_age`; refresh cookie scoped to `/api/auth`; server-side `jti` revocation store (`refresh_tokens` + `revoked_tokens`) |
 | Demo seed accounts | **Local Development / Demo Seed Only (disabled in production)** | `seed_database()` runs at startup only when `ENVIRONMENT != production` or `ALLOW_DEMO_SEED=true`; in production the initial admin is bootstrapped solely from `ADMIN_EMAIL`/`ADMIN_PASSWORD` (min 12 chars, startup fails cleanly when unset with zero users) and no default demo account is ever created; seeded accounts carry `must_change_password=True` |
+| Demo reset endpoint | `POST /api/admin/reset-demo` | **403 in production** unless `ALLOW_DEMO_SEED=true`; the force-reset seed runs in a single transaction (one commit; rollback leaves the DB intact) |
 
 **Gemini key is transmitted in the `x-goog-api-key` header**, never in the query
 string, so it cannot leak through proxy/access logs:
@@ -152,6 +153,8 @@ fails the build if a `.env` or SQLite database ever appears in the repository ro
 | Route | Limit | Rationale |
 |---|---|---|
 | `POST /api/auth/login` | 15/min | credential stuffing |
+| `POST /api/auth/refresh` | 30/min | refresh-token guessing / rotation abuse (429 after the limit) |
+| `POST /api/auth/logout` | 30/min | session-termination abuse |
 | `POST /api/assistant/chat` | 20/min | paid LLM invocations |
 | `POST /api/admin/reset-demo` | 3/min | full reseed + re-forecast (expensive) |
 | `POST /api/predictions/run` | 10/min | ML retrain over up to 356 facility-medicine pairs |
@@ -200,7 +203,7 @@ facility-less-manager case.
 | A04 Insecure Design | Human-in-the-loop approvals, safety-stock invariants |
 | A05 Security Misconfiguration | Explicit CORS, TrustedHost, CSP, no debug in prod |
 | A06 Vulnerable Components | Lockfile-pinned installs (`package-lock.json`, `npm ci` in CI/Docker/Render/`build.sh`); production `npm audit --omit=dev` = **0 vulnerabilities** on the final run (exit 0). Full `npm audit` = **2 moderate** entries (exit 1): the `vitest`/`@vitest/coverage-v8` version-range advisories for GHSA-82fw-gwwq-j7x9 on the retained clean non-breaking vitest 3.2.7 line — the resolved `@vitest/mocker` 4.1.12, `tinypool` 2.2.0, `glob` 14.0.9 and `minimatch` 11.0.12 are patched via `package.json` overrides, and vitest 4/5 was rejected after live trials showed its v8 coverage accounting fell to 82.25 % statements and jsdom began reporting uncaught errors to stderr; backend direct dependencies exact-pinned cross-platform in `requirements.txt`; `ruff` + `oxlint` gates in CI. Remaining full-audit advisories are dev-toolchain-only (Vitest packages, not in the production bundle) |
-| A07 Auth Failures | Argon2 + login throttling + per-account lockout (5 failures -> 15-min lock) + inactive-account rejection + httpOnly rotating sessions with `jti` revocation |
+| A07 Auth Failures | Argon2 + login/refresh/logout throttling + per-account lockout (5 failures -> 15-min lock) + inactive-account rejection + httpOnly rotating sessions with `jti` revocation (default JSON bodies carry no tokens; Bearer only via explicit `X-Token-Response: bearer` opt-in) |
 | A08 Data Integrity Failures | Audit log + reconciliation on every stock mutation |
 | A09 Logging Failures | Server-side `logger.exception`, no client-side detail |
 | A10 SSRF | No user-supplied URLs are fetched; Gemini host is fixed |

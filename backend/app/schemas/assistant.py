@@ -15,7 +15,7 @@ class IncomingOrderInfo(BaseModel):
 
 class SurgeInfo(BaseModel):
     daily_demand: float
-    days_of_stock: float
+    days_of_stock: Optional[float] = None
     predicted_stockout_date: Optional[str] = None
     risk_level: str
 
@@ -25,7 +25,7 @@ class CriticalShortageInfo(BaseModel):
     facility_name: str
     medicine_name: str
     daily_demand: float
-    days_of_stock: float
+    days_of_stock: Optional[float] = None
     risk_level: str
     stockout_date: Optional[str] = None
     contributing_factors: str

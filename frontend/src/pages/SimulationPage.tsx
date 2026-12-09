@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Play, RotateCcw, Sliders } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
+import { useQueryResource } from '../hooks/useQueryResource';
 import { Badge, Button, Card, ErrorBanner, riskVariant } from '../components/UI';
 
 interface SimMetrics {
   usable_stock: number;
   daily_demand: number;
-  days_of_stock: number;
+  days_of_stock: number | null;
+  demand_source?: string;
   predicted_stockout_date: string | null;
   risk_level: string;
   reorder_point: number;
@@ -22,14 +24,27 @@ interface SimResponse {
   medicine_name: string;
   original: SimMetrics;
   simulated: SimMetrics;
-  delta_days_of_stock: number;
+  delta_days_of_stock: number | null;
   delta_procurement_qty: number;
   summary: string;
 }
 
 export const SimulationPage: React.FC = () => {
-  const [facilities, setFacilities] = useState<{ id: number; facility_name: string }[]>([]);
-  const [medicines, setMedicines] = useState<{ id: number; medicine_name: string }[]>([]);
+  const optionsQuery = useQueryResource(
+    ['simulation-options'],
+    async (signal) => {
+      const [f, m] = await Promise.all([
+        api.get('/api/facilities', { signal }),
+        api.get('/api/medicines', { signal }),
+      ]);
+      return {
+        facilities: f.data as { id: number; facility_name: string }[],
+        medicines: m.data as { id: number; medicine_name: string }[],
+      };
+    },
+  );
+  const facilities = optionsQuery.data?.facilities ?? [];
+  const medicines = optionsQuery.data?.medicines ?? [];
 
   const [facilityId, setFacilityId] = useState<number>(1);
   const [medicineId, setMedicineId] = useState<number>(1);
@@ -44,13 +59,15 @@ export const SimulationPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([api.get('/api/facilities'), api.get('/api/medicines')]).then(([f, m]) => {
-      setFacilities(f.data);
-      setMedicines(m.data);
-      if (f.data.length) setFacilityId(f.data[0].id);
-      if (m.data.length) setMedicineId(m.data[0].id);
-    });
-  }, []);
+    if (facilities.length && facilityId === 1 && facilities[0].id !== 1) {
+      setFacilityId(facilities[0].id);
+    }
+    if (medicines.length && medicineId === 1 && medicines[0].id !== 1) {
+      setMedicineId(medicines[0].id);
+    }
+    // Only seed defaults from the first loaded options snapshot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [optionsQuery.data]);
 
   const runSimulation = async () => {
     setLoading(true);
@@ -98,8 +115,8 @@ export const SimulationPage: React.FC = () => {
       <Card className="p-5 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Facility</label>
-            <select aria-label="Select facility for simulation"
+            <label htmlFor="sim-facility" className="block text-xs font-semibold text-slate-700 mb-1">Facility</label>
+            <select id="sim-facility" aria-label="Select facility for simulation"
               value={facilityId}
               onChange={(e) => setFacilityId(Number(e.target.value))}
               className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
@@ -113,8 +130,8 @@ export const SimulationPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Medicine</label>
-            <select aria-label="Select medicine for simulation"
+            <label htmlFor="sim-medicine" className="block text-xs font-semibold text-slate-700 mb-1">Medicine</label>
+            <select id="sim-medicine" aria-label="Select medicine for simulation"
               value={medicineId}
               onChange={(e) => setMedicineId(Number(e.target.value))}
               className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
@@ -131,7 +148,7 @@ export const SimulationPage: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Demand Change: <strong>{demandMultiplier > 0 ? `+${demandMultiplier}%` : `${demandMultiplier}%`}</strong>
             </label>
-            <input aria-label="Current inventory override"
+            <input id="sim-inventory-override" aria-label="Current inventory override"
               type="range"
               min={-50}
               max={200}
@@ -146,7 +163,7 @@ export const SimulationPage: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Override Current Inventory (optional)
             </label>
-            <input aria-label="Daily demand override"
+            <input id="sim-demand-override" aria-label="Daily demand override"
               type="number"
               min={0}
               value={inventoryOverride}
@@ -160,7 +177,7 @@ export const SimulationPage: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Override Supplier Lead Time (days)
             </label>
-            <input aria-label="Demand surge multiplier percentage"
+            <input id="sim-demand-multiplier" aria-label="Demand surge multiplier percentage"
               type="number"
               min={1}
               max={180}
@@ -175,7 +192,7 @@ export const SimulationPage: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Override Safety Stock (optional)
             </label>
-            <input aria-label="Lead time override in days"
+            <input id="sim-lead-override" aria-label="Lead time override in days"
               type="number"
               min={0}
               value={safetyOverride}
@@ -189,7 +206,7 @@ export const SimulationPage: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Shift Batch Expiry Dates (days)
             </label>
-            <input aria-label="Safety stock override"
+            <input id="sim-safety-override" aria-label="Safety stock override"
               type="number"
               min={-365}
               max={365}
@@ -240,7 +257,7 @@ export const SimulationPage: React.FC = () => {
                   </div>
                   <div>
                     <span className="text-xs text-slate-600 block">Days of Stock</span>
-                    <span className="font-bold text-slate-900">{col.data.days_of_stock} days</span>
+                    <span className="font-bold text-slate-900">{col.data.days_of_stock ?? '∞'} days</span>
                   </div>
                   <div>
                     <span className="text-xs text-slate-600 block">Predicted Stockout</span>

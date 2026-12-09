@@ -126,7 +126,7 @@ def test_expiry_cache_is_version_keyed(client):
     admin_login = client.post(
         "/api/auth/login",
         json={"email": "sysadmin@zeroout.ai", "password": "ZeroOutAdmin!26"},
-    )
+    headers={"X-Token-Response": "bearer"})
     headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
     resp = client.get("/api/expiry/overview?facility_id=2", headers=headers)
     assert resp.status_code == 200, resp.text
@@ -136,3 +136,47 @@ def test_expiry_cache_is_version_keyed(client):
     invalidate_expiry_cache()
     assert expiry_service._expiry_overview_cache == {}
     assert get_data_version() == version + 1
+
+
+def test_forecast_cache_lru_evicts_oldest():
+    from app.ml import forecasting as fc
+
+    fc.clear_forecast_cache()
+    first_key = fc.forecast_cache_key([1, 1, 1], medicine_id=7000, facility_id=7000)
+    fc.forecast_daily_demand([1, 1, 1], medicine_id=7000, facility_id=7000)
+    for i in range(fc.MAX_FORECAST_CACHE_ENTRIES + 5):
+        fc.forecast_daily_demand([1, 1, i % 7 + 1], medicine_id=7000 + i, facility_id=7000)
+    assert len(fc._forecast_cache) <= fc.MAX_FORECAST_CACHE_ENTRIES
+    assert first_key not in fc._forecast_cache
+
+
+def test_expiry_cache_race_result_is_not_stored_under_new_version(client, monkeypatch):
+    import app.services.expiry_service as expiry_svc
+
+    headers_resp = client.post(
+        "/api/auth/login",
+        json={"email": "sysadmin@zeroout.ai", "password": "ZeroOutAdmin!26"},
+        headers={"X-Token-Response": "bearer"},
+    )
+    headers = {"Authorization": f"Bearer {headers_resp.json()['access_token']}"}
+
+    expiry_svc.invalidate_expiry_cache()
+    original = expiry_svc.analyze_fefo_batches
+    bumped = {"done": False}
+
+    def racing_analyze(*args, **kwargs):
+        result = original(*args, **kwargs)
+        if not bumped["done"]:
+            bumped["done"] = True
+            expiry_svc.bump_data_version()
+        return result
+
+    monkeypatch.setattr(expiry_svc, "analyze_fefo_batches", racing_analyze)
+    resp = client.get("/api/expiry/overview?facility_id=2", headers=headers)
+    assert resp.status_code == 200, resp.text
+    assert expiry_svc._expiry_overview_cache == {}
+
+    monkeypatch.undo()
+    resp2 = client.get("/api/expiry/overview?facility_id=2", headers=headers)
+    assert resp2.status_code == 200, resp2.text
+    assert expiry_svc._expiry_overview_cache

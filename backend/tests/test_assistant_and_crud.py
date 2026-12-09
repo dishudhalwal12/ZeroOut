@@ -13,7 +13,7 @@ ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
 
 def login(client: TestClient, credentials) -> dict:
     email, password = credentials
-    response = client.post("/api/auth/login", json={"email": email, "password": password})
+    response = client.post("/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"})
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 

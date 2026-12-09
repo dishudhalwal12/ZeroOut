@@ -13,7 +13,7 @@ backend/app/
 ├── main.py                 # app assembly, security headers, SPA hosting, prod-secret fail-fast
 ├── api/                    # 13 routers — HTTP only: auth, validation, scoping
 ├── schemas/                # Pydantic v2 contracts split by domain (auth, facilities, inventory, predictions, assistant, ...), re-exported by schemas/__init__.py
-├── models/                 # 13 SQLAlchemy 2.x ORM models
+├── models/                 # 15 SQLAlchemy 2.x ORM models (incl. refresh/revoked tokens)
 ├── algorithms/             # pure, deterministic decision logic (no DB, no I/O)
 │   ├── stockout.py         # DOS, ROP, risk tiers, stockout projection
 │   ├── expiry.py           # FEFO projection + recommended_action
@@ -28,7 +28,8 @@ backend/app/
 │   ├── simulation_service.py     # what-if surge simulation
 │   ├── _common.py                # usable-stock maps, lead time, incoming orders
 │   ├── intelligence_service.py   # thin facade re-exporting the domain services (back-compat)
-│   ├── assistant_service.py      # structured-intent grounded decision assistant
+│   ├── assistant/               # intent.py (Intent classifier), entities.py, context.py, engine.py (grounding + Gemini)
+│   ├── assistant_service.py      # tiny facade preserving historical imports
 │   ├── transfer_service.py       # transfer state machine + stock reconciliation
 │   └── prediction_worker.py      # bounded background warmup thread
 ├── core/                   # settings, security primitives, RBAC
@@ -45,7 +46,7 @@ routers contain no business math; the services contain no SQL string building.
 | Layer | Mechanism | Status |
 |---|---|---|
 | Backend request/response | Pydantic v2 with `Field(min_length=…, ge=…, le=…)` constraints on quantity/length/range fields; typed `AssistantContext`/`PredictionOut` (uncertainty + feature-importance fields, no `Dict[str, Any]` public contracts) | Domain modules under `backend/app/schemas/` re-exported by `schemas/__init__.py` |
-| Backend static types | `mypy` (`check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `strict_equality`) | `mypy app` -> *Success: no issues found in 59 source files* (config in `backend/pyproject.toml`, CI gate) |
+| Backend static types | `mypy` (`check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `strict_equality`) | `mypy app` -> *Success: no issues found in 64 source files* (strict `disallow_untyped_defs`; config in `backend/pyproject.toml`, CI gate) |
 | Backend ORM | SQLAlchemy 2.x typed models with explicit columns and relationships | `backend/app/models/models.py` |
 | Frontend | TypeScript `strict: true`, **`noUnusedLocals: true`**, **`noUnusedParameters: true`** | `frontend/tsconfig.json`; `tsc --noEmit` exits 0 |
 | Frontend state | Typed interfaces per page (e.g. `AtRiskBatch`, `SupportingData`, `ShortageEvidence`) | `frontend/src/pages/*.tsx` |
@@ -107,7 +108,7 @@ guaranteed by construction.
 |---|---|
 | `.editorconfig` | ✅ root: LF, UTF-8, 4-space Python / 2-space TS |
 | `LICENSE` | ✅ MIT |
-| Alembic migrations | ✅ `b6cf3a220292_initial_schema.py` + `c7d9e2f4a1b8_security_sessions_and_uncertainty.py` (refresh/revoked token tables, lockout columns, prediction uncertainty columns); production lifespan never calls `create_all()` |
+| Alembic migrations | ✅ `b6cf3a220292_initial_schema.py` + `c7d9e2f4a1b8_security_sessions_and_uncertainty.py` (refresh/revoked token tables, lockout columns, prediction uncertainty columns) + `d8a3f1c6b902_procurement_link_shelf_life_dos_nullable.py` (PO->recommendation link, shelf life, nullable DOS); `alembic check` reports zero drift on SQLite and PostgreSQL; production lifespan never calls `create_all()` |
 | Deterministic seed | ✅ `random.seed(42)`, idempotent (`force_reset` flag) |
 | Stale self-evaluation reports | ✅ removed (`evaluation/` deleted) |
 | CI enforcement | ✅ `.github/workflows/ci.yml` jobs: backend (`ruff` + `mypy app` + pytest coverage), `postgres` (`postgres:16-alpine` service, `alembic upgrade head`, PG integration test), frontend (oxlint + `tsc` + vitest/axe coverage + build), `e2e` (Playwright Chromium workflow), `repo-hygiene` (fresh-clone < 10 MB incl. `.git`, no tracked secrets/databases/build artifacts) — all at zero errors locally where runnable |

@@ -85,10 +85,18 @@ def rate_limiter_enabled():
 
 
 def login(client: TestClient, credentials) -> dict:
+    """Authenticate via real httpOnly cookies (matching the SPA).
+
+    Returns an empty header dict: the session lives in the client's cookie
+    jar. Tests that need an explicit Bearer token opt in per-request with
+    the ``X-Token-Response: bearer`` header.
+    """
     email, password = credentials
     response = client.post("/api/auth/login", json={"email": email, "password": password})
     assert response.status_code == 200, response.text
-    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+    assert "access_token" not in response.json()
+    assert "refresh_token" not in response.json()
+    return {}
 
 
 @pytest.fixture

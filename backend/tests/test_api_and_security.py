@@ -42,7 +42,7 @@ def client():
 
 
 def _login(client: TestClient, email: str, password: str) -> dict:
-    resp = client.post("/api/auth/login", json={"email": email, "password": password})
+    resp = client.post("/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"})
     assert resp.status_code == 200
     token = resp.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
@@ -53,11 +53,11 @@ def test_security_auth_and_rbac(client: TestClient):
     assert client.get("/api/dashboard/summary").status_code == 401
 
     # Invalid credentials rejected
-    bad = client.post("/api/auth/login", json={"email": "network@zeroout.ai", "password": "WrongPassword"})
+    bad = client.post("/api/auth/login", json={"email": "network@zeroout.ai", "password": "WrongPassword"}, headers={"X-Token-Response": "bearer"})
     assert bad.status_code == 401
 
     # SQL injection attempt in email rejected safely
-    sqli = client.post("/api/auth/login", json={"email": "admin@x.com' OR 1=1--", "password": "x"})
+    sqli = client.post("/api/auth/login", json={"email": "admin@x.com' OR 1=1--", "password": "x"}, headers={"X-Token-Response": "bearer"})
     assert sqli.status_code == 422  # Pydantic EmailStr validation
 
     # Facility Manager (Facility A) cannot access Facility B directly

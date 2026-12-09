@@ -5,7 +5,7 @@ from app.schemas.inventory import (InventoryCreate, InventoryUpdate, InventoryOu
 from app.schemas.medicines import (MedicineBase, MedicineCreate, MedicineUpdate, MedicineOut)
 from app.schemas.predictions import (PredictionRunRequest, PredictionRunAccepted, PredictionOut)
 from app.schemas.procurement import (SupplierCreate, SupplierOut, PurchaseOrderCreate, PurchaseOrderOut)
-from app.schemas.redistribution import (RedistributionAnalyzeRequest, RedistributionProposalOut, ProcurementAnalyzeRequest, ProcurementRecommendationOut)
+from app.schemas.redistribution import (RedistributionAnalyzeRequest, RedistributionProposalOut, ProcurementAnalyzeRequest, ProcurementRecommendationOut, ProcurementApproveRequest)
 from app.schemas.reports import (AlertOut, AuditLogOut)
 from app.schemas.simulation import (SimulationRequest, SimulationMetrics, SimulationResponse)
 from app.schemas.transfers import (TransferCreate, TransferOut)
@@ -56,6 +56,7 @@ __all__ = [
     "RedistributionProposalOut",
     "ProcurementAnalyzeRequest",
     "ProcurementRecommendationOut",
+    "ProcurementApproveRequest",
     "AlertOut",
     "AuditLogOut",
     "SimulationRequest",

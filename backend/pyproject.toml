@@ -18,6 +18,7 @@ python_version = "3.12"
 files = "app"
 ignore_missing_imports = true
 check_untyped_defs = true
+disallow_untyped_defs = true
 disallow_any_generics = true
 warn_return_any = true
 warn_redundant_casts = true

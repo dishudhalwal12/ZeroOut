@@ -1,14 +1,58 @@
 import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 /**
  * End-to-end operator workflow against the demo-seeded network:
  * login -> predictions -> redistribution proposal -> transfer
- * approve/dispatch/receive -> procurement approve -> stock reconciliation.
+ * approve/dispatch/receive (+ stock increase asserted via API)
+ * -> procurement approve (linked PO asserted) -> PO receive (+ stock
+ * increase asserted) -> inventory reconciliation.
+ * A second test runs a real-browser axe audit (color-contrast enabled).
  */
 
 async function confirmAction(page: Page, label: RegExp) {
   await page.getByRole('button', { name: label }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: /^confirm$/i }).click();
+}
+
+async function apiJson(page: Page, path: string): Promise<any> {
+  const res = await page.request.get(path);
+  expect(res.status(), `${path} -> ${res.status()}`).toBe(200);
+  return res.json();
+}
+
+async function inventoryTotalByName(page: Page, facilityFragment: string, medicineName: string): Promise<number> {
+  const rows = await apiJson(page, '/api/inventory?limit=1000');
+  const row = rows.find(
+    (r: any) => r.facility_name.includes(facilityFragment) && r.medicine_name === medicineName,
+  );
+  expect(row, `inventory row ${facilityFragment}/${medicineName}`).toBeTruthy();
+  return row.total_quantity as number;
+}
+
+async function inventoryTotal(page: Page, facilityFragment: string, medicineCode: string): Promise<number> {
+  const rows = await apiJson(page, '/api/inventory?limit=1000');
+  const row = rows.find(
+    (r: any) => r.facility_name.includes(facilityFragment) && r.medicine_code === medicineCode,
+  );
+  expect(row, `inventory row ${facilityFragment}/${medicineCode}`).toBeTruthy();
+  return row.total_quantity as number;
+}
+
+
+async function inventoryTotalOrZero(page: Page, facilityFragment: string, medicineCode: string): Promise<number> {
+  const rows = await apiJson(page, '/api/inventory?limit=1000');
+  const row = rows.find(
+    (r: any) => r.facility_name.includes(facilityFragment) && r.medicine_code === medicineCode,
+  );
+  return row ? (row.total_quantity as number) : 0;
+}
+
+
+async function inventoryTotalByIds(page: Page, facilityId: number, medicineId: number): Promise<number> {
+  const rows = await apiJson(page, '/api/inventory?limit=1000');
+  const row = rows.find((r: any) => r.facility_id === facilityId && r.medicine_id === medicineId);
+  return row ? (row.total_quantity as number) : 0;
 }
 
 test('full supply-chain operator workflow', async ({ page }) => {
@@ -33,7 +77,16 @@ test('full supply-chain operator workflow', async ({ page }) => {
   await page.getByRole('button', { name: /create transfer proposal/i }).first().click();
   await expect(page.getByText(/Transfer proposal created/i)).toBeVisible({ timeout: 60_000 });
 
-  // 4. Transfer lifecycle: approve -> dispatch -> confirm receipt.
+  // 4. Transfer lifecycle: approve -> dispatch -> confirm receipt, with the
+  // destination stock increase verified against the created transfer qty.
+  const createdTransfers = await apiJson(page, '/api/transfers?status=proposed&limit=1000');
+  const createdTransfer = [...createdTransfers].sort((a: any, b: any) => b.id - a.id)[0];
+  expect(createdTransfer, 'created transfer proposal exists').toBeTruthy();
+  const destBefore = await inventoryTotalByName(
+    page,
+    createdTransfer.destination_facility_name,
+    createdTransfer.medicine_name,
+  );
   await page.goto('/transfers');
   await expect(page.getByRole('heading', { name: 'Transfer Management' })).toBeVisible();
   await confirmAction(page, /^approve$/i);
@@ -43,19 +96,68 @@ test('full supply-chain operator workflow', async ({ page }) => {
   await confirmAction(page, /confirm receipt/i);
   await expect(page.getByText(/status updated to 'completed'/i)).toBeVisible({ timeout: 60_000 });
 
-  // 5. Procurement: analyze and approve the first recommendation.
+  const completed = await apiJson(page, '/api/transfers?status=completed&limit=1000');
+  const latestCompleted = [...completed].sort((a: any, b: any) => b.id - a.id)[0];
+  expect(latestCompleted, 'a completed transfer exists').toBeTruthy();
+  const destAfter = await inventoryTotalByName(
+    page,
+    createdTransfer.destination_facility_name,
+    createdTransfer.medicine_name,
+  );
+  expect(destAfter - destBefore).toBe(latestCompleted.quantity);
+
+  // 5. Procurement: analyze, approve (creates the linked PO), then receive
+  // that PO from the UI and verify inventory increased by its quantity.
   await page.goto('/procurement');
   await page.getByRole('button', { name: /analyze procurement/i }).click();
   await expect(page.getByText(/procurement recommendations for .* planning horizon/i)).toBeVisible({
     timeout: 240_000,
   });
   await page.getByRole('button', { name: /^approve$/i }).first().click();
-  await expect(page.getByText(/procurement recommendation #\d+ approved/i)).toBeVisible({
+  const approvedText = page.getByText(/procurement recommendation #\d+ approved/i);
+  await expect(approvedText).toBeVisible({ timeout: 60_000 });
+  const recId = Number(/recommendation #(\d+)/i.exec((await approvedText.textContent()) ?? '')?.[1]);
+
+  const pos = await apiJson(page, '/api/purchase-orders?limit=1000');
+  const linkedPo = pos.find((po: any) => po.recommendation_id === recId);
+  expect(linkedPo, 'approve created a linked purchase order').toBeTruthy();
+  expect(linkedPo.status).toBe('confirmed');
+
+  const poFac = (await apiJson(page, '/api/facilities?limit=1000')).find(
+    (f: any) => f.id === linkedPo.facility_id,
+  );
+  const poMed = (await apiJson(page, '/api/medicines?limit=1000')).find(
+    (m: any) => m.id === linkedPo.medicine_id,
+  );
+  const poBefore = await inventoryTotalByIds(page, linkedPo.facility_id, linkedPo.medicine_id);
+  await page
+    .locator('tr', { hasText: `PO-${linkedPo.id}` })
+    .getByRole('button', { name: /mark received/i })
+    .click();
+  await expect(page.getByText(/received and added to facility inventory/i)).toBeVisible({
     timeout: 60_000,
   });
+  const poAfter = await inventoryTotalByIds(page, linkedPo.facility_id, linkedPo.medicine_id);
+  expect(poAfter - poBefore).toBe(linkedPo.quantity);
 
   // 6. Stock reconciliation: network inventory reflects the operated stock.
   await page.goto('/inventory');
   await expect(page.getByText('Network Inventory')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText('Medicine X').first()).toBeVisible();
+});
+
+test('axe audit in real Chromium (color-contrast enabled)', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: /network admin/i }).click();
+  await page.getByRole('button', { name: /^sign in$/i }).click();
+  await expect(page.getByText('Central Command Dashboard')).toBeVisible({ timeout: 60_000 });
+
+  const results = await new AxeBuilder({ page }).analyze();
+  const serious = results.violations.filter(
+    (v) => v.impact === 'serious' || v.impact === 'critical',
+  );
+  expect(
+    serious.map((v) => `${v.id}: ${v.help}`),
+    'no serious/critical axe violations on the dashboard (incl. color-contrast)',
+  ).toEqual([]);
 });

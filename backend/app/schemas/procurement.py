@@ -38,4 +38,6 @@ class PurchaseOrderOut(BaseModel):
     expected_delivery_date: date
     status: str
     approved_by: Optional[int] = None
+    recommendation_id: Optional[int] = None
+    estimated_cost: Optional[float] = None
     created_at: datetime

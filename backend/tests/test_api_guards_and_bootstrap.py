@@ -23,7 +23,7 @@ SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
 
 def login(client, credentials):
     email, password = credentials
-    response = client.post("/api/auth/login", json={"email": email, "password": password})
+    response = client.post("/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"})
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
@@ -110,7 +110,7 @@ def test_login_inactive_user_is_forbidden(client: TestClient):
     response = client.post(
         "/api/auth/login",
         json={"email": "inactive.lift@zeroout.ai", "password": "LiftTest@1234"},
-    )
+    headers={"X-Token-Response": "bearer"})
     assert response.status_code == 403, response.text
 
 

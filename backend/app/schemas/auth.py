@@ -37,6 +37,22 @@ class UserUpdate(BaseModel):
     facility_id: Optional[int] = None
     is_active: Optional[bool] = None
 
+    @model_validator(mode="after")
+    def _admin_password_min_length(self) -> "UserUpdate":
+        # Mirrors UserCreate: assigning the System Administrator role (or
+        # rotating a password while doing so) requires >= 12 characters.
+        # Role-only updates without a password keep the field-level min-8
+        # rule; the endpoint additionally checks the target's current role.
+        if (
+            self.role == ROLE_SYSTEM_ADMIN
+            and self.password is not None
+            and len(self.password) < ADMIN_PASSWORD_MIN_LENGTH
+        ):
+            raise ValueError(
+                f"System Administrator password must be at least {ADMIN_PASSWORD_MIN_LENGTH} characters"
+            )
+        return self
+
 
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -52,8 +68,11 @@ class UserOut(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
+    # Default browser flow returns only {token_type: "cookie", user} with the
+    # tokens in httpOnly cookies (None fields are excluded from the JSON).
+    # Bearer tokens are included only on explicit X-Token-Response: bearer.
+    access_token: Optional[str] = None
+    token_type: str = "cookie"
     refresh_token: Optional[str] = None
     user: UserOut
 

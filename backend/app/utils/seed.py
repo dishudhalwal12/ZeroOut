@@ -57,7 +57,9 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, "int | st
             Facility,
         ]:
             db.query(model).delete()
-        db.commit()
+        # No commit here: force_reset is one atomic transaction (single
+        # commit at the end of seed_database); callers roll back on error.
+        db.flush()
 
     rng = random.Random(42)
     today = date.today()

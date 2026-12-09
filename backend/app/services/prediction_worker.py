@@ -1,6 +1,7 @@
 import logging
 import threading
 import uuid
+from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Sequence, TypedDict
 
 from sqlalchemy.orm import Session
@@ -10,6 +11,8 @@ from app.models import Prediction
 from app.services.predictions_service import run_predictions
 
 logger = logging.getLogger("zeroout.worker")
+
+MAX_TRACKED_JOBS = 128
 
 
 class WorkerStatus(TypedDict):
@@ -27,10 +30,31 @@ class PredictionJobStatus(TypedDict):
     last_count: int
     attempts: int
     last_error: Optional[str]
+    facility_id: Optional[int]
+    medicine_id: Optional[int]
+
+
+@dataclass
+class _JobSpec:
+    job_id: str
+    runner: Callable[[Session], Sequence[object]]
+    session_factory: Callable[[], Session]
+    max_retries: int
+    retry_delay_seconds: float
+    force: bool
+    facility_id: Optional[int] = None
+    medicine_id: Optional[int] = None
 
 
 class PredictionBackgroundWorker:
-    """Bounded single-worker background runner for prediction jobs."""
+    """Bounded single-threaded runner with per-scope job queueing.
+
+    Jobs are scoped by ``(facility_id, medicine_id)``. A submit for an
+    identical scope coalesces onto the in-flight/queued job; a submit for a
+    different scope is queued with its own ``job_id`` (never dropped, never
+    handed another scope's id) and runs after the current job completes.
+    The tracked-jobs map is bounded (oldest completed jobs evicted).
+    """
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -42,8 +66,11 @@ class PredictionBackgroundWorker:
         self._last_count: int = 0
         self._attempts: int = 0
         self._current_job_id: Optional[str] = None
+        self._current_spec: Optional[_JobSpec] = None
+        self._pending: List[_JobSpec] = []
         self._jobs: Dict[str, PredictionJobStatus] = {}
 
+    # -- status ------------------------------------------------------------
     def get_status(self) -> WorkerStatus:
         with self._lock:
             return {
@@ -63,6 +90,8 @@ class PredictionBackgroundWorker:
             last_count=job["last_count"],
             attempts=job["attempts"],
             last_error=job["last_error"],
+            facility_id=job["facility_id"],
+            medicine_id=job["medicine_id"],
         )
 
     def get_job(self, job_id: str) -> Optional[PredictionJobStatus]:
@@ -74,31 +103,88 @@ class PredictionBackgroundWorker:
         with self._lock:
             return [self._copy_job(job) for job in self._jobs.values()]
 
+    # -- submission ----------------------------------------------------------
+    def _evict_jobs_locked(self) -> None:
+        while len(self._jobs) > MAX_TRACKED_JOBS:
+            victim: Optional[str] = None
+            for candidate_id, job in self._jobs.items():
+                if candidate_id != self._current_job_id and job["status"] in (
+                    "completed",
+                    "failed",
+                    "stopped",
+                ):
+                    victim = candidate_id
+                    break
+            if victim is None:
+                break
+            del self._jobs[victim]
+
+    def _register_job_locked(self, spec: _JobSpec, status: str) -> None:
+        self._jobs[spec.job_id] = {
+            "job_id": spec.job_id,
+            "status": status,
+            "last_count": 0,
+            "attempts": 0,
+            "last_error": None,
+            "facility_id": spec.facility_id,
+            "medicine_id": spec.medicine_id,
+        }
+        self._evict_jobs_locked()
+
+    def _start_locked(self, spec: _JobSpec) -> None:
+        self._stop_event.clear()
+        self._is_running = True
+        self._status = "running"
+        self._last_error = None
+        self._current_job_id = spec.job_id
+        self._current_spec = spec
+        self._thread = threading.Thread(
+            target=self._thread_main,
+            args=(spec,),
+            name="zeroout-prediction-warmup",
+            daemon=True,
+        )
+        self._thread.start()
+
     def submit(
         self,
         runner: Callable[[Session], Sequence[object]] = run_predictions,
         session_factory: Callable[[], Session] = SessionLocal,
         max_retries: int = 2,
         retry_delay_seconds: float = 1.0,
+        facility_id: Optional[int] = None,
+        medicine_id: Optional[int] = None,
     ) -> Optional[str]:
-        """Queue a prediction job and return its job_id (202 Accepted flow).
+        """Queue a scoped prediction job and return its own job_id.
 
-        If a job is already running, its job_id is returned so callers can
-        poll that single in-flight job instead of queueing duplicates.
+        Identical-scope submissions coalesce onto the running/queued job;
+        different-scope submissions are queued (not dropped) with a fresh id.
         """
-        job_id = uuid.uuid4().hex
-        started = self.trigger(
-            session_factory=session_factory,
-            runner=runner,
-            max_retries=max_retries,
-            retry_delay_seconds=retry_delay_seconds,
-            force=True,
-            job_id=job_id,
-        )
-        if started:
-            return job_id
         with self._lock:
-            return self._current_job_id
+            active: List[_JobSpec] = []
+            if self._current_spec is not None:
+                active.append(self._current_spec)
+            active.extend(self._pending)
+            for existing in active:
+                if existing.facility_id == facility_id and existing.medicine_id == medicine_id:
+                    return existing.job_id
+            spec = _JobSpec(
+                job_id=uuid.uuid4().hex,
+                runner=runner,
+                session_factory=session_factory,
+                max_retries=max_retries,
+                retry_delay_seconds=retry_delay_seconds,
+                force=True,
+                facility_id=facility_id,
+                medicine_id=medicine_id,
+            )
+            if self._is_running:
+                self._register_job_locked(spec, "queued")
+                self._pending.append(spec)
+                return spec.job_id
+            self._register_job_locked(spec, "running")
+            self._start_locked(spec)
+            return spec.job_id
 
     def trigger(
         self,
@@ -108,32 +194,26 @@ class PredictionBackgroundWorker:
         retry_delay_seconds: float = 1.0,
         force: bool = False,
         job_id: Optional[str] = None,
+        facility_id: Optional[int] = None,
+        medicine_id: Optional[int] = None,
     ) -> bool:
-        """Start background prediction job if not already running. Returns True if started."""
+        """Start warmup job if idle. Returns True if started, False if busy."""
         with self._lock:
             if self._is_running:
                 logger.info("Prediction warmup already running; skipping duplicate trigger.")
                 return False
-            self._stop_event.clear()
-            self._is_running = True
-            self._status = "running"
-            self._last_error = None
-            effective_job_id = job_id or uuid.uuid4().hex
-            self._current_job_id = effective_job_id
-            self._jobs[effective_job_id] = {
-                "job_id": effective_job_id,
-                "status": "running",
-                "last_count": 0,
-                "attempts": 0,
-                "last_error": None,
-            }
-            self._thread = threading.Thread(
-                target=self._run_loop,
-                args=(session_factory, runner, max_retries, retry_delay_seconds, force, effective_job_id),
-                name="zeroout-prediction-warmup",
-                daemon=True,
+            spec = _JobSpec(
+                job_id=job_id or uuid.uuid4().hex,
+                runner=runner,
+                session_factory=session_factory,
+                max_retries=max_retries,
+                retry_delay_seconds=retry_delay_seconds,
+                force=force,
+                facility_id=facility_id,
+                medicine_id=medicine_id,
             )
-            self._thread.start()
+            self._register_job_locked(spec, "running")
+            self._start_locked(spec)
             return True
 
     def _record_job(self, job_id: Optional[str], **updates: object) -> None:
@@ -147,72 +227,79 @@ class PredictionBackgroundWorker:
                 if key in job:
                     job[key] = value  # type: ignore[literal-required]
 
-    def _run_loop(
-        self,
-        session_factory: Callable[[], Session],
-        runner: Callable[[Session], Sequence[object]],
-        max_retries: int,
-        retry_delay_seconds: float,
-        force: bool,
-        job_id: Optional[str] = None,
-    ) -> None:
+    # -- execution -----------------------------------------------------------
+    def _thread_main(self, first: _JobSpec) -> None:
+        spec: Optional[_JobSpec] = first
+        while spec is not None:
+            self._execute_spec(spec)
+            with self._lock:
+                if self._stop_event.is_set() or not self._pending:
+                    self._is_running = False
+                    self._current_spec = None
+                    # Keep _current_job_id pointing at the last job for status polls.
+                    return
+                spec = self._pending.pop(0)
+                self._current_spec = spec
+                self._current_job_id = spec.job_id
+                self._status = "running"
+                self._last_error = None
+            self._record_job(spec.job_id, status="running")
+
+    def _execute_spec(self, spec: _JobSpec) -> None:
+        job_id = spec.job_id
         attempt = 0
         succeeded = False
-        try:
-            while attempt <= max_retries and not self._stop_event.is_set():
-                attempt += 1
-                db: Optional[Session] = None
-                try:
-                    db = session_factory()
-                    if not force and db.query(Prediction).count() > 0:
-                        with self._lock:
-                            self._last_count = db.query(Prediction).count()
-                            self._status = "completed"
-                            self._attempts = attempt
-                        self._record_job(job_id, status="completed", last_count=self._last_count, attempts=attempt)
-                        succeeded = True
-                        break
-
-                    preds = runner(db)
+        while attempt <= spec.max_retries and not self._stop_event.is_set():
+            attempt += 1
+            db: Optional[Session] = None
+            try:
+                db = spec.session_factory()
+                if not spec.force and db.query(Prediction).count() > 0:
                     with self._lock:
-                        self._last_count = len(preds)
+                        self._last_count = db.query(Prediction).count()
                         self._status = "completed"
-                        self._last_error = None
                         self._attempts = attempt
-                    self._record_job(job_id, status="completed", last_count=len(preds), attempts=attempt, last_error=None)
+                    self._record_job(job_id, status="completed", last_count=self._last_count, attempts=attempt)
                     succeeded = True
-                    logger.info("Background prediction warmup completed (%d predictions).", len(preds))
                     break
-                except Exception:
-                    # Raw exception detail (which may contain DSNs/driver text)
-                    # is logged server-side only; /status exposes a generic text.
-                    logger.exception("Background prediction warmup attempt %d failed", attempt)
-                    with self._lock:
-                        self._last_error = "Prediction warmup failed; see server logs"
-                        self._attempts = attempt
-                        self._status = "retrying" if attempt <= max_retries else "failed"
-                    self._record_job(
-                        job_id,
-                        status="retrying" if attempt <= max_retries else "failed",
-                        attempts=attempt,
-                        last_error="Prediction warmup failed; see server logs",
-                    )
-                    if attempt <= max_retries and not self._stop_event.is_set():
-                        self._stop_event.wait(timeout=retry_delay_seconds)
-                finally:
-                    if db is not None:
-                        db.close()
 
-            if not succeeded:
+                preds = spec.runner(db)
                 with self._lock:
-                    if self._stop_event.is_set():
-                        self._status = "stopped"
-                    else:
-                        self._status = "failed"
-                self._record_job(job_id, status=self._status)
-        finally:
+                    self._last_count = len(preds)
+                    self._status = "completed"
+                    self._last_error = None
+                    self._attempts = attempt
+                self._record_job(job_id, status="completed", last_count=len(preds), attempts=attempt, last_error=None)
+                succeeded = True
+                logger.info("Background prediction job completed (%d predictions).", len(preds))
+                break
+            except Exception:
+                # Raw exception detail (which may contain DSNs/driver text)
+                # is logged server-side only; /status exposes a generic text.
+                logger.exception("Background prediction job attempt %d failed", attempt)
+                with self._lock:
+                    self._last_error = "Prediction warmup failed; see server logs"
+                    self._attempts = attempt
+                    self._status = "retrying" if attempt <= spec.max_retries else "failed"
+                self._record_job(
+                    job_id,
+                    status="retrying" if attempt <= spec.max_retries else "failed",
+                    attempts=attempt,
+                    last_error="Prediction warmup failed; see server logs",
+                )
+                if attempt <= spec.max_retries and not self._stop_event.is_set():
+                    self._stop_event.wait(timeout=spec.retry_delay_seconds)
+            finally:
+                if db is not None:
+                    db.close()
+
+        if not succeeded:
             with self._lock:
-                self._is_running = False
+                if self._stop_event.is_set():
+                    self._status = "stopped"
+                else:
+                    self._status = "failed"
+            self._record_job(job_id, status=self._status)
 
     def wait(self, timeout: Optional[float] = None) -> bool:
         thread = self._thread

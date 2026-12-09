@@ -238,7 +238,15 @@ export const AccessibleChart: React.FC<{
 }> = ({ label, summary, heightClass = 'h-64', children }) => (
   <div>
     <div role="img" aria-label={label} className={`${heightClass} w-full`}>
-      <div aria-hidden="true" className="h-full w-full">
+      <div
+        aria-hidden="true"
+        className="h-full w-full"
+        ref={(el) => {
+          // Visual-only chart: make its subtree inert so no Recharts element
+          // inside aria-hidden can receive focus (axe aria-hidden-focus).
+          el?.setAttribute('inert', '');
+        }}
+      >
         {children}
       </div>
     </div>

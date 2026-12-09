@@ -12,8 +12,8 @@ Built for the PromptWars × Technical Community University challenge:
 | | |
 |---|---|
 | **Stack** | React 18 + TypeScript + Vite + Tailwind · FastAPI + SQLAlchemy 2 + Pydantic v2 · PostgreSQL / SQLite · scikit-learn · Google OR-Tools |
-| **Tests** | **307 automated tests passing** (223 backend pytest · 84 frontend vitest) + 1 Playwright E2E workflow |
-| **Coverage** | **96.67 %** backend statements (3,608 stmts, 120 missed) / **88.49 %** backend branches · **98.19 %** frontend statements (86.78 % branches, 79.42 % funcs) |
+| **Tests** | **344 automated tests passing** (244 backend pytest · 100 frontend vitest) + 2 Playwright E2E · 2 PostgreSQL-gated (pass with `TEST_DATABASE_URL`) |
+| **Coverage** | **96.64 %** backend statements (3,903 stmts, 131 missed) / **88.87 %** backend branches · **97.99 %** frontend statements (87.41 % branches, 76.47 % funcs) |
 | **Repo size** | **< 3 MB including `.git`** (2.13 MB measured for this change set pre-commit; CI enforces < 10 MB) · single branch `main` on `origin` |
 | **Data** | 100 % simulated (`seed=42`) — no patient or hospital data |
 
@@ -182,7 +182,7 @@ for primary pairs, 45-day for others). No patient or hospital operational data i
 | Item | Detail |
 |---|---|
 | Features | `lag_1`, `lag_3`, `lag_7`, `rolling_7d_mean`, `rolling_14d_mean`, `trend_index` |
-| Random Forest | `n_estimators=50, max_depth=4, min_samples_leaf=2, random_state=42` |
+| Random Forest | `n_estimators=50, max_depth=4, min_samples_leaf=2, random_state=42, n_jobs=1` |
 | Gradient Boosting | `n_estimators=50, max_depth=3, learning_rate=0.1, subsample=0.9, random_state=42` |
 | Moving Average fallback | Explicit lag weights: `rolling_7d_mean = 1.0`, all other features `0.0` (< 21 observations) |
 | Selection | Lowest RMSE on a chronological 80/20 holdout (no shuffling) |
@@ -200,7 +200,7 @@ of history; per-pair holdout MAE/RMSE averaged across pairs; reproduced identica
 
 On the smooth simulated series the transparent moving-average baseline is genuinely
 competitive — the platform says so per-row via `model_name`, and ML only wins where the
-holdout proves it. Measured cold cost on a 60-day series is 17.74 ms/pair (≈6.32 s worst
+holdout proves it. Measured cold cost on a 60-day series is 18.58 ms/pair (≈6.61 s worst
 case for all 356 pairs in the bounded background worker; cache hits are ~0 ms).
 
 ## 3. How It Works
@@ -322,19 +322,19 @@ Measured in this repository at this commit.
 
 | Suite | Tests | Passed | Failed | Coverage |
 |---|---:|---:|---:|---|
-| Backend — `cd backend && pytest -v --cov=app --cov-branch` | 224 | **223** (+1 PostgreSQL-gated skip locally) | 0 | **96.67 %** statements (3,608 stmts, 120 missed) / **88.49 %** branches (860 branches, 99 partial); combined 95 % |
-| Frontend — `cd frontend && npm run test:coverage` | 84 | **84** | 0 | **98.19 %** statements / **86.78 %** branches / **79.42 %** funcs (zero stderr warnings) |
-| Backend types — `mypy app` | — | ✅ 0 errors (59 files) | 0 | — |
-| Playwright E2E — `npx playwright test` | 1 | **1** | 0 | Chromium workflow (login -> predictions -> redistribution -> transfer lifecycle -> procurement -> inventory) |
-| PostgreSQL CI — `alembic upgrade head` + PG suite | 1 | CI job (`postgres:16-alpine` service); locally skipped without `TEST_DATABASE_URL` | 0 locally | — |
+| Backend — `cd backend && pytest -v --cov=app --cov-branch` | 246 | **244** (+2 PostgreSQL-gated skip locally; both pass against local PostgreSQL 16) | 0 | **96.64 %** statements (3,903 stmts, 131 missed) / **88.87 %** branches (970 branches, 108 partial); combined 95 % |
+| Frontend — `cd frontend && npm run test:coverage` | 100 | **100** | 0 | **97.99 %** statements / **87.41 %** branches / **76.47 %** funcs (zero stderr warnings) |
+| Backend types — `mypy app` (strict: `disallow_untyped_defs`) | — | ✅ 0 errors (64 files) | 0 | — |
+| Playwright E2E — `npx playwright test` | 2 | **2** | 0 | Chromium workflow with API-verified stock increases + real-browser axe (color-contrast enabled) |
+| PostgreSQL CI — `alembic upgrade head` + `alembic check` + PG suite | 2 | **2 passed** against local PostgreSQL 16 (Docker) with `TEST_DATABASE_URL`; CI job (`postgres:16-alpine`) runs the same suite | 0 | — |
 | TypeScript — `npx tsc --noEmit` (strict + noUnusedLocals/Parameters) | — | ✅ 0 errors | 0 | — |
 | Lint — `ruff check app tests` · `npm run lint` (oxlint) | — | ✅ 0 errors, 0 warnings | 0 | — |
-| Production build — `npm run build` | — | ✅ Vite phase 1.13 s; full `tsc && vite build` wall 2.23 s (final measured run; 19 JS chunks, 291,883 bytes gzip measured) | 0 | — |
-| **Total** | **308** | **307** (+1 PG-gated in CI) | **0** | |
+| Production build — `npm run build` | — | ✅ Vite phase 1.18 s; full `tsc && vite build` wall 2.33 s (final measured run; 19 JS chunks, 292,723 bytes gzip measured) | 0 | — |
+| **Total** | **346** | **344** locally (+2 PG-gated, passing with `TEST_DATABASE_URL`) | **0** | |
 
-Backend coverage highlights (per-module combined cover): `algorithms/expiry.py`, `algorithms/procurement.py`, `api/assistant.py`, `api/dashboard.py`, `api/facilities.py`, `api/medicines.py`, `api/reports.py`, `api/simulation.py`, `api/transfers.py`, `core/config.py`, `database/base.py`, `models/models.py`, every `schemas/*` domain module, `services/expiry_service.py`, `services/simulation_service.py`, `services/intelligence_service.py` (facade), `utils/audit.py`, `utils/queries.py` at 100 %;
-`api/auth.py` 87 %, `api/batches.py` 98 %, `api/inventory.py` 97 %, `api/predictions.py` 83 %, `api/procurement.py` 99 %, `api/redistribution.py` 91 %, `core/permissions.py` 90 %, `core/security.py` 91 %, `main.py` 88 %, `ml/forecasting.py` 95 %, `services/_common.py` 90 %, `services/assistant_service.py` 91 %, `services/prediction_worker.py` 86 %, `services/predictions_service.py` 97 %, `services/procurement_service.py` 93 %, `services/redistribution_service.py` 96 %, `services/transfer_service.py` 86 %, `utils/seed.py` 99 %.
-Frontend highlights: `App.tsx` 100 %, `ErrorBoundary.tsx` 100 %, `UI.tsx` 100 %, `DashboardPage.tsx` 100 %, `ExpiryPage.tsx` 100 %, `AssistantPage.tsx` 100 %, `RedistributionPage.tsx` 100 %, `ReportsPage.tsx` 100 %, `SettingsPage.tsx` 100 %, `SimulationPage.tsx` 100 %, `useQueryResource.ts` 100 % statements; lowest is `AuthContext.tsx` at 88.99 % statements, `api.ts` at 93.87 %. Full per-file table: [`TESTING.md`](TESTING.md).
+Backend coverage highlights (per-module combined cover): `algorithms/expiry.py`, `algorithms/procurement.py`, `api/assistant.py`, `api/dashboard.py`, `api/facilities.py`, `api/medicines.py`, `api/simulation.py`, `api/transfers.py`, `core/config.py`, `database/base.py`, `database/session.py` (96 %), `models/models.py`, every `schemas/*` domain module except auth/redistribution (96–97 %), `services/assistant/context.py`, `services/assistant/entities.py`, `services/assistant_service.py` (facade), `services/expiry_service.py`, `services/intelligence_service.py` (facade), `utils/audit.py`, `utils/queries.py` at 100 %;
+`api/auth.py` 88 %, `api/batches.py` 98 %, `api/inventory.py` 97 %, `api/predictions.py` 93 %, `api/procurement.py` 94 %, `api/redistribution.py` 91 %, `api/reports.py` 98 %, `core/permissions.py` 89 %, `core/security.py` 98 %, `main.py` 87 %, `ml/forecasting.py` 95 %, `services/_common.py` 95 %, `services/assistant/engine.py` 88 %, `services/assistant/intent.py` 95 %, `services/prediction_worker.py` 89 %, `services/predictions_service.py` 97 %, `services/procurement_service.py` 87 %, `services/redistribution_service.py` 89 %, `services/simulation_service.py` 93 %, `services/transfer_service.py` 86 %, `utils/seed.py` 99 %.
+Frontend highlights: `App.tsx` 100 %, `ErrorBoundary.tsx` 100 %, `UI.tsx` 100 %, `DashboardPage.tsx` 100 %, `ExpiryPage.tsx` 100 %, `AssistantPage.tsx` 100 %, `RedistributionPage.tsx` 100 %, `ReportsPage.tsx` 100 %, `SettingsPage.tsx` 100 % statements; lowest is `AuthContext.tsx` at 88.99 % statements, `api.ts` at 93.87 %. Full per-file table: [`TESTING.md`](TESTING.md).
 
 Per-suite breakdown and the exact commands: [`TESTING.md`](TESTING.md).
 
@@ -372,6 +372,14 @@ npm run dev                                            # http://localhost:5173
 
 The Vite dev server proxies `/api` and `/health` to `http://localhost:8000`.
 API documentation is at `http://localhost:8000/docs`.
+
+**Production deployment contract** (see the operator header in `Dockerfile` and
+`render.yaml`): set `ENVIRONMENT=production`, a random `SECRET_KEY` (>= 32 chars),
+`ADMIN_EMAIL` / `ADMIN_PASSWORD` (min 12 chars) to bootstrap the first admin, and
+`TRUSTED_HOSTS` to the exact deployed hostname in Render hostname format
+(e.g. `TRUSTED_HOSTS=zeroout.onrender.com` — comma-separated, no scheme, no
+wildcards). Requests with an untrusted `Host` header are rejected with 400 by
+`TrustedHostMiddleware`. Demo seeding stays off unless `ALLOW_DEMO_SEED=true`.
 
 ### 9.2 Demo credentials (simulated network)
 
@@ -413,11 +421,11 @@ ZeroOut/
 │   │   ├── ml/forecasting.py    # model comparison + selection
 │   │   ├── models/models.py     # 13 SQLAlchemy models
 │   │   ├── schemas/               # Pydantic v2 domain modules (auth, facilities, inventory, predictions, assistant, ...)
-│   │   ├── services/            # domain services (predictions, expiry, redistribution, procurement, simulation) + facade
+│   │   ├── services/            # domain services + assistant/ package (intent, entities, context, engine) + facades
 │   │   ├── utils/               # audit, query helpers, deterministic seed
 │   │   └── main.py              # app assembly, security headers, SPA hosting
 │   ├── alembic/                 # migration environment + initial + security/uncertainty schemas
-│   ├── tests/                   # 224 collected pytest tests (223 passed + 1 PostgreSQL-gated; incl. auth-security, intent, uncertainty suites)
+│   ├── tests/                   # 246 collected pytest tests (244 passed + 2 PostgreSQL-gated; incl. auth-security, intent, uncertainty, hardening suites)
 │   ├── requirements.txt
 │   ├── pyproject.toml         # ruff configuration
 │   └── pytest.ini
@@ -430,7 +438,7 @@ ZeroOut/
 │   │   ├── pages/               # 16 pages: 15 lazily-loaded + LoginPage (eager)
 │   │   ├── services/api.ts      # axios instance + error normalisation
 │   │   ├── hooks/               # useAccessibleDialog + useQueryResource (TanStack Query, AbortSignal)
-│   │   ├── test/                # 84 vitest tests, 9 files (a11y + axe-core + contrast, pages, interactions, app routes, dialogs; typed factories)
+│   │   ├── test/                # 100 vitest tests, 9 files (a11y + axe-core 16-page audit + contrast, pages, interactions, app routes, dialogs; typed factories)
 │   │   ├── App.tsx              # routes + code splitting
 │   │   ├── index.css            # Tailwind layers, pure-white base
 │   │   └── main.tsx

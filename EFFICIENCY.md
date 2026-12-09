@@ -52,8 +52,8 @@ Forest, Gradient Boosting) using a chronological 80/20 holdout. Measured cost pe
 facility-medicine pair with 60 days of history:
 
 ```
-60-day series, RF(50 trees)/GB(50) cold, cache cleared   →   17.74 ms / pair (measured, final run)
-extrapolated worst case for the seeded 356 pairs          →   ≈ 6.32 s (background worker)
+60-day series, RF(50 trees, n_jobs=1)/GB(50) cold, cache cleared   →   18.58 ms / pair (measured, final run)
+extrapolated worst case for the seeded 356 pairs          →   ≈ 6.61 s (background worker)
 repeat with unchanged history (SHA-256 cache hit)          →   ~0 ms (no retraining)
 ```
 
@@ -110,12 +110,12 @@ initial shell ships only the layout, auth context, UI primitives and login page.
 | Chunk | Raw | Gzip (Vite build output, final run) |
 |---|---|---|
 | `charts` (Recharts) | 446.80 kB | 118.43 kB |
-| `index` (app shell + shared, incl. ErrorBoundary + TanStack Query) | 242.95 kB | 78.58 kB |
+| `index` (app shell + shared, incl. ErrorBoundary + TanStack Query) | 243.22 kB | 78.69 kB |
 | `react-vendor` | 180.16 kB | 59.37 kB |
 | `icons` (lucide, tree-shaken) | 11.08 kB | 4.05 kB |
-| `index` CSS | 23.38 kB | 5.04 kB |
+| `index` CSS | 23.92 kB | 5.10 kB |
 | per-page chunks (14 lazy pages + icons) | 2.16 – 11.08 kB | 0.94 – 4.05 kB |
-| **Total JS (19 chunks)** | | **291,883 bytes gzip** (measured with `gzip -c` over `dist/assets/*.js` on the final build; ≈285.0 KiB) |
+| **Total JS (19 chunks)** | | **292,723 bytes gzip** (measured with `gzip -c` over `dist/assets/*.js` on the final build; ≈285.9 KiB) |
 
 Recharts is isolated in its own chunk and is only downloaded by the three pages that
 render charts (Dashboard, Reports, Facilities).
@@ -125,14 +125,14 @@ render charts (Dashboard, Reports, Facilities).
 - Predictions, Alerts, Reports and Users pages load through `useQueryResource` (TanStack Query): AbortController signals on every fetch, request deduplication by query key, and explicit cache invalidation on mutations.
 - `useCallback` memoises the loader so filter changes do not re-create handlers.
 - Tables render from already-derived arrays; no per-row API calls.
-- Production build on the final verification run: **Vite phase 1.13 s; full `npm run build` (`tsc && vite build`) wall 2.23 s; 0 bytes of stderr**.
+- Production build on the final verification run: **Vite phase 1.18 s; full `npm run build` (`tsc && vite build`) wall 2.33 s; 0 bytes of stderr**.
 - `index.html` is served `Cache-Control: no-cache, no-store, must-revalidate` while hashed `/assets/*` chunks are `immutable` for 1 year (`main.py::add_cache_headers`), so a redeploy can never strand a cached shell on vanished chunks; the `ErrorBoundary` is the second line of defence.
 
 ## 4. Resource Footprint
 
 | Resource | Value |
 |---|---|
-| Repository (incl. `.git`) | **< 3 MB** (2,127,726 bytes measured pre-commit for this change set: 1,096,813 tracked + 1,030,913 `.git`; CI hygiene job enforces < 10 MB on a fresh clone) |
-| Frontend JS shipped (gzip, all 19 chunks) | 291,883 bytes (measured `gzip -c` total over `dist/assets/*.js`, ≈285.0 KiB) |
+| Repository (incl. `.git`) | **< 3 MB** (2,492,293 bytes measured pre-commit for this change set: 1,179,412 tracked + 1,312,881 `.git`; CI hygiene job enforces < 10 MB on a fresh clone) |
+| Frontend JS shipped (gzip, all 19 chunks) | 292,723 bytes (measured `gzip -c` total over `dist/assets/*.js`, ≈285.9 KiB) |
 | Backend runtime deps | FastAPI, SQLAlchemy, OR-Tools, scikit-learn, NumPy |
 | Background threads | exactly one bounded warmup worker, joined on shutdown (`prediction_worker.shutdown(timeout=2.0)`) |

@@ -18,7 +18,8 @@ class SimulationRequest(BaseModel):
 class SimulationMetrics(BaseModel):
     usable_stock: int
     daily_demand: float
-    days_of_stock: float
+    days_of_stock: Optional[float] = None
+    demand_source: str = "prediction"
     predicted_stockout_date: Optional[date] = None
     risk_level: str
     reorder_point: float
@@ -36,6 +37,6 @@ class SimulationResponse(BaseModel):
     medicine_name: str
     original: SimulationMetrics
     simulated: SimulationMetrics
-    delta_days_of_stock: float
+    delta_days_of_stock: Optional[float] = None
     delta_procurement_qty: int
     summary: str

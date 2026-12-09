@@ -26,7 +26,7 @@ interface Prediction {
   predicted_daily_demand: number;
   demand_low?: number | null;
   demand_high?: number | null;
-  days_of_stock: number;
+  days_of_stock: number | null;
   dos_low?: number | null;
   dos_high?: number | null;
   predicted_stockout_date: string | null;
@@ -219,7 +219,7 @@ export const PredictionsPage: React.FC = () => {
                       )}
                     </td>
                     <td className="py-3 px-4">
-                      <p className="font-semibold text-slate-900">{p.days_of_stock} days</p>
+                      <p className="font-semibold text-slate-900">{p.days_of_stock ?? '∞'} days</p>
                       <p className="text-xs text-slate-600">
                         {p.predicted_stockout_date || 'No stockout in 180d'}
                       </p>
@@ -278,6 +278,9 @@ export const PredictionsPage: React.FC = () => {
           aria-labelledby="compare-modal-title"
           tabIndex={-1}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setCompareData(null);
+          }}
         >
           <Card className="max-w-lg w-full p-6 space-y-4">
             <div className="flex items-center justify-between">

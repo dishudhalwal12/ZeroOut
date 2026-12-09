@@ -83,7 +83,13 @@ def _clear_auth_cookies(response: Response) -> None:
     )
 
 
-def _issue_tokens(db: Session, user: User, response: Response) -> TokenResponse:
+def _want_bearer(request: Request) -> bool:
+    return request.headers.get("X-Token-Response", "").strip().lower() == "bearer"
+
+
+def _issue_tokens(
+    db: Session, user: User, response: Response, include_bearer: bool = False
+) -> tuple[TokenResponse, str]:
     access_token, _access_jti, _access_exp = create_access_token(
         {"sub": str(user.id), "role": user.role}
     )
@@ -100,11 +106,19 @@ def _issue_tokens(db: Session, user: User, response: Response) -> TokenResponse:
     )
     db.flush()
     _set_auth_cookies(response, access_token, refresh_token)
-    return TokenResponse(
-        access_token=access_token,
-        refresh_token=refresh_token,
-        user=UserOut.model_validate(user),
-    )
+    if include_bearer:
+        return (
+            TokenResponse(
+                access_token=access_token,
+                token_type="bearer",
+                refresh_token=refresh_token,
+                user=UserOut.model_validate(user),
+            ),
+            refresh_jti,
+        )
+    # Default browser flow: tokens live only in httpOnly cookies; the JSON
+    # body carries {token_type: "cookie", user} (None fields excluded).
+    return TokenResponse(user=UserOut.model_validate(user)), refresh_jti
 
 
 def _bearer_token(request: Request) -> Optional[str]:
@@ -120,14 +134,14 @@ def _pop_token_claims(token: Optional[str], expected_type: str) -> dict[str, obj
     return decode_token(token, expected_type=expected_type)
 
 
-@router.post("/api/auth/login", response_model=TokenResponse)
+@router.post("/api/auth/login", response_model=TokenResponse, response_model_exclude_none=True)
 @limiter.limit("15/minute")
 def login(
     request: Request,
     payload: LoginRequest,
     response: Response,
     db: Session = Depends(get_db),
-):
+) -> TokenResponse:
     user = db.query(User).filter(User.email == payload.email).first()
     if user is None:
         # Equalize timing so unknown emails are indistinguishable (CWE-208).
@@ -168,19 +182,20 @@ def login(
         )
     user.failed_login_count = 0
     user.locked_until = None
-    result = _issue_tokens(db, user, response)
+    result, _refresh_jti = _issue_tokens(db, user, response, include_bearer=_want_bearer(request))
     log_audit(db, user.id, "USER_LOGIN", "user", user.id, f"User {user.email} logged in.")
     db.commit()
     return result
 
 
-@router.post("/api/auth/refresh", response_model=TokenResponse)
+@router.post("/api/auth/refresh", response_model=TokenResponse, response_model_exclude_none=True)
+@limiter.limit("30/minute")
 def refresh_session(
     request: Request,
     response: Response,
     payload: RefreshRequest | None = None,
     db: Session = Depends(get_db),
-):
+) -> TokenResponse:
     presented = (
         (payload.refresh_token if payload else None)
         or request.cookies.get(REFRESH_COOKIE)
@@ -205,23 +220,22 @@ def refresh_session(
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
     # Rotate: revoke the presented refresh token, then issue a fresh pair.
-    result = _issue_tokens(db, user, response)
-    new_claims = decode_token(result.refresh_token or "", expected_type="refresh") or {}
-    new_jti = new_claims.get("jti")
+    result, new_jti = _issue_tokens(db, user, response, include_bearer=_want_bearer(request))
     stored.revoked_at = now
-    stored.replaced_by_jti = new_jti if isinstance(new_jti, str) else None
+    stored.replaced_by_jti = new_jti
     log_audit(db, user.id, "TOKEN_REFRESH", "user", user.id, f"User {user.email} refreshed session.")
     db.commit()
     return result
 
 
 @router.post("/api/auth/logout", response_model=LogoutResponse)
+@limiter.limit("30/minute")
 def logout(
     request: Request,
     response: Response,
     payload: RefreshRequest | None = None,
     db: Session = Depends(get_db),
-):
+) -> LogoutResponse:
     access_presented = request.cookies.get(ACCESS_COOKIE) or _bearer_token(request)
     refresh_presented = (
         (payload.refresh_token if payload else None)
@@ -277,7 +291,7 @@ def register_user(
     payload: UserCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
-):
+) -> User:
     if payload.role not in ALL_ROLES:
         raise HTTPException(status_code=400, detail=f"Invalid role. Must be one of: {sorted(ALL_ROLES)}")
     if payload.facility_id is not None and not db.query(Facility).filter(Facility.id == payload.facility_id).first():
@@ -304,7 +318,7 @@ def register_user(
 
 
 @router.get("/api/auth/me", response_model=UserOut)
-def get_me(current_user: User = Depends(get_current_user)):
+def get_me(current_user: User = Depends(get_current_user)) -> User:
     return current_user
 
 
@@ -314,7 +328,7 @@ def list_users(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
-):
+) -> List[User]:
     return db.query(User).order_by(User.id.asc()).offset(offset).limit(limit).all()
 
 
@@ -324,7 +338,7 @@ def update_user(
     payload: UserUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
-):
+) -> User:
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -338,6 +352,12 @@ def update_user(
     for field, val in updates.items():
         setattr(user, field, val)
     if new_password:
+        effective_role = payload.role if payload.role is not None else user.role
+        if effective_role == ROLE_SYSTEM_ADMIN and len(new_password) < 12:
+            raise HTTPException(
+                status_code=422,
+                detail="System Administrator password must be at least 12 characters",
+            )
         user.password_hash = hash_password(new_password)
         user.must_change_password = False
         user.failed_login_count = 0

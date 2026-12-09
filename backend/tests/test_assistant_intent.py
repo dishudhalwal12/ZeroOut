@@ -107,3 +107,15 @@ def test_typed_grounding_rejects_dates_ids_and_invented_numbers():
     assert _gemini_answer_is_grounded("Transfer 999 units now.", ctx, "status?") is False
     assert _gemini_answer_is_grounded("", ctx, "status?") is False
     assert _gemini_answer_is_grounded("   ", ctx, "status?") is False
+
+
+def test_grounding_rejects_fabricated_facility_name():
+    ctx = _ctx()
+    assert _gemini_answer_is_grounded("Facility A has 5 units.", ctx, "status?") is True
+    assert _gemini_answer_is_grounded("Facility Z has 5 units.", ctx, "status?") is False
+
+
+def test_grounding_rejects_fabricated_medicine_name():
+    ctx = _ctx()
+    assert _gemini_answer_is_grounded("Medicine X has 5 units.", ctx, "status?") is True
+    assert _gemini_answer_is_grounded("Medicine Q has 5 units.", ctx, "status?") is False

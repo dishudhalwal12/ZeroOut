@@ -7,7 +7,7 @@ interface ShortageEvidence {
   facility_name: string;
   medicine_name: string;
   risk_level: string;
-  days_of_stock: number;
+  days_of_stock: number | null;
   contributing_factors: string;
   recommended_action: string;
 }
@@ -142,7 +142,7 @@ export const AssistantPage: React.FC = () => {
                                 <span className="font-medium">
                                   {s.medicine_name} @ {s.facility_name}
                                 </span>{' '}
-                                — {s.risk_level} risk, {s.days_of_stock} days of stock.
+                                — {s.risk_level} risk, {s.days_of_stock ?? '∞'} days of stock.
                                 <br />
                                 <span className="text-slate-600">Why: {s.contributing_factors}</span>
                                 <br />

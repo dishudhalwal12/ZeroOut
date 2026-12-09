@@ -1,15 +1,24 @@
 from datetime import date, datetime
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class RedistributionAnalyzeRequest(BaseModel):
     medicine_id: Optional[int] = None
     planning_days: int = Field(ge=7, le=90, default=14)
-    weight_transport_cost: float = Field(ge=0.0, default=1.0)
-    weight_unmet_demand: float = Field(ge=0.0, default=10.0)
-    weight_expiry_saving: float = Field(ge=0.0, default=3.0)
+    weight_transport_cost: float = Field(ge=0.0, le=1000.0, allow_inf_nan=False, default=1.0)
+    weight_unmet_demand: float = Field(ge=0.0, le=1000.0, allow_inf_nan=False, default=10.0)
+    weight_expiry_saving: float = Field(ge=0.0, le=1000.0, allow_inf_nan=False, default=3.0)
+
+    @model_validator(mode="after")
+    def _weights_must_be_finite(self) -> "RedistributionAnalyzeRequest":
+        import math
+
+        for name in ("weight_transport_cost", "weight_unmet_demand", "weight_expiry_saving"):
+            if not math.isfinite(getattr(self, name)):
+                raise ValueError(f"{name} must be finite")
+        return self
 
 
 class RedistributionProposalOut(BaseModel):
@@ -37,6 +46,7 @@ class RedistributionProposalOut(BaseModel):
     reason: str
     priority: str
     status: str = "pending"
+    demand_source: str = "prediction"
 
 
 class ProcurementAnalyzeRequest(BaseModel):
@@ -59,4 +69,10 @@ class ProcurementRecommendationOut(BaseModel):
     estimated_cost: Optional[float] = None
     explanation: str
     status: str
+    purchase_order_id: Optional[int] = None
+    supplier_id: Optional[int] = None
     created_at: datetime
+
+
+class ProcurementApproveRequest(BaseModel):
+    supplier_id: Optional[int] = None

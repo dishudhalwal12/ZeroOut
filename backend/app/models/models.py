@@ -74,6 +74,7 @@ class Medicine(Base):
     minimum_safety_stock: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
     unit_price: Mapped[float] = mapped_column(Float, nullable=False, default=10.0)
     storage_requirements: Mapped[str] = mapped_column(String(120), nullable=False, default="Room Temperature (15-25C)")
+    default_shelf_life_days: Mapped[int] = mapped_column(Integer, nullable=False, default=365)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     inventories: Mapped[list["Inventory"]] = relationship("Inventory", back_populates="medicine")
@@ -182,6 +183,10 @@ class PurchaseOrder(Base):
     approved_by: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    recommendation_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("recommendations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    estimated_cost: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -232,7 +237,7 @@ class Prediction(Base):
         Integer, ForeignKey("medicines.id", ondelete="CASCADE"), nullable=False
     )
     predicted_daily_demand: Mapped[float] = mapped_column(Float, nullable=False)
-    days_of_stock: Mapped[float] = mapped_column(Float, nullable=False)
+    days_of_stock: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     predicted_stockout_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     risk_level: Mapped[str] = mapped_column(String(30), nullable=False)
     model_name: Mapped[str] = mapped_column(String(80), nullable=False)

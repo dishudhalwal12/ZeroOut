@@ -5,7 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.permissions import (
+    ROLE_FACILITY_MANAGER,
+    ROLE_NETWORK_ADMIN,
+    ROLE_SYSTEM_ADMIN,
     get_current_user,
+    require_roles,
     verify_facility_access,
 )
 from app.database.session import get_db
@@ -56,7 +60,7 @@ def list_inventory(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[InventoryOut]:
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     q = db.query(Inventory).options(joinedload(Inventory.facility), joinedload(Inventory.medicine))
@@ -73,8 +77,10 @@ def list_inventory(
 def create_inventory(
     payload: InventoryCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
+    current_user: User = Depends(
+        require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])
+    ),
+) -> InventoryOut:
     verify_facility_access(current_user, payload.facility_id)
     if payload.reserved_quantity > payload.total_quantity:
         raise HTTPException(status_code=400, detail="Reserved quantity cannot exceed total quantity")
@@ -112,8 +118,10 @@ def update_inventory(
     inventory_id: int,
     payload: InventoryUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
+    current_user: User = Depends(
+        require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])
+    ),
+) -> InventoryOut:
     inv = db.query(Inventory).filter(Inventory.id == inventory_id).first()
     if not inv:
         raise HTTPException(status_code=404, detail="Inventory record not found")
@@ -183,7 +191,7 @@ def get_inventory_history(
     inventory_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[ConsumptionHistory]:
     inv = db.query(Inventory).filter(Inventory.id == inventory_id).first()
     if not inv:
         raise HTTPException(status_code=404, detail="Inventory record not found")
@@ -205,8 +213,10 @@ def get_inventory_history(
 def record_consumption(
     payload: ConsumptionCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
+    current_user: User = Depends(
+        require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])
+    ),
+) -> ConsumptionHistory:
     verify_facility_access(current_user, payload.facility_id)
     inv = (
         db.query(Inventory)

@@ -19,7 +19,7 @@ def chat_assistant(
     payload: AssistantChatRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> AssistantChatResponse:
     fac_id = resolve_facility_scope(current_user, payload.facility_id)
     result = answer_assistant_query(db, payload.question, facility_id=fac_id)
     return AssistantChatResponse(

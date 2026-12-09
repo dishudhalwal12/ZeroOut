@@ -42,10 +42,13 @@ def get_current_user(
     if payload is None:
         raise credentials_exception
     jti = payload.get("jti")
-    if isinstance(jti, str) and jti:
-        revoked = db.query(RevokedToken).filter(RevokedToken.jti == jti).first()
-        if revoked is not None:
-            raise credentials_exception
+    if not isinstance(jti, str) or not jti:
+        # Every access JWT must carry a jti (decode already enforces type);
+        # typeless/jti-less tokens are never accepted.
+        raise credentials_exception
+    revoked = db.query(RevokedToken).filter(RevokedToken.jti == jti).first()
+    if revoked is not None:
+        raise credentials_exception
     sub = payload.get("sub")
     if sub is None:
         raise credentials_exception

@@ -50,10 +50,10 @@ def calculate_procurement(
             explanation="Sufficient usable stock and incoming supply to cover planning period and safety stock.",
         )
 
-    dos = (usable_stock / daily_demand) if daily_demand > 0 else 999.0
-    if usable_stock == 0 or dos <= lead_time_days:
+    dos = (usable_stock / daily_demand) if daily_demand > 0 else None
+    if usable_stock == 0 or (dos is not None and dos <= lead_time_days):
         urgency = "critical"
-    elif dos <= lead_time_days + 7:
+    elif dos is not None and dos <= lead_time_days + 7:
         urgency = "high"
     else:
         urgency = "medium"

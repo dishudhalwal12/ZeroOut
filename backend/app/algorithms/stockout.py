@@ -12,24 +12,25 @@ class IncomingStock:
 class StockoutResult:
     usable_stock: int
     average_daily_demand: float
-    days_of_stock: float
+    days_of_stock: float | None
     reorder_point: float
     predicted_stockout_date: date | None
     risk_level: str
     contributing_factors: str
     demand_low: float = 0.0
     demand_high: float = 0.0
-    dos_low: float = 0.0
-    dos_high: float = 0.0
+    dos_low: float | None = None
+    dos_high: float | None = None
     stockout_date_earliest: date | None = None
     stockout_date_latest: date | None = None
 
 
-def calculate_days_of_stock(usable_stock: int, average_daily_demand: float) -> float:
+def calculate_days_of_stock(usable_stock: int, average_daily_demand: float) -> float | None:
+    """Days of stock, or None when demand is zero (unbounded coverage)."""
     if usable_stock <= 0:
         return 0.0
     if average_daily_demand <= 0:
-        return 999.0
+        return None
     return round(usable_stock / average_daily_demand, 2)
 
 
@@ -43,7 +44,7 @@ def calculate_reorder_point(
 
 def classify_stockout_risk(
     usable_stock: int,
-    days_of_stock: float,
+    days_of_stock: float | None,
     reorder_point: float,
     safety_stock: int,
     lead_time_days: int,
@@ -60,7 +61,7 @@ def classify_stockout_risk(
     """
     if usable_stock <= 0:
         return "Critical"
-    if average_daily_demand <= 0:
+    if average_daily_demand <= 0 or days_of_stock is None:
         return "Low"
 
     crit_bonus = 1.0 if criticality == "Critical" else 0.0
@@ -163,19 +164,20 @@ def evaluate_stockout(
     elif usable_stock <= rop:
         factors.append(f"Usable stock ({usable_stock}) is below reorder point ({rop:.0f})")
 
-    if average_daily_demand > 0 and dos <= lead_time_days:
+    if average_daily_demand > 0 and dos is not None and dos <= lead_time_days:
         factors.append(f"Days of stock ({dos:.1f}d) is within supplier lead time ({lead_time_days}d)")
     if incoming_orders:
         total_in = sum(o.quantity for o in incoming_orders)
         factors.append(f"Confirmed incoming POs: +{total_in} units")
-    if eff_high > eff_low:
+    if eff_high > eff_low and dos_low is not None and dos_high is not None:
         factors.append(
             f"Uncertainty band: demand {eff_low:.2f}-{eff_high:.2f}/day, DOS {dos_low:.1f}-{dos_high:.1f} days"
         )
     if criticality == "Critical":
         factors.append("Medicine criticality: Critical")
     if not factors:
-        factors.append(f"Healthy coverage ({dos:.1f} days of stock) above reorder point")
+        dos_label = f"{dos:.1f} days" if dos is not None else "unbounded (no demand)"
+        factors.append(f"Healthy coverage ({dos_label} of stock) above reorder point")
 
     return StockoutResult(
         usable_stock=usable_stock,

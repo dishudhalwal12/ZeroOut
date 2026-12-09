@@ -1,11 +1,11 @@
 from datetime import date, timedelta
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.permissions import get_current_user
+from app.core.permissions import ROLE_NETWORK_ADMIN, ROLE_SYSTEM_ADMIN, get_current_user
 from app.database.session import get_db
 from app.models import (
     Alert,
@@ -31,7 +31,7 @@ def dashboard_summary(
     facility_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> Dict[str, Any]:
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     if db.query(Prediction).count() == 0:
@@ -115,7 +115,7 @@ def risk_distribution(
     facility_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[Dict[str, Any]]:
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     q = db.query(Prediction.risk_level, func.count(Prediction.id))
@@ -134,7 +134,7 @@ def consumption_trends(
     facility_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[Dict[str, Any]]:
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     start_date = date.today() - timedelta(days=days)
@@ -152,7 +152,7 @@ def consumption_trends(
 def facility_comparison(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[Dict[str, Any]]:
     facility_id = resolve_facility_scope(current_user, None)
     fac_q = (
         db.query(
@@ -187,7 +187,7 @@ def facility_comparison(
 def recent_activity(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> Dict[str, Any]:
     facility_id = resolve_facility_scope(current_user, None)
     alert_q = db.query(Alert)
     audit_q = db.query(AuditLog)
@@ -196,7 +196,12 @@ def recent_activity(
         facility_user_ids = db.query(User.id).filter(User.facility_id == facility_id)
         audit_q = audit_q.filter(AuditLog.user_id.in_(facility_user_ids))
     alerts = alert_q.order_by(Alert.created_at.desc()).limit(6).all()
-    audits = audit_q.order_by(AuditLog.timestamp.desc()).limit(8).all()
+    # Audit-log items are System/Network Admin only (matching /api/audit-logs);
+    # facility-scoped and other roles receive facility-scoped alerts only.
+    if current_user.role in (ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN):
+        audits = audit_q.order_by(AuditLog.timestamp.desc()).limit(8).all()
+    else:
+        audits = []
     return {
         "recent_alerts": [
             {

@@ -21,6 +21,13 @@ from app.services._common import get_average_lead_time, get_usable_stock_map
 from app.services.expiry_service import invalidate_expiry_cache
 
 
+# Explicit documented loading bounds for a prediction run: the seeded
+# network has 356 inventory pairs / 24,120 consumption rows, so these caps
+# are far above single-network scale while keeping every query finite.
+MAX_PREDICTION_INVENTORIES = 10_000
+MAX_CONSUMPTION_ROWS = 200_000
+
+
 def run_predictions(
     db: Session,
     facility_id: Optional[int] = None,
@@ -44,7 +51,7 @@ def run_predictions(
     if medicine_id is not None:
         query = query.filter(Inventory.medicine_id == medicine_id)
 
-    inventories = query.all()
+    inventories = query.limit(MAX_PREDICTION_INVENTORIES).all()
     if not inventories:
         return []
 
@@ -60,7 +67,7 @@ def run_predictions(
         cons_q = cons_q.filter(ConsumptionHistory.facility_id == facility_id)
     if medicine_id is not None:
         cons_q = cons_q.filter(ConsumptionHistory.medicine_id == medicine_id)
-    cons_rows = cons_q.order_by(ConsumptionHistory.consumption_date.asc()).all()
+    cons_rows = cons_q.order_by(ConsumptionHistory.consumption_date.asc()).limit(MAX_CONSUMPTION_ROWS).all()
     series_map: Dict[Tuple[int, int], List[int]] = {}
     for fid, mid, qty in cons_rows:
         series_map.setdefault((fid, mid), []).append(qty)

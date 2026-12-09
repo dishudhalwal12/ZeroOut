@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { CalendarClock, Plus, Search, Trash2 } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
+import { invalidateQueryCache, useQueryResource } from '../hooks/useQueryResource';
 import {
   Badge,
   Button,
@@ -56,13 +57,7 @@ interface InventoryOption {
 }
 
 export const ExpiryPage: React.FC = () => {
-  const [overview, setOverview] = useState<{
-    counts: Record<string, number>;
-    units: Record<string, number>;
-    total_batches: number;
-    at_risk_batches: AtRiskBatch[];
-  } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +65,6 @@ export const ExpiryPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<AtRiskBatch | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [showAddBatch, setShowAddBatch] = useState(false);
-  const [inventories, setInventories] = useState<InventoryOption[]>([]);
   const [batchForm, setBatchForm] = useState({
     inventory_id: '',
     batch_number: '',
@@ -79,20 +73,30 @@ export const ExpiryPage: React.FC = () => {
     storage_requirements: 'Room Temperature (15-25C)',
   });
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
+  const expiryQuery = useQueryResource(
+    ['expiry-overview'],
+    async (signal) => {
       const [res, invRes] = await Promise.all([
-        api.get('/api/expiry/overview'),
-        api.get('/api/inventory?limit=1000'),
+        api.get('/api/expiry/overview', { signal }),
+        api.get('/api/inventory?limit=1000', { signal }),
       ]);
-      setOverview(res.data);
-      setInventories(invRes.data);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
+      return {
+        overview: res.data as {
+          counts: Record<string, number>;
+          units: Record<string, number>;
+          total_batches: number;
+          at_risk_batches: AtRiskBatch[];
+        },
+        inventories: invRes.data as InventoryOption[],
+      };
+    },
+  );
+  const overview = expiryQuery.data?.overview ?? null;
+  const inventories = expiryQuery.data?.inventories ?? [];
+  const loading = expiryQuery.isLoading;
+
+  const loadData = useCallback(async () => {
+    invalidateQueryCache('expiry-overview');
   }, []);
 
   const handleAddBatch = async (e: React.FormEvent) => {
@@ -119,10 +123,6 @@ export const ExpiryPage: React.FC = () => {
       setError(getErrorMessage(err));
     }
   };
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
 
   const handleDeleteBatch = async () => {
     if (!deleteTarget) return;
@@ -170,7 +170,10 @@ export const ExpiryPage: React.FC = () => {
         <Card className="p-5">
           <h2 className="text-sm font-semibold text-slate-800 mb-3">Register Medicine Batch</h2>
           <form onSubmit={handleAddBatch} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label htmlFor="batch-inventory" className="block text-xs font-semibold text-slate-700 mb-1">Facility &amp; Medicine</label>
             <select
+              id="batch-inventory"
               required
               aria-label="Select Facility and Medicine"
               value={batchForm.inventory_id}
@@ -184,15 +187,23 @@ export const ExpiryPage: React.FC = () => {
                 </option>
               ))}
             </select>
+            </div>
+            <div>
+              <label htmlFor="batch-number" className="block text-xs font-semibold text-slate-700 mb-1">Batch Number</label>
             <input
+              id="batch-number"
               required
               aria-label="Batch Number"
               placeholder="Batch Number (e.g. BATCH-2026-01)"
               value={batchForm.batch_number}
               onChange={(e) => setBatchForm({ ...batchForm, batch_number: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg w-full"
             />
+            </div>
+            <div>
+              <label htmlFor="batch-quantity" className="block text-xs font-semibold text-slate-700 mb-1">Batch Quantity</label>
             <input
+              id="batch-quantity"
               type="number"
               min={1}
               required
@@ -200,24 +211,33 @@ export const ExpiryPage: React.FC = () => {
               placeholder="Quantity"
               value={batchForm.quantity}
               onChange={(e) => setBatchForm({ ...batchForm, quantity: Number(e.target.value) })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg w-full"
             />
+            </div>
+            <div>
+              <label htmlFor="batch-expiry-date" className="block text-xs font-semibold text-slate-700 mb-1">Batch Expiry Date</label>
             <input
+              id="batch-expiry-date"
               type="date"
               required
               aria-label="Batch Expiry Date"
               value={batchForm.expiry_date}
               onChange={(e) => setBatchForm({ ...batchForm, expiry_date: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg w-full"
             />
+            </div>
+            <div>
+              <label htmlFor="batch-storage" className="block text-xs font-semibold text-slate-700 mb-1">Storage Requirements</label>
             <input
+              id="batch-storage"
               required
               aria-label="Storage Requirements"
               placeholder="Storage Requirements"
               value={batchForm.storage_requirements}
               onChange={(e) => setBatchForm({ ...batchForm, storage_requirements: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
+              className="px-3 py-2 text-sm border border-slate-500 rounded-lg w-full"
             />
+            </div>
             <div className="flex gap-2">
               <Button type="submit">Save Batch</Button>
               <Button type="button" variant="outline" onClick={() => setShowAddBatch(false)}>
@@ -229,6 +249,9 @@ export const ExpiryPage: React.FC = () => {
       )}
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {expiryQuery.isError && !error && !queryErrorDismissed && (
+        <ErrorBanner message={getErrorMessage(expiryQuery.error)} onDismiss={() => setQueryErrorDismissed(true)} />
+      )}
       {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
 
       {overview && (

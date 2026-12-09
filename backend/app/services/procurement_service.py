@@ -16,7 +16,7 @@ from app.models import (
     Recommendation,
     Transfer,
 )
-from app.services._common import get_average_lead_time, get_usable_stock_map
+from app.services._common import get_average_lead_time, get_usable_stock_map, history_demand_map, predictions_are_stale
 from app.services.predictions_service import run_predictions
 
 
@@ -29,7 +29,7 @@ def analyze_procurement(
     ref_date = date.today()
     lead_time = get_average_lead_time(db)
 
-    if db.query(Prediction).count() == 0:
+    if predictions_are_stale(db, facility_id=facility_id, medicine_id=medicine_id):
         run_predictions(db, facility_id=facility_id, medicine_id=medicine_id)
 
     inv_q = (
@@ -66,7 +66,10 @@ def analyze_procurement(
     ).filter(Transfer.status.in_(["proposed", "approved", "in_transit"]))
     rec_q = db.query(Recommendation).filter(
         Recommendation.recommendation_type == "procurement",
-        Recommendation.status == "pending",
+        Recommendation.status.in_(["pending", "approved"]),
+    )
+    open_po_q = db.query(PurchaseOrder.facility_id, PurchaseOrder.medicine_id).filter(
+        PurchaseOrder.status.in_(["pending", "confirmed", "ordered", "in_transit"])
     )
 
     if facility_id is not None:
@@ -74,11 +77,13 @@ def analyze_procurement(
         po_q = po_q.filter(PurchaseOrder.facility_id == facility_id)
         tr_q = tr_q.filter(Transfer.destination_facility_id == facility_id)
         rec_q = rec_q.filter(Recommendation.facility_id == facility_id)
+        open_po_q = open_po_q.filter(PurchaseOrder.facility_id == facility_id)
     if medicine_id is not None:
         pred_q = pred_q.filter(Prediction.medicine_id == medicine_id)
         po_q = po_q.filter(PurchaseOrder.medicine_id == medicine_id)
         tr_q = tr_q.filter(Transfer.medicine_id == medicine_id)
         rec_q = rec_q.filter(Recommendation.medicine_id == medicine_id)
+        open_po_q = open_po_q.filter(PurchaseOrder.medicine_id == medicine_id)
 
     pred_map = {(p.facility_id, p.medicine_id): p for p in pred_q.all()}
     po_map = {
@@ -89,14 +94,27 @@ def analyze_procurement(
         (fid, mid): int(qty or 0)
         for fid, mid, qty in tr_q.group_by(Transfer.destination_facility_id, Transfer.medicine_id).all()
     }
-    existing_map = {(r.facility_id, r.medicine_id): r for r in rec_q.all()}
+    existing_map: dict[tuple[int, int], Recommendation] = {}
+    for r in rec_q.order_by(Recommendation.id.desc()).all():
+        # Newest first: an approved rec wins over an older pending one.
+        existing_map.setdefault((r.facility_id, r.medicine_id), r)
+    open_po_keys = {(fid, mid) for fid, mid in open_po_q.all()}
+    history_demand = history_demand_map(db, ref_date)
 
     results: List[Recommendation] = []
     for inv in inventories:
         key = (inv.facility_id, inv.medicine_id)
         usable = usable_map.get(inv.id, 0)
         pred = pred_map.get(key)
-        daily_demand = pred.predicted_daily_demand if pred else 2.0
+        if pred is not None:
+            daily_demand = pred.predicted_daily_demand
+            demand_source = "prediction"
+        elif key in history_demand:
+            daily_demand = history_demand[key]
+            demand_source = "consumption_history"
+        else:
+            daily_demand = 0.0
+            demand_source = "default_fallback"
         stockout_date = pred.predicted_stockout_date if pred else None
 
         incoming_qty = po_map.get(key, 0)
@@ -115,14 +133,21 @@ def analyze_procurement(
             predicted_stockout_date=stockout_date,
         )
 
-        # Prevent duplicate pending procurement recommendations
+        # Deduplicate: never create a new pending recommendation when one is
+        # already pending/approved for this pair, or an open PO exists.
         existing = existing_map.get(key)
+        has_open_po = key in open_po_keys
+        explanation = f"{plan.explanation} [demand_source: {demand_source}]"
 
         if plan.recommended_quantity > 0:
+            if existing is not None and existing.status == "approved":
+                continue
+            if has_open_po:
+                continue
             if existing:
                 existing.recommended_quantity = plan.recommended_quantity
                 existing.priority = plan.urgency
-                existing.explanation = plan.explanation
+                existing.explanation = explanation
                 existing.estimated_cost = plan.estimated_cost
                 existing.required_by_date = plan.required_by_date
                 results.append(existing)
@@ -133,14 +158,14 @@ def analyze_procurement(
                     recommendation_type="procurement",
                     recommended_quantity=plan.recommended_quantity,
                     priority=plan.urgency,
-                    explanation=plan.explanation,
+                    explanation=explanation,
                     status="pending",
                     estimated_cost=plan.estimated_cost,
                     required_by_date=plan.required_by_date,
                 )
                 db.add(rec)
                 results.append(rec)
-        elif existing:
+        elif existing is not None and existing.status == "pending" and not has_open_po:
             db.delete(existing)
 
     db.flush()

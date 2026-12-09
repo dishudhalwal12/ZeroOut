@@ -19,7 +19,7 @@ from app.models import (
     Recommendation,
 )
 from app.schemas import RedistributionAnalyzeRequest, RedistributionProposalOut
-from app.services._common import get_usable_stock_map
+from app.services._common import get_usable_stock_map, history_demand_map, predictions_are_stale
 from app.services.predictions_service import run_predictions
 
 
@@ -28,8 +28,8 @@ def analyze_redistribution(
     req: RedistributionAnalyzeRequest,
 ) -> List[RedistributionProposalOut]:
     ref_date = date.today()
-    # Ensure predictions exist
-    if db.query(Prediction).count() == 0:
+    # Refresh predictions when missing or stale vs latest stock mutations.
+    if predictions_are_stale(db, medicine_id=req.medicine_id):
         run_predictions(db, medicine_id=req.medicine_id)
 
     med_query = db.query(Medicine).filter(Medicine.is_active.is_(True))
@@ -64,6 +64,8 @@ def analyze_redistribution(
     pred_map: Dict[Tuple[int, int], Prediction] = {
         (p.facility_id, p.medicine_id): p for p in pred_q.all()
     }
+    history_demand = history_demand_map(db, ref_date)
+    demand_source_by_receiver: Dict[Tuple[int, int], str] = {}
 
     inv_ids = [inv.id for inv in all_inventories]
     batches_by_inv: Dict[int, List[MedicineBatch]] = {}
@@ -95,11 +97,19 @@ def analyze_redistribution(
         for inv in inventories:
             usable = usable_map.get(inv.id, 0)
             pred = pred_map.get((inv.facility_id, med.id))
-            daily_demand = pred.predicted_daily_demand if pred else 2.0
+            if pred is not None:
+                daily_demand = pred.predicted_daily_demand
+                demand_source_by_receiver[(inv.facility_id, med.id)] = "prediction"
+            elif (inv.facility_id, med.id) in history_demand:
+                daily_demand = history_demand[(inv.facility_id, med.id)]
+                demand_source_by_receiver[(inv.facility_id, med.id)] = "consumption_history"
+            else:
+                daily_demand = 0.0
+                demand_source_by_receiver[(inv.facility_id, med.id)] = "default_fallback"
             risk = pred.risk_level if pred else "Medium"
 
             # Receiver if Critical/High or DOS < planning_days
-            dos = (usable / daily_demand) if daily_demand > 0 else 999.0
+            dos = (usable / daily_demand) if daily_demand > 0 else float("inf")
             if risk in ("Critical", "High") or dos < req.planning_days:
                 target_stock = int(round(daily_demand * req.planning_days)) + med.minimum_safety_stock
                 req_qty = max(0, target_stock - usable)
@@ -191,6 +201,9 @@ def analyze_redistribution(
                     reason=p.reason,
                     priority=p.priority,
                     status="pending",
+                    demand_source=demand_source_by_receiver.get(
+                        (p.destination_facility_id, med.id), "prediction"
+                    ),
                 )
             )
 

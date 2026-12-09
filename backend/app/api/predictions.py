@@ -1,9 +1,9 @@
 import json
 from datetime import date
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 
 from app.core.permissions import get_current_user, verify_facility_access
@@ -103,7 +103,7 @@ def trigger_predictions(
     sync: bool = Query(default=False),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> Response | List[PredictionOut]:
     """Run demand forecasting and stockout risk evaluation for the authorized scope.
 
     By default this dispatches asynchronously (202 Accepted with a job_id;
@@ -127,7 +127,7 @@ def trigger_predictions(
     def _runner(session: Session) -> List[Prediction]:
         return run_predictions(session, facility_id=fac_id, medicine_id=payload.medicine_id)
 
-    job_id = prediction_worker.submit(runner=_runner)
+    job_id = prediction_worker.submit(runner=_runner, facility_id=fac_id, medicine_id=payload.medicine_id)
     log_audit(
         db,
         current_user.id,
@@ -150,7 +150,7 @@ def list_predictions(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> List[PredictionOut]:
     """List persisted stockout predictions ordered by lowest days of stock."""
     facility_id = resolve_facility_scope(current_user, facility_id)
 
@@ -173,16 +173,20 @@ def prediction_warmup_status(
     job_id: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> Dict[str, Any]:
     """Return background prediction job status and persisted prediction count for the caller's scope."""
+    facility_id = resolve_facility_scope(current_user, None)
     status_info: dict[str, object] = dict(prediction_worker.get_status())
     if job_id:
         job = prediction_worker.get_job(job_id)
+        if job is not None and facility_id is not None and job["facility_id"] != facility_id:
+            # A facility-scoped caller may not inspect another facility's
+            # (or a network-wide) job.
+            raise HTTPException(status_code=403, detail="Access denied for the requested job")
         status_info["job"] = job
         if job is not None:
             status_info["job_id"] = job["job_id"]
             status_info["status"] = job["status"]
-    facility_id = resolve_facility_scope(current_user, None)
     pred_q = db.query(Prediction)
     if facility_id is not None:
         pred_q = pred_q.filter(Prediction.facility_id == facility_id)
@@ -199,7 +203,7 @@ def get_prediction(
     prediction_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> PredictionOut:
     p = db.query(Prediction).filter(Prediction.id == prediction_id).first()
     if not p:
         raise HTTPException(status_code=404, detail="Prediction not found")
@@ -212,7 +216,7 @@ def compare_prediction_models(
     prediction_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> Dict[str, Any]:
     p = db.query(Prediction).filter(Prediction.id == prediction_id).first()
     if not p:
         raise HTTPException(status_code=404, detail="Prediction not found")

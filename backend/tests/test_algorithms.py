@@ -23,7 +23,7 @@ def test_stockout_normal_and_zero_cases():
     assert res.predicted_stockout_date == ref + timedelta(days=3)
     assert res.reorder_point == 24.0
 
-    # Zero consumption -> 999 days, Low risk, no stockout date
+    # Zero consumption -> DOS None (unbounded), Low risk, no stockout date
     zero_demand = evaluate_stockout(
         usable_stock=50,
         average_daily_demand=0.0,
@@ -31,7 +31,7 @@ def test_stockout_normal_and_zero_cases():
         safety_stock=10,
         ref_date=ref,
     )
-    assert zero_demand.days_of_stock == 999.0
+    assert zero_demand.days_of_stock is None
     assert zero_demand.risk_level == "Low"
     assert zero_demand.predicted_stockout_date is None
 

@@ -21,7 +21,7 @@ SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
 
 def login(client, credentials):
     email, password = credentials
-    response = client.post("/api/auth/login", json={"email": email, "password": password})
+    response = client.post("/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"})
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
@@ -166,7 +166,7 @@ def test_login_rate_limit_returns_429(client: TestClient, rate_limiter_enabled):
             client.post(
                 "/api/auth/login",
                 json={"email": "nobody@zeroout.ai", "password": "wrong-password"},
-            ).status_code
+            headers={"X-Token-Response": "bearer"}).status_code
         )
     assert 429 in statuses
     assert statuses.count(401) == 15

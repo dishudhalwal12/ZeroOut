@@ -1,6 +1,8 @@
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
+from typing import Dict, Optional
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -62,12 +64,12 @@ def validate_production_secret(cfg: Settings) -> None:
     explicit test-only secret via the environment in conftest.py).
     """
     secret = cfg.SECRET_KEY or ""
+    if len(secret) < 32:
+        raise RuntimeError(
+            "SECRET_KEY environment variable is required in all environments (>= 32 characters); "
+            "set a random secret (the test suite sets an explicit test-only value)."
+        )
     if cfg.ENVIRONMENT != "production":
-        if not secret:
-            raise RuntimeError(
-                "SECRET_KEY environment variable is required; set a random secret "
-                "of at least 32 characters (the test suite sets a test-only value)."
-            )
         return
     normalized = secret.lower().replace("_", "-")
     weak = (
@@ -84,7 +86,7 @@ def validate_production_secret(cfg: Settings) -> None:
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     # Production schema comes exclusively from Alembic (never create_all);
     # local dev/test may create tables when Alembic was not run manually.
     # Demo seeding runs only outside production (or ALLOW_DEMO_SEED=true);
@@ -110,6 +112,9 @@ async def lifespan(_app: FastAPI):
         # Fail startup cleanly (e.g. production bootstrap without ADMIN_*).
         raise
     except Exception:
+        if settings.ENVIRONMENT == "production":
+            # Fail fast in production: never swallow DB/init failures.
+            raise
         logger.exception("Error during application startup initialization")
 
     if needs_warmup:
@@ -140,7 +145,7 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # ty
 
 
 @app.exception_handler(IntegrityError)
-async def integrity_error_handler(_request: Request, exc: IntegrityError):
+async def integrity_error_handler(_request: Request, exc: IntegrityError) -> JSONResponse:
     """Map FK/constraint violations to a clean 422 instead of an opaque 500."""
     logger.warning("Integrity constraint violation: %s", exc.orig if hasattr(exc, "orig") else exc)
     return JSONResponse(
@@ -188,8 +193,8 @@ for router_module in [
 app.openapi()
 
 
-@app.get("/health")
-def health_check(db: Session = Depends(get_db)):
+@app.get("/health", response_model=None)
+def health_check(db: Session = Depends(get_db)) -> Dict[str, str] | JSONResponse:
     try:
         db.execute(text("SELECT 1"))
         return {"status": "healthy", "database": "connected", "app": settings.APP_NAME}
@@ -219,7 +224,7 @@ _DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
 
 
 @app.middleware("http")
-async def add_security_headers(request: Request, call_next):
+async def add_security_headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
@@ -251,7 +256,7 @@ if _HAS_FRONTEND and (FRONTEND_DIST / "assets").exists():
 
 
 @app.middleware("http")
-async def add_cache_headers(request: Request, call_next):
+async def add_cache_headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     response = await call_next(request)
     if request.url.path.startswith("/assets/"):
         # Hashed JS/CSS chunks are content-addressed: cache forever.
@@ -266,7 +271,7 @@ async def add_cache_headers(request: Request, call_next):
 
 
 @app.get("/favicon.ico", include_in_schema=False)
-async def favicon():
+async def favicon() -> Response:
     for name in ("favicon.ico", "favicon.svg"):
         icon_path = FRONTEND_DIST / name
         if icon_path.exists() and icon_path.is_file():
@@ -275,7 +280,7 @@ async def favicon():
 
 
 @app.get("/", include_in_schema=False)
-async def serve_root():
+async def serve_root() -> Response:
     if _HAS_FRONTEND:
         return FileResponse(str(FRONTEND_DIST / "index.html"))
     return JSONResponse(
@@ -290,7 +295,7 @@ async def serve_root():
     )
 
 
-def resolve_static_candidate(full_path: str):
+def resolve_static_candidate(full_path: str) -> Optional[Path]:
     """Return a resolved file inside the built frontend, or None.
 
     Guards the SPA catch-all against path traversal (CWE-22): any path that
@@ -304,7 +309,7 @@ def resolve_static_candidate(full_path: str):
 
 
 @app.get("/{full_path:path}", include_in_schema=False)
-async def serve_spa(request: Request, full_path: str):
+async def serve_spa(request: Request, full_path: str) -> Response:
     if full_path.startswith("api/") or full_path in ("health", "docs", "openapi.json", "redoc"):
         return JSONResponse(status_code=404, content={"detail": "Not found"})
     if not _HAS_FRONTEND:

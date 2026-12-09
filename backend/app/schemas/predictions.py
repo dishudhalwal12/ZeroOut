@@ -27,7 +27,7 @@ class PredictionOut(BaseModel):
     predicted_daily_demand: float
     demand_low: Optional[float] = None
     demand_high: Optional[float] = None
-    days_of_stock: float
+    days_of_stock: Optional[float] = None
     dos_low: Optional[float] = None
     dos_high: Optional[float] = None
     predicted_stockout_date: Optional[date] = None

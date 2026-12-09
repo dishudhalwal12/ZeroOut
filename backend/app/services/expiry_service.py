@@ -42,12 +42,14 @@ class ExpiryOverviewPayload(TypedDict):
     at_risk_batches: List[ExpiryBatchData]
 
 
-# Backwards-compatible name (the old TTL no longer applies; entries are
-# invalidated by data-version bumps instead of wall-clock expiry).
-EXPIRY_CACHE_TTL_SECONDS = 0.0
-
 _data_version = 0
 _data_version_lock = threading.Lock()
+_cache_lock = threading.Lock()
+
+# Explicit documented loading bound for the overview projection: the seeded
+# network has 460 batches; 10,000 batches is far beyond any single-network
+# deployment while keeping the eager load finite.
+MAX_EXPIRY_BATCHES = 10_000
 
 # Keyed by (facility_scope, data_version). Consumers must treat payloads
 # as immutable.
@@ -68,15 +70,15 @@ def bump_data_version() -> int:
 
 def invalidate_expiry_cache() -> None:
     """Drop cached expiry projections after any batch/inventory mutation."""
-    version = bump_data_version()
-    for key in [k for k in _expiry_overview_cache if k[1] != version]:
-        del _expiry_overview_cache[key]
-    _expiry_overview_cache.clear()
+    bump_data_version()
+    with _cache_lock:
+        _expiry_overview_cache.clear()
 
 
 def get_expiry_overview(db: Session, facility_id: Optional[int] = None) -> ExpiryOverviewPayload:
-    version = get_data_version()
-    cached = _expiry_overview_cache.get((facility_id, version))
+    version_before = get_data_version()
+    with _cache_lock:
+        cached = _expiry_overview_cache.get((facility_id, version_before))
     if cached is not None:
         return cached
 
@@ -94,7 +96,7 @@ def get_expiry_overview(db: Session, facility_id: Optional[int] = None) -> Expir
     if facility_id is not None:
         query = query.filter(Inventory.facility_id == facility_id)
 
-    batches = query.all()
+    batches = query.limit(MAX_EXPIRY_BATCHES).all()
     counts = {"Expired": 0, "Critical": 0, "Approaching Expiry": 0, "Safe": 0}
     units = {"Expired": 0, "Critical": 0, "Approaching Expiry": 0, "Safe": 0}
     at_risk_items: List[ExpiryBatchData] = []
@@ -103,7 +105,7 @@ def get_expiry_overview(db: Session, facility_id: Optional[int] = None) -> Expir
     if facility_id is not None:
         pred_q = pred_q.filter(Prediction.facility_id == facility_id)
     demand_map: Dict[Tuple[int, int], float] = {
-        (fid, mid): demand for fid, mid, demand in pred_q.all()
+        (fid, mid): demand for fid, mid, demand in pred_q.limit(MAX_EXPIRY_BATCHES).all()
     }
 
     # Group by inventory for FEFO analysis
@@ -160,7 +162,10 @@ def get_expiry_overview(db: Session, facility_id: Optional[int] = None) -> Expir
         "total_batches": len(batches),
         "at_risk_batches": at_risk_items,
     }
-    # Re-read the version: a mutation during computation must not let this
-    # payload be served under the new version.
-    _expiry_overview_cache[(facility_id, get_data_version())] = payload
+    # Store only if no mutation bumped the version mid-computation; a
+    # changed version means this payload may be stale, so return it
+    # uncached and let the next caller recompute under the new version.
+    with _cache_lock:
+        if get_data_version() == version_before:
+            _expiry_overview_cache[(facility_id, version_before)] = payload
     return payload

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -27,6 +27,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api, getErrorMessage } from '../services/api';
+import { useQueryResource } from '../hooks/useQueryResource';
 import {
   AccessibleChart,
   Badge,
@@ -77,57 +78,51 @@ const RISK_COLORS: Record<string, string> = {
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const [facilities, setFacilities] = useState<{ id: number; facility_name: string }[]>([]);
   const [selectedFacility, setSelectedFacility] = useState<string>('');
   const [daysFilter, setDaysFilter] = useState<number>(30);
-
-  const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [riskDist, setRiskDist] = useState<{ risk_level: string; count: number }[]>([]);
-  const [trends, setTrends] = useState<{ date: string; quantity_consumed: number }[]>([]);
-  const [facComp, setFacComp] = useState<{ facility_code: string; total_units: number }[]>([]);
-  const [activity, setActivity] = useState<{
-    recent_alerts: RecentAlert[];
-    recent_audit_logs: RecentAuditLog[];
-  }>({
-    recent_alerts: [],
-    recent_audit_logs: [],
-  });
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
+  const dashboardQuery = useQueryResource(
+    ['dashboard', selectedFacility, daysFilter],
+    async (signal) => {
       const facParam = selectedFacility ? `?facility_id=${selectedFacility}` : '';
       const trendParam = selectedFacility
         ? `?days=${daysFilter}&facility_id=${selectedFacility}`
         : `?days=${daysFilter}`;
 
       const [sumRes, riskRes, trendRes, compRes, actRes, facRes] = await Promise.all([
-        api.get(`/api/dashboard/summary${facParam}`),
-        api.get(`/api/dashboard/risk-distribution${facParam}`),
-        api.get(`/api/dashboard/consumption-trends${trendParam}`),
-        api.get('/api/dashboard/facility-comparison'),
-        api.get('/api/dashboard/activity'),
-        api.get('/api/facilities'),
+        api.get(`/api/dashboard/summary${facParam}`, { signal }),
+        api.get(`/api/dashboard/risk-distribution${facParam}`, { signal }),
+        api.get(`/api/dashboard/consumption-trends${trendParam}`, { signal }),
+        api.get('/api/dashboard/facility-comparison', { signal }),
+        api.get('/api/dashboard/activity', { signal }),
+        api.get('/api/facilities', { signal }),
       ]);
-      setSummary(sumRes.data);
-      setRiskDist(riskRes.data);
-      setTrends(trendRes.data);
-      setFacComp(compRes.data);
-      setActivity(actRes.data);
-      setFacilities(facRes.data);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedFacility, daysFilter]);
+      return {
+        summary: sumRes.data as DashboardSummary,
+        riskDist: riskRes.data as { risk_level: string; count: number }[],
+        trends: trendRes.data as { date: string; quantity_consumed: number }[],
+        facComp: compRes.data as { facility_code: string; total_units: number }[],
+        activity: actRes.data as { recent_alerts: RecentAlert[]; recent_audit_logs: RecentAuditLog[] },
+        facilities: facRes.data as { id: number; facility_name: string }[],
+      };
+    },
+  );
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  const summary = dashboardQuery.data?.summary ?? null;
+  const riskDist = dashboardQuery.data?.riskDist ?? [];
+  const trends = dashboardQuery.data?.trends ?? [];
+  const facComp = dashboardQuery.data?.facComp ?? [];
+  const activity = dashboardQuery.data?.activity ?? { recent_alerts: [], recent_audit_logs: [] };
+  const facilities = dashboardQuery.data?.facilities ?? [];
+  const loading = dashboardQuery.isLoading;
+
+  const loadData = () => {
+    setError(null);
+    setQueryErrorDismissed(false);
+    void dashboardQuery.invalidate();
+  };
 
   if (loading && !summary) return <LoadingSpinner label="Loading Central Command Dashboard..." />;
 
@@ -179,6 +174,12 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+      {dashboardQuery.isError && !error && !queryErrorDismissed && (
+        <ErrorBanner
+          message={getErrorMessage(dashboardQuery.error)}
+          onDismiss={() => setQueryErrorDismissed(true)}
+        />
+      )}
 
       {summary?.predictions_warmup_status === 'running' && (
         <Card className="p-3.5 bg-accent-50 border-accent-200 text-accent-900 text-xs flex items-center justify-between">
