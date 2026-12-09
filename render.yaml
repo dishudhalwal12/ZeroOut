@@ -1,6 +1,21 @@
-# Render Blueprint TEMPLATE for ZeroOut.
+# Render Blueprint TEMPLATE for ZeroOut — DEMO deployment.
 # This file is a deployable template only — no live URL is claimed unless
 # separately verified with an HTTP 200 response after deployment.
+#
+# First-deploy checklist (Blueprint setup screen):
+#   1. Accept the service/database names (or adjust the hostname below).
+#   2. TRUSTED_HOSTS is the ONLY value you must type: enter the EXACT
+#      hostname Render shows in the setup screen (no scheme), e.g.
+#      zeroout.onrender.com (or the suffixed variant Render assigns).
+#      The /health check fails with 400 until this matches exactly.
+#   3. Everything else is preset: SECRET_KEY is generated, DATABASE_URL is
+#      wired from the free PostgreSQL database, and ALLOW_DEMO_SEED=true
+#      seeds the simulated demo network (incl. demo logins) on first boot.
+# Optional later (dashboard env vars): GEMINI_API_KEY (deterministic
+# fallback works without it), RATE_LIMIT_STORAGE_URI (default memory://).
+# Lock-down path for a non-demo production deploy: set ALLOW_DEMO_SEED=false
+# and add ADMIN_EMAIL / ADMIN_PASSWORD (min 12 chars) to bootstrap the
+# initial administrator instead of demo accounts.
 services:
   - type: web
     name: zeroout
@@ -23,29 +38,24 @@ services:
         fromDatabase:
           name: zeroout-db
           property: connectionString
-      # Demo seeding stays OFF in production; set ADMIN_* to bootstrap the
-      # initial administrator (password min 12 chars, prompted at deploy).
+      # Demo deployment: seed the simulated network + demo accounts on first
+      # boot so judges can log in immediately. For a locked-down production
+      # deploy set this to "false" and add ADMIN_EMAIL / ADMIN_PASSWORD
+      # (min 12 chars) instead — startup then refuses to boot with zero
+      # users and no bootstrap admin, by design.
       - key: ALLOW_DEMO_SEED
-        value: "false"
-      - key: ADMIN_EMAIL
-        sync: false
-      - key: ADMIN_PASSWORD
-        sync: false
-      # Set to the deployed frontend origin after first deploy, e.g.
-      # https://YOUR-SERVICE.example.com (placeholder, not a live URL).
+        value: "true"
+      # Same-origin demo (the SPA is served by this service), so CORS is not
+      # load-bearing; adjust to https://<your-hostname> if Render assigned a
+      # suffixed hostname instead of zeroout.onrender.com.
       - key: CORS_ORIGINS
-        sync: false
-      # Hosts accepted by TrustedHostMiddleware in production. Set this to
-      # the exact deployed hostname(s) only (comma-separated, no scheme),
-      # in the Render hostname format, e.g.:
+        value: https://zeroout.onrender.com
+      # REQUIRED (prompted at deploy): the exact deployed hostname(s) only,
+      # comma-separated, no scheme, no wildcards, in Render hostname format:
       #   TRUSTED_HOSTS=zeroout.onrender.com
-      # (replace zeroout.onrender.com with your actual Render service host;
-      # never use a wildcard such as *.onrender.com).
+      # Use the exact host shown in the Blueprint setup screen. Requests
+      # with any other Host header (including the /health check) get 400.
       - key: TRUSTED_HOSTS
-        sync: false
-      - key: RATE_LIMIT_STORAGE_URI
-        sync: false
-      - key: GEMINI_API_KEY
         sync: false
 
 databases:

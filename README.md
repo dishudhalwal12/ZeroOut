@@ -379,7 +379,12 @@ API documentation is at `http://localhost:8000/docs`.
 `TRUSTED_HOSTS` to the exact deployed hostname in Render hostname format
 (e.g. `TRUSTED_HOSTS=zeroout.onrender.com` — comma-separated, no scheme, no
 wildcards). Requests with an untrusted `Host` header are rejected with 400 by
-`TrustedHostMiddleware`. Demo seeding stays off unless `ALLOW_DEMO_SEED=true`.
+`TrustedHostMiddleware`. Demo seeding stays off unless `ALLOW_DEMO_SEED=true`;
+the shipped `render.yaml` is a **demo** Blueprint preset (`ALLOW_DEMO_SEED=true`,
+free web + free PostgreSQL, generated `SECRET_KEY`) whose only prompted value is
+`TRUSTED_HOSTS` — type the exact hostname shown in the Blueprint setup screen
+and judges can log in with the demo accounts on first boot. For a locked-down
+deploy set `ALLOW_DEMO_SEED=false` and add `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 
 ### 9.2 Demo credentials (simulated network)
 
