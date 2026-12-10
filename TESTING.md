@@ -9,7 +9,7 @@ repository, at the commit being evaluated.
 
 | Suite | Command | Result | Coverage |
 |---|---|---|---|
-| Backend (pytest) | `cd backend && PYTHONDONTWRITEBYTECODE=1 pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml` | **278 passed, 0 failed, 2 skipped** (67.19 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **95.79 %** statements (`coverage.xml`: 4,276 lines covered / 4,464 valid, line-rate 0.9579, 188 missed) / **84.91 %** branches (`coverage.xml`: 934 branches covered / 1,100 valid, branch-rate 0.8491); combined 94 % |
+| Backend (pytest) | `cd backend && PYTHONDONTWRITEBYTECODE=1 pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml` | **279 passed, 0 failed, 2 skipped** (66.77 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **95.79 %** statements (`coverage.xml`: 4,278 lines covered / 4,466 valid, line-rate 0.9579, 188 missed) / **84.91 %** branches (`coverage.xml`: 934 branches covered / 1,100 valid, branch-rate 0.8491); combined 94 % |
 | Frontend (vitest) | `cd frontend && npm run test:coverage` | **123 passed, 0 failed** (10 files, zero stderr) | **98.67 %** statements / **90.82 %** branches / **78.42 %** funcs |
 | Backend lint | `cd backend && ruff check app tests` | **All checks passed** (0 errors) | — |
 | Backend type check | `cd backend && mypy app` | **Success: no issues found in 65 source files** (strict: `disallow_untyped_defs`, `check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `warn_unused_ignores`; config in `backend/pyproject.toml`) | — |
@@ -19,9 +19,9 @@ repository, at the commit being evaluated.
 | Playwright E2E | `npx playwright test` (repo root) | **2 passed** (Chromium, local run: full workflow with API-verified stock increases + real-browser axe audit incl. color-contrast) | — |
 | PostgreSQL CI job | `alembic upgrade head` + `alembic check` + `pytest tests/test_postgres_integration.py` (CI service `postgres:16-alpine`) | **2 passed** against local PostgreSQL 16 (Docker) with `TEST_DATABASE_URL` (schema/rollback + concurrent-transfer lock); locally skipped without the env var (2 skipped above) | — |
 | Dependencies audit | `npm audit --omit=dev` / `npm audit` | **Production: 0 vulnerabilities (exit 0). Full: 2 moderate (exit 1)** — the `vitest`/`@vitest/coverage-v8` version-range entries for GHSA-82fw-gwwq-j7x9; resolved `@vitest/mocker` (4.1.12), `tinypool` (2.2.0), `glob` (14.0.9) and `minimatch` (11.0.12) are patched via `package.json` overrides on the clean non-breaking vitest 3.2.7 line (vitest 4/5 changed v8 statement accounting to 82.25 % and introduced jsdom uncaught-error reporting, so 3.2.7 + overrides is retained) | — |
-| **Total automated tests** | | **404 passed locally** (278 backend + 126 frontend), plus 2 PostgreSQL-gated tests (passing with `TEST_DATABASE_URL`) and 2 Playwright E2E tests in their own harness | |
+| **Total automated tests** | | **405 passed locally** (279 backend + 126 frontend), plus 2 PostgreSQL-gated tests (passing with `TEST_DATABASE_URL`) and 2 Playwright E2E tests in their own harness | |
 
-## 2. Backend Suite (280 collected: 278 passed + 2 PostgreSQL-gated skips locally)
+## 2. Backend Suite (281 collected: 279 passed + 2 PostgreSQL-gated skips locally)
 
 | File | Tests | What it proves |
 |---|---|---|
@@ -47,7 +47,7 @@ repository, at the commit being evaluated.
 | `tests/test_auth_session_demo_gate.py` | 4 | Session probe (`GET /api/auth/session` always 200, `demo_enabled` flag, no `zeroout_session` cookie), server-gated `POST /api/auth/demo-login` (404 when demo seed off; httpOnly cookies, no password in flight when on), and the `must_change_password` gate end-to-end (403 `Password change required` on `/api/dashboard/summary` until `POST /api/auth/change-password`, then 200) |
 | `tests/test_procurement_scoring.py` | 9 | Multi-criteria supplier scoring (default weights pick the balanced supplier; lead-only/price-only/reliability-only weight flips; MOQ fit; zero-weight rejection; transparent rationale) and OR-Tools sensitivity (prohibitive transport weight ships near-donor only; prohibitive unmet-demand weight fulfills from both donors) |
 
-### Coverage by module (backend, combined 94 % — authoritative `coverage.xml` root: 4,276/4,464 lines = 95.79 %, 934/1,100 branches = 84.91 %)
+### Coverage by module (backend, combined 94 % — authoritative `coverage.xml` root: 4,278/4,466 lines = 95.79 %, 934/1,100 branches = 84.91 %)
 
 Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `frontend/dist` present, as in a fresh clone), per-module combined `Cover`:
 
@@ -182,7 +182,7 @@ coverage: {
 - `backend/app/main.py` pre-builds the OpenAPI schema at import (`app.openapi()`), so every
   route dependant is constructed single-threaded at startup instead of lazily in request
   worker threads. The backend suite therefore records **0 warnings** on a fresh clone
-  without `frontend/dist` (all 278 backend tests pass with no `warnings summary`; the 2 PostgreSQL-gated tests report as skipped without `TEST_DATABASE_URL` and pass against local PostgreSQL 16).
+  without `frontend/dist` (all 279 backend tests pass with no `warnings summary`; the 2 PostgreSQL-gated tests report as skipped without `TEST_DATABASE_URL` and pass against local PostgreSQL 16).
 
 ## 6. Continuous Integration
 

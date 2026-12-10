@@ -106,3 +106,39 @@ def test_must_change_password_gate_end_to_end(client, auth):
     ok = client.get("/api/dashboard/summary", headers=headers)
     assert ok.status_code == 200, ok.text
     assert gated_id
+
+
+def test_seed_reconciles_legacy_sandbox_must_change_flag():
+    """DBs seeded by older builds (sandbox users with the flag set) are
+    reconciled to False on the next seed_database pass; fresh seeds too."""
+    import os
+    import tempfile
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app.database.base import Base
+    from app.utils.seed import seed_database
+
+    fd, path = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+    try:
+        Base.metadata.create_all(bind=engine)
+        SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+        db = SessionLocal()
+        try:
+            seed_database(db, force_reset=False)
+            sandbox = db.query(User).filter(User.email == "network@zeroout.ai").first()
+            assert sandbox is not None and sandbox.must_change_password is False
+            # Simulate a legacy row, then re-run the idempotent seed pass.
+            sandbox.must_change_password = True
+            db.commit()
+            seed_database(db, force_reset=False)
+            db.refresh(sandbox)
+            assert sandbox.must_change_password is False
+        finally:
+            db.close()
+    finally:
+        engine.dispose()
+        os.remove(path)

@@ -44,6 +44,18 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, "int | st
     Uses a fixed random seed (42) for reproducible hackathon demonstrations.
     """
     if not force_reset and db.query(Facility).count() > 0:
+        # Idempotent sandbox reconciliation: demo users seeded by older
+        # builds may carry must_change_password=True; sandbox roles must
+        # stay freely explorable via server-gated demo-login. Real
+        # accounts (API-created/bootstrap) are not demo emails and are
+        # never touched by this.
+        db.query(User).filter(
+            User.email.in_(
+                ["sysadmin@zeroout.ai", "network@zeroout.ai", "manager.a@zeroout.ai", "procurement@zeroout.ai"]
+            ),
+            User.must_change_password.is_(True),
+        ).update({"must_change_password": False}, synchronize_session=False)
+        db.commit()
         return {"status": 0, "facilities": db.query(Facility).count()}
 
     if force_reset:
