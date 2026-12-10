@@ -54,7 +54,7 @@ def _match_entity(question_lower: str, candidates: List[str]) -> Optional[str]:
     matches = [c for c in candidates if c.lower() in question_lower]
     if not matches:
         return None
-    # Longest match wins so "Facility A - City General Hospital" beats "Facility A".
+    # Longest match wins so "Facility A - Apex Metro Medical Center" beats "Facility A".
     return max(matches, key=len)
 
 

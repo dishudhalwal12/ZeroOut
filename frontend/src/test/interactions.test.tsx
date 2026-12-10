@@ -44,10 +44,10 @@ async function renderPage(page: React.ReactElement) {
 
 const FACILITY_A = {
   id: 1,
-  facility_name: 'Facility A - City General Hospital',
+  facility_name: 'Facility A - Apex Metro Medical Center',
   facility_code: 'FAC-A',
   facility_type: 'Tertiary Hospital',
-  address: 'MG Road, Bengaluru',
+  address: 'Connaught Place, New Delhi',
   latitude: 12.97,
   longitude: 77.59,
   minimum_storage_capacity: 5000,
@@ -56,7 +56,7 @@ const FACILITY_A = {
 const FACILITY_B = {
   ...FACILITY_A,
   id: 2,
-  facility_name: 'Facility B - Metro Central Medical Hub',
+  facility_name: 'Facility B - Central Logistics Hub',
   facility_code: 'FAC-B',
 };
 
@@ -73,12 +73,12 @@ describe('FacilitiesPage interactions', () => {
 
     await renderPage(<FacilitiesPage />);
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Facility B - Metro Central Medical Hub' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Facility B - Central Logistics Hub' })).toBeInTheDocument()
     );
 
     fireEvent.change(screen.getByLabelText('Search facilities'), { target: { value: 'FAC-A' } });
     await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Facility B - Metro Central Medical Hub' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Facility B - Central Logistics Hub' })).not.toBeInTheDocument()
     );
 
     fireEvent.click(screen.getByRole('button', { name: /add facility/i }));
@@ -293,7 +293,7 @@ describe('ProcurementPage interactions', () => {
   const PO = {
     id: 3,
     facility_name: 'Facility A',
-    supplier_name: 'Bharat BioPharma',
+    supplier_name: 'MedCore National Supply',
     medicine_name: 'Medicine Y',
     quantity: 40,
     order_date: '2026-12-01',
@@ -311,7 +311,7 @@ describe('ProcurementPage interactions', () => {
       if (url.includes('/procurement/recommendations')) return mockApiResponse([PENDING_REC, APPROVED_REC]);
       if (url.includes('/purchase-orders')) return mockApiResponse([PO]);
       if (url.includes('/suppliers')) {
-        return mockApiResponse([{ id: 1, supplier_name: 'Bharat BioPharma', average_lead_time_days: 5 }]);
+        return mockApiResponse([{ id: 1, supplier_name: 'MedCore National Supply', average_lead_time_days: 5 }]);
       }
       return mockApiResponse([]);
     });

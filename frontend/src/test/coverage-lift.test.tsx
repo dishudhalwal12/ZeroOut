@@ -28,7 +28,7 @@ function setSession() {
     'zeroout_user',
     JSON.stringify({
       id: 2,
-      full_name: 'Priya Nair',
+      full_name: 'Network Command Lead',
       email: 'network@zeroout.ai',
       role: 'Network Administrator',
       facility_id: null,
@@ -98,7 +98,7 @@ describe('LoginPage landmark and successful sign-in', () => {
         access_token: 'tok-lift',
         user: {
           id: 2,
-          full_name: 'Priya Nair',
+          full_name: 'Network Command Lead',
           email: 'network@zeroout.ai',
           role: 'Network Administrator',
           facility_id: null,
@@ -207,7 +207,7 @@ describe('SimulationPage overrides, reset and error branches', () => {
       recommended_procurement_qty: 20,
       redistribution_possible: true,
       suggested_transfer_qty: 4,
-      suggested_donor_facility: 'Facility B - Metro Central Medical Hub',
+      suggested_donor_facility: 'Facility B - Central Logistics Hub',
       expiring_within_30d_qty: 0,
     },
     simulated: {
@@ -341,7 +341,7 @@ describe('DashboardPage rich data, filters and failure branches', () => {
         };
       }
       if (url.includes('/api/facilities')) {
-        return { data: [{ id: 1, facility_name: 'Facility A - City General Hospital' }] };
+        return { data: [{ id: 1, facility_name: 'Facility A - Apex Metro Medical Center' }] };
       }
       return { data: [] };
     });
@@ -394,7 +394,7 @@ describe('DashboardLayout navigation interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: /close navigation overlay/i }));
     fireEvent.click(screen.getByRole('button', { name: /open navigation/i }));
     fireEvent.click(screen.getByRole('button', { name: /^close navigation$/i }));
-    fireEvent.click(screen.getByRole('link', { name: /stockout predictions/i }));
+    fireEvent.click(screen.getByRole('link', { name: /demand & stockout forecast/i }));
     fireEvent.click(screen.getByRole('button', { name: /sign out/i }));
 
     await waitFor(() => expect(window.localStorage.getItem('zeroout_user')).toBeNull());

@@ -38,7 +38,7 @@ function setSession() {
     'zeroout_user',
     JSON.stringify({
       id: 1,
-      full_name: 'Priya Nair',
+      full_name: 'Network Command Lead',
       email: 'network@zeroout.ai',
       role: 'Network Administrator',
       facility_id: null,

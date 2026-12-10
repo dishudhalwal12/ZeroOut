@@ -79,7 +79,7 @@ describe('ZeroOut Frontend', () => {
       'zeroout_user',
       JSON.stringify({
         id: 1,
-        full_name: 'Priya Nair',
+        full_name: 'Network Command Lead',
         email: 'network@zeroout.ai',
         role: 'Network Administrator',
         facility_id: null,
@@ -96,8 +96,8 @@ describe('ZeroOut Frontend', () => {
     );
 
     expect(screen.getByRole('button', { name: /go back/i })).toBeInTheDocument();
-    expect(screen.getByText('Central Dashboard')).toBeInTheDocument();
-    expect(screen.getByText('What-If Simulation')).toBeInTheDocument();
+    expect(screen.getByText('Overview')).toBeInTheDocument();
+    expect(screen.getByText('Scenario Lab')).toBeInTheDocument();
     window.localStorage.clear();
   });
 
@@ -188,7 +188,7 @@ describe('ZeroOut Frontend', () => {
       'zeroout_user',
       JSON.stringify({
         id: 1,
-        full_name: 'Priya Nair',
+        full_name: 'Network Command Lead',
         email: 'network@zeroout.ai',
         role: 'Network Administrator',
         facility_id: null,
@@ -221,7 +221,7 @@ describe('ZeroOut Frontend', () => {
         return { data: [] };
       }
       if (url.includes('/api/suppliers')) {
-        return { data: [{ id: 1, supplier_name: 'Bharat BioPharma', average_lead_time_days: 5 }] };
+        return { data: [{ id: 1, supplier_name: 'MedCore National Supply', average_lead_time_days: 5 }] };
       }
       return { data: [] };
     });

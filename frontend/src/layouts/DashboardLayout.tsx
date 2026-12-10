@@ -1,24 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Activity,
-  AlertTriangle,
   ArrowLeft,
-  ArrowLeftRight,
-  BarChart3,
-  Bot,
   Boxes,
-  Building2,
-  CalendarClock,
-  LayoutDashboard,
+  ClipboardList,
+  Compass,
+  FlaskConical,
+  GitCompareArrows,
+  Hospital,
+  Hourglass,
   LogOut,
   Menu,
-  Pill,
-  Settings,
-  ShoppingCart,
-  Sliders,
-  Truck,
-  Users,
+  PieChart,
+  Send,
+  ShieldAlert,
+  SlidersHorizontal,
+  Sparkles,
+  Tablets,
+  TrendingUp,
+  UserCog,
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -81,35 +81,40 @@ export const DashboardLayout: React.FC = () => {
 
   const navSections = [
     {
-      heading: 'Overview & AI',
+      heading: 'COMMAND',
       items: [
-        { to: '/', label: 'Central Dashboard', icon: LayoutDashboard },
-        { to: '/predictions', label: 'Stockout Predictions', icon: Activity },
-        { to: '/simulation', label: 'What-If Simulation', icon: Sliders },
-        { to: '/assistant', label: 'AI Decision Assistant', icon: Bot },
+        { to: '/', label: 'Overview', icon: Compass },
+        { to: '/alerts', label: 'Risk & Audit Feed', icon: ShieldAlert },
+        { to: '/assistant', label: 'Supply Copilot', icon: Sparkles },
       ],
     },
     {
-      heading: 'Supply Operations',
+      heading: 'INTELLIGENCE',
       items: [
-        { to: '/redistribution', label: 'Smart Redistribution', icon: ArrowLeftRight },
-        { to: '/transfers', label: 'Transfer Management', icon: Truck },
-        { to: '/procurement', label: 'Procurement Planning', icon: ShoppingCart },
-        { to: '/expiry', label: 'Batch & Expiry (FEFO)', icon: CalendarClock },
+        { to: '/predictions', label: 'Demand & Stockout Forecast', icon: TrendingUp },
+        { to: '/expiry', label: 'Expiry Radar (FEFO)', icon: Hourglass },
+        { to: '/simulation', label: 'Scenario Lab', icon: FlaskConical },
+        { to: '/reports', label: 'Executive Insights', icon: PieChart },
       ],
     },
     {
-      heading: 'Network & Admin',
+      heading: 'EXECUTION',
       items: [
-        { to: '/facilities', label: 'Facilities', icon: Building2 },
-        { to: '/medicines', label: 'Medicine Catalogue', icon: Pill },
-        { to: '/inventory', label: 'Inventory', icon: Boxes },
-        { to: '/reports', label: 'Analytics & Reports', icon: BarChart3 },
-        { to: '/alerts', label: 'Alerts & Audit', icon: AlertTriangle },
+        { to: '/redistribution', label: 'Surplus Matching', icon: GitCompareArrows },
+        { to: '/transfers', label: 'Dispatch & Transfers', icon: Send },
+        { to: '/procurement', label: 'Order Planning', icon: ClipboardList },
+      ],
+    },
+    {
+      heading: 'DIRECTORY & SYSTEM',
+      items: [
+        { to: '/inventory', label: 'Live Stock Ledger', icon: Boxes },
+        { to: '/facilities', label: 'Care Network', icon: Hospital },
+        { to: '/medicines', label: 'Essential Formulary', icon: Tablets },
         ...(user?.role === 'System Administrator'
-          ? [{ to: '/users', label: 'User Management', icon: Users }]
+          ? [{ to: '/users', label: 'Access Control', icon: UserCog }]
           : []),
-        { to: '/settings', label: 'Settings', icon: Settings },
+        { to: '/settings', label: 'Workspace Config', icon: SlidersHorizontal },
       ],
     },
   ];
@@ -198,7 +203,7 @@ export const DashboardLayout: React.FC = () => {
                 }
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <span>{item.label}</span>
               </NavLink>
             );
                 })}

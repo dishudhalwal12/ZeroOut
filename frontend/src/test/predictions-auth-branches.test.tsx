@@ -10,7 +10,7 @@ import { makeUser, mockApiResponse, setSessionUser } from './factories';
 const PRED = {
   id: 5,
   facility_id: 1,
-  facility_name: 'Facility A - City General Hospital',
+  facility_name: 'Facility A - Apex Metro Medical Center',
   medicine_id: 1,
   medicine_name: 'Medicine X',
   medicine_code: 'MED-X',

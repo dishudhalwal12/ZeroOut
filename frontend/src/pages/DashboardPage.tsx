@@ -13,12 +13,13 @@ import {
   ShoppingCart,
 } from 'lucide-react';
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
+  LabelList,
+  Line,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -194,106 +195,78 @@ export const DashboardPage: React.FC = () => {
 
       {summary && (
         <>
-          {/* KPI Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-            <StatCard
-              title="Connected Facilities"
-              value={summary.total_facilities}
-              subtitle={`${summary.facilities_with_surplus} with surplus stock`}
-              icon={<Building2 className="w-5 h-5" />}
-              accent="navy"
-            />
-            <StatCard
-              title="Monitored Medicines"
-              value={summary.total_medicines}
-              subtitle={`${summary.total_inventory_units.toLocaleString()} total units`}
-              icon={<Pill className="w-5 h-5" />}
-              accent="navy"
-            />
-            <StatCard
-              title="Critical / High Risk"
-              value={summary.critical_stockout_risks}
-              subtitle="Facility-medicine pairs at risk"
-              icon={<AlertTriangle className="w-5 h-5" />}
-              accent="red"
-            />
-            <StatCard
-              title="Expiry Watchlist"
-              value={summary.approaching_expiry_batches}
-              subtitle="Expired or expiring <=45d"
-              icon={<CalendarClock className="w-5 h-5" />}
-              accent="amber"
-            />
-            <StatCard
-              title="Shortages Preventable"
-              value={summary.estimated_shortages_preventable}
-              subtitle={`${summary.pending_redistribution_proposals} redistributions | ${summary.pending_procurement_recommendations} POs`}
-              icon={<ShieldCheck className="w-5 h-5" />}
-              accent="green"
-            />
+          {/* Network Pulse + KPI Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="relative overflow-hidden rounded-2xl border border-brand-900 bg-brand-900 p-5 text-white shadow-[0_1px_2px_rgba(9,9,11,0.2),0_16px_32px_-16px_rgba(9,9,11,0.35)] lg:col-span-5">
+              <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/5" />
+              <div className="relative flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-300">Critical / High Risk</p>
+                  <p className="mt-2 text-4xl font-bold tracking-tight tabular-nums text-white">{summary.critical_stockout_risks}</p>
+                  <p className="mt-1 text-xs text-slate-300">Facility-medicine pairs at risk</p>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-white/10 p-2.5 text-white">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+              </div>
+              <p className="relative mt-5 text-xs font-semibold uppercase tracking-[0.08em] text-slate-300">
+                Recommended Intelligence Workflows:
+              </p>
+              <div className="relative mt-2.5 flex flex-wrap gap-2">
+                <Button size="sm" className="border border-white/15" onClick={() => navigate('/predictions')}>
+                  <Activity className="w-3.5 h-3.5" />
+                  Run Stockout Predictions
+                </Button>
+                <Button size="sm" className="border border-white/15" onClick={() => navigate('/redistribution')}>
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                  Optimize Redistribution
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => navigate('/procurement')}>
+                  <ShoppingCart className="w-3.5 h-3.5" />
+                  Procurement Plan ({summary.pending_procurement_recommendations})
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => navigate('/simulation')}>
+                  <Boxes className="w-3.5 h-3.5" />
+                  What-If Simulator
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
+              <StatCard
+                title="Connected Facilities"
+                value={summary.total_facilities}
+                subtitle={`${summary.facilities_with_surplus} with surplus stock`}
+                icon={<Building2 className="w-5 h-5" />}
+                accent="navy"
+              />
+              <StatCard
+                title="Monitored Medicines"
+                value={summary.total_medicines}
+                subtitle={`${summary.total_inventory_units.toLocaleString()} total units`}
+                icon={<Pill className="w-5 h-5" />}
+                accent="navy"
+              />
+              <StatCard
+                title="Expiry Watchlist"
+                value={summary.approaching_expiry_batches}
+                subtitle="Expired or expiring <=45d"
+                icon={<CalendarClock className="w-5 h-5" />}
+                accent="amber"
+              />
+              <StatCard
+                title="Shortages Preventable"
+                value={summary.estimated_shortages_preventable}
+                subtitle={`${summary.pending_redistribution_proposals} redistributions | ${summary.pending_procurement_recommendations} POs`}
+                icon={<ShieldCheck className="w-5 h-5" />}
+                accent="green"
+              />
+            </div>
           </div>
 
-          {/* Quick Actions Bar */}
-          <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="text-sm font-medium text-brand-900">
-              Recommended Intelligence Workflows:
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => navigate('/predictions')}>
-                <Activity className="w-3.5 h-3.5" />
-                Run Stockout Predictions
-              </Button>
-              <Button size="sm" onClick={() => navigate('/redistribution')}>
-                <ArrowLeftRight className="w-3.5 h-3.5" />
-                Optimize Redistribution
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => navigate('/procurement')}>
-                <ShoppingCart className="w-3.5 h-3.5" />
-                Procurement Plan ({summary.pending_procurement_recommendations})
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => navigate('/simulation')}>
-                <Boxes className="w-3.5 h-3.5" />
-                What-If Simulator
-              </Button>
-            </div>
-          </Card>
-
-          {/* Charts Row 1 */}
+          {/* Risk Distribution & Consumption Trend */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <Card className="p-5 lg:col-span-8">
-              <h2 className="text-sm font-semibold text-slate-800 mb-4">
-                Network Consumption Trend ({daysFilter} Days)
-              </h2>
-              <AccessibleChart
-                label={`Network medicine consumption trend over the last ${daysFilter} days`}
-                heightClass="h-64"
-                summary={trends.map((t) => ({ label: t.date, value: t.quantity_consumed }))}
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={trends}>
-                    <defs>
-                      <linearGradient id="consumptionFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#18181b" stopOpacity={0.14} />
-                        <stop offset="100%" stopColor="#18181b" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e4e4e7" />
-                    <XAxis dataKey="date" tick={{ fontSize: 11 }} minTickGap={24} />
-                    <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Area
-                      type="monotone"
-                      dataKey="quantity_consumed"
-                      stroke="#18181b"
-                      fill="url(#consumptionFill)"
-                      name="Units Consumed"
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </AccessibleChart>
-            </Card>
-
-            <Card className="p-5 lg:col-span-4">
+            <Card className="p-5 lg:col-span-5">
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
                 Stockout Risk Distribution
               </h2>
@@ -302,6 +275,7 @@ export const DashboardPage: React.FC = () => {
                 heightClass="h-64"
                 summary={riskDist.map((r) => ({ label: r.risk_level, value: r.count }))}
               >
+                <div className="relative h-full w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -313,6 +287,8 @@ export const DashboardPage: React.FC = () => {
                       innerRadius={48}
                       outerRadius={80}
                       paddingAngle={3}
+                      startAngle={210}
+                      endAngle={-30}
                     >
                       {riskDist.map((entry) => (
                         <Cell
@@ -324,47 +300,53 @@ export const DashboardPage: React.FC = () => {
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
                   </PieChart>
                 </ResponsiveContainer>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-10">
+                  <span className="text-2xl font-bold tabular-nums text-slate-900">{riskDist.reduce((sum, r) => sum + r.count, 0)}</span>
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">monitored pairs</span>
+                </div>
+                </div>
               </AccessibleChart>
-              <div className="flex flex-wrap justify-center gap-3 mt-2">
+              <div className="mt-3 flex flex-col gap-1.5">
                 {riskDist.map((r) => (
-                  <div key={r.risk_level} className="flex items-center gap-1.5 text-xs">
+                  <div key={r.risk_level} className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs">
                     <span
                       className="w-2.5 h-2.5 rounded-full"
                       style={{ backgroundColor: RISK_COLORS[r.risk_level] || '#64748b' }}
                     />
-                    <span className="text-slate-600 tabular-nums">
+                    <span className="flex-1 text-slate-600 tabular-nums">
                       {r.risk_level}: <strong>{r.count}</strong>
                     </span>
                   </div>
                 ))}
               </div>
             </Card>
-          </div>
 
-          {/* Charts Row 2 */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <Card className="p-5 lg:col-span-7">
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
-                Facility-Wise Inventory Comparison (Units)
+                Network Consumption Trend ({daysFilter} Days)
               </h2>
               <AccessibleChart
-                label={'Facility-wise inventory comparison in units'}
+                label={`Network medicine consumption trend over the last ${daysFilter} days`}
                 heightClass="h-64"
-                summary={facComp.map((f) => ({ label: f.facility_code, value: f.total_units }))}
+                summary={trends.map((t) => ({ label: t.date, value: t.quantity_consumed }))}
               >
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={facComp}>
+                  <ComposedChart data={trends}>
                     <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e4e4e7" />
-                    <XAxis dataKey="facility_code" tick={{ fontSize: 11 }} />
+                    <XAxis dataKey="date" tick={{ fontSize: 11 }} minTickGap={24} />
                     <YAxis tick={{ fontSize: 11 }} />
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Bar dataKey="total_units" fill="#18181b" radius={[6, 6, 0, 0]} name="Total Units" />
-                  </BarChart>
+                    <Bar dataKey="quantity_consumed" fill="#18181b" fillOpacity={0.12} radius={[4, 4, 0, 0]} name="Daily Units" />
+                    <Line type="monotone" dataKey="quantity_consumed" stroke="#18181b" strokeWidth={2} dot={false} activeDot={{ r: 4 }} name="Trend" />
+                  </ComposedChart>
                 </ResponsiveContainer>
               </AccessibleChart>
             </Card>
+          </div>
 
-            <Card className="p-5 lg:col-span-5">
+          {/* Expiry Monitoring & Recent Alerts */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <Card className="p-5 lg:col-span-6">
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
                 Batch Expiry Monitoring
               </h2>
@@ -374,21 +356,20 @@ export const DashboardPage: React.FC = () => {
                 summary={expiryChartData.map((e) => ({ label: e.name, value: e.value }))}
               >
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={expiryChartData} layout="vertical">
+                  <BarChart data={expiryChartData} layout="vertical" margin={{ top: 5, right: 40, bottom: 5, left: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" />
                     <XAxis type="number" tick={{ fontSize: 11 }} />
                     <YAxis dataKey="name" type="category" width={110} tick={{ fontSize: 11 }} />
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Bar dataKey="value" fill="#0f766e" radius={[0, 6, 6, 0]} name="Batches" />
+                    <Bar dataKey="value" fill="#0f766e" radius={[0, 6, 6, 0]} name="Batches" barSize={22} background={{ fill: '#f4f4f5' }}>
+                      <LabelList dataKey="value" position="right" fill="#475569" fontSize={11} />
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </AccessibleChart>
             </Card>
-          </div>
 
-          {/* Recent Alerts & Activity */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card className="p-5">
+            <Card className="p-5 lg:col-span-6">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-semibold text-slate-800">Recent Supply Alerts</h2>
                 <Button size="sm" variant="outline" onClick={() => navigate('/alerts')}>
@@ -410,8 +391,34 @@ export const DashboardPage: React.FC = () => {
                 ))}
               </div>
             </Card>
+          </div>
 
-            <Card className="p-5">
+          {/* Facility Comparison & Recent Audit */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <Card className="p-5 lg:col-span-7">
+              <h2 className="text-sm font-semibold text-slate-800 mb-4">
+                Facility-Wise Inventory Comparison (Units)
+              </h2>
+              <AccessibleChart
+                label={'Facility-wise inventory comparison in units'}
+                heightClass="h-64"
+                summary={facComp.map((f) => ({ label: f.facility_code, value: f.total_units }))}
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={facComp} layout="vertical" barCategoryGap="28%" margin={{ top: 5, right: 44, bottom: 5, left: 0 }}>
+                    <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="#e4e4e7" />
+                    <XAxis type="number" tick={{ fontSize: 11 }} />
+                    <YAxis dataKey="facility_code" type="category" width={52} interval={0} tick={{ fontSize: 11 }} />
+                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
+                    <Bar dataKey="total_units" fill="#18181b" radius={[0, 6, 6, 0]} name="Total Units" maxBarSize={44} background={{ fill: '#f4f4f5' }}>
+                      <LabelList dataKey="total_units" position="right" fill="#475569" fontSize={11} />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </AccessibleChart>
+            </Card>
+
+            <Card className="p-5 lg:col-span-5">
               <h2 className="text-sm font-semibold text-slate-800 mb-3">Recent Audit Activity</h2>
               <div className="space-y-2">
                 {activity.recent_audit_logs.slice(0, 6).map((log) => (

@@ -9,13 +9,13 @@ repository, at the commit being evaluated.
 
 | Suite | Command | Result | Coverage |
 |---|---|---|---|
-| Backend (pytest) | `cd backend && PYTHONDONTWRITEBYTECODE=1 pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml` | **245 passed, 0 failed, 2 skipped** (80.83 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **96.62 %** statements (`coverage.xml`: 3,773 lines covered / 3,905 valid, line-rate 0.9662, 132 missed) / **86.39 %** branches (`coverage.xml`: 838 branches covered / 970 valid, branch-rate 0.8639); combined 95 % |
-| Frontend (vitest) | `cd frontend && npm run test:coverage` | **123 passed, 0 failed** (10 files, zero stderr) | **98.88 %** statements / **91.18 %** branches / **77.82 %** funcs |
+| Backend (pytest) | `cd backend && PYTHONDONTWRITEBYTECODE=1 pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml` | **245 passed, 0 failed, 2 skipped** (76.94 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **96.62 %** statements (`coverage.xml`: 3,773 lines covered / 3,905 valid, line-rate 0.9662, 132 missed) / **86.39 %** branches (`coverage.xml`: 838 branches covered / 970 valid, branch-rate 0.8639); combined 95 % |
+| Frontend (vitest) | `cd frontend && npm run test:coverage` | **123 passed, 0 failed** (10 files, zero stderr) | **98.86 %** statements / **91.22 %** branches / **77.67 %** funcs |
 | Backend lint | `cd backend && ruff check app tests` | **All checks passed** (0 errors) | — |
 | Backend type check | `cd backend && mypy app` | **Success: no issues found in 64 source files** (strict: `disallow_untyped_defs`, `check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `warn_unused_ignores`; config in `backend/pyproject.toml`) | — |
 | Frontend lint | `cd frontend && npm run lint` (oxlint) | **0 errors, 0 warnings** (exit 0) | — |
 | Type check | `cd frontend && npx tsc --noEmit` | **0 errors** (strict + `noUnusedLocals` + `noUnusedParameters`) | — |
-| Production build | `cd frontend && npm run build` | **✓ Vite phase 1.05 s; full `tsc && vite build` wall 2.13 s; 0 bytes of stderr** (two upstream zod comment-position notices filtered in `vite.config.ts`); 19 JS chunks, 294,501 gzip bytes (`gzip -c dist/assets/*.js | wc -c`) | — |
+| Production build | `cd frontend && npm run build` | **✓ Vite phase 1.02 s; full `tsc && vite build` wall 2.08 s; 0 bytes of stderr** (two upstream zod comment-position notices filtered in `vite.config.ts`); 19 JS chunks, 297,954 gzip bytes (`gzip -c dist/assets/*.js | wc -c`) | — |
 | Playwright E2E | `npx playwright test` (repo root) | **2 passed** (Chromium, local run: full workflow with API-verified stock increases + real-browser axe audit incl. color-contrast) | — |
 | PostgreSQL CI job | `alembic upgrade head` + `alembic check` + `pytest tests/test_postgres_integration.py` (CI service `postgres:16-alpine`) | **2 passed** against local PostgreSQL 16 (Docker) with `TEST_DATABASE_URL` (schema/rollback + concurrent-transfer lock); locally skipped without the env var (2 skipped above) | — |
 | Dependencies audit | `npm audit --omit=dev` / `npm audit` | **Production: 0 vulnerabilities (exit 0). Full: 2 moderate (exit 1)** — the `vitest`/`@vitest/coverage-v8` version-range entries for GHSA-82fw-gwwq-j7x9; resolved `@vitest/mocker` (4.1.12), `tinypool` (2.2.0), `glob` (14.0.9) and `minimatch` (11.0.12) are patched via `package.json` overrides on the clean non-breaking vitest 3.2.7 line (vitest 4/5 changed v8 statement accounting to 82.25 % and introduced jsdom uncaught-error reporting, so 3.2.7 + overrides is retained) | — |
@@ -93,34 +93,34 @@ Statement/branch detail per module is printed by `pytest --cov-branch --cov-repo
 | `src/test/axe-audit.test.tsx` | 16 | Automated `axe-core` audit across **all 16 pages** (Login, Dashboard, Predictions, Redistribution, Transfers, Procurement, Expiry, Simulation, Assistant, Facilities, Medicines, Inventory, Reports, Alerts, Users, Settings) failing on any `serious`/`critical` violation (canvas-dependent `color-contrast` rule disabled under jsdom; palette contrast covered by the contrast test and real-browser Playwright axe) |
 | `src/test/contrast.test.ts` | 8 | Palette contrast assertions computed from `tailwind.config.js`: brand-700/800/900 + accent-700 on white, white on brand/accent, dark-sidebar pairings (emerald-100 on brand-900, slate-300 on brand-800), dark focus rings, slate input borders, and Medium risk fill amber-700 `#b45309` on white (5.02:1) — all claimed pairings >= 4.5:1 (focus rings >= 3:1 on dark) |
 | `src/test/coverage-lift.test.tsx` | 15 | Final-fix regressions: `ConfirmDialog` busy guard (Escape, backdrop click and empty Tab-trap all ignored while busy; dismissal works after `busy` clears), LoginPage skip link + `<main id="main-content">` landmark + successful sign-in (cached profile only; session lives in httpOnly cookies), Reports CSV export success (blob anchor) / export-failure banner / summary-failure empty charts, Simulation all-override run with both redistribution branches, null-stockout rendering and Reset Scenario, simulation-failure banner, Dashboard rich alerts/audit rows incl. unknown risk-level colour fallback, facility/window filter changes, quick-action and View-All navigation clicks, dashboard load-failure banner + dismiss, DashboardLayout open/close/backdrop/nav-link/sign-out handlers, `Dismiss error` callbacks on Alerts/Expiry/Facilities/Inventory/Medicines/Predictions/Procurement/Redistribution/Transfers/Users load failures, login and settings-reset failure dismissals, Assistant form typing/submit and failure dismiss |
-| `src/test/predictions-auth-branches.test.tsx` | 22 | Targeted branch coverage: PredictionsPage (null-DOS/band rendering, DOS-range variants, code search + empty state, compare failure/dismiss, modal backdrop vs inner-click, polling through running status, refetch-fallback count, run failure, query-error dismiss) and AuthContext (malformed/invalid cached profile, hint-cookie session restore, storage-failure tolerance, string/401 `/me` rejections, cancelled-probe after unmount, login/logout failure paths, `useAuth` outside provider) — lifts PredictionsPage branch to 98.59 % and AuthContext branch to 97.82 % |
+| `src/test/predictions-auth-branches.test.tsx` | 22 | Targeted branch coverage: PredictionsPage (null-DOS/band rendering, DOS-range variants, code search + empty state, compare failure/dismiss, modal backdrop vs inner-click, polling through running status, refetch-fallback count, run failure, query-error dismiss) and AuthContext (malformed/invalid cached profile, hint-cookie session restore, storage-failure tolerance, string/401 `/me` rejections, cancelled-probe after unmount, login/logout failure paths, `useAuth` outside provider) — lifts PredictionsPage branch to 97.43 % and AuthContext branch to 97.82 % |
 
 Frontend coverage by file (v8, final run — statements / branches / funcs verbatim):
 
 | File | Stmts | Branch | Funcs |
 |---|---|---|---|
-| All files | 98.88 % | 91.18 % | 77.82 % |
+| All files | 98.86 % | 91.22 % | 77.67 % |
 | `src/App.tsx` | 100 % | 88.88 % | 100 % |
 | `src/components/ErrorBoundary.tsx` | 100 % | 100 % | 80 % |
 | `src/components/UI.tsx` | 100 % | 97.72 % | 100 % |
 | `src/contexts/AuthContext.tsx` | 99.08 % | 97.82 % | 100 % |
 | `src/hooks/useAccessibleDialog.ts` | 100 % | 92.3 % | 100 % |
 | `src/hooks/useQueryResource.ts` | 95.83 % | 84.61 % | 100 % |
-| `src/layouts/DashboardLayout.tsx` | 99.41 % | 91.42 % | 71.42 % |
+| `src/layouts/DashboardLayout.tsx` | 99.53 % | 92.3 % | 71.42 % |
 | `src/pages/AlertsPage.tsx` | 97.02 % | 86.36 % | 66.66 % |
 | `src/pages/AssistantPage.tsx` | 100 % | 86.48 % | 100 % |
-| `src/pages/DashboardPage.tsx` | 100 % | 98.11 % | 90.9 % |
+| `src/pages/DashboardPage.tsx` | 100 % | 98.14 % | 90.9 % |
 | `src/pages/ExpiryPage.tsx` | 100 % | 98.64 % | 83.33 % |
-| `src/pages/FacilitiesPage.tsx` | 99.22 % | 89.47 % | 55 % |
+| `src/pages/FacilitiesPage.tsx` | 99.23 % | 89.47 % | 55 % |
 | `src/pages/InventoryPage.tsx` | 97.22 % | 79.31 % | 70 % |
-| `src/pages/LoginPage.tsx` | 98.43 % | 84.61 % | 100 % |
+| `src/pages/LoginPage.tsx` | 98.95 % | 84.61 % | 100 % |
 | `src/pages/MedicinesPage.tsx` | 97.27 % | 77.77 % | 55 % |
-| `src/pages/PredictionsPage.tsx` | 100 % | 98.59 % | 91.66 % |
+| `src/pages/PredictionsPage.tsx` | 99.03 % | 97.43 % | 85.71 % |
 | `src/pages/ProcurementPage.tsx` | 96.88 % | 82.35 % | 78.57 % |
 | `src/pages/RedistributionPage.tsx` | 100 % | 94.59 % | 81.81 % |
 | `src/pages/ReportsPage.tsx` | 100 % | 100 % | 50 % |
 | `src/pages/SettingsPage.tsx` | 100 % | 100 % | 66.66 % |
-| `src/pages/SimulationPage.tsx` | 98.31 % | 92.5 % | 90.9 % |
+| `src/pages/SimulationPage.tsx` | 98.31 % | 92.85 % | 90.9 % |
 | `src/pages/TransfersPage.tsx` | 98.86 % | 87.5 % | 72.72 % |
 | `src/pages/UsersPage.tsx` | 96.87 % | 73.07 % | 63.63 % |
 | `src/services/api.ts` | 93.87 % | 78.57 % | 66.66 % |

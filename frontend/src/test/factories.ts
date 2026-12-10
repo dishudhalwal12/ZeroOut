@@ -15,7 +15,7 @@ export function mockApiResponse<T>(data: T): AxiosResponse<T> {
 export function makeUser(overrides: Partial<User> = {}): User {
   return {
     id: 1,
-    full_name: 'Priya Nair',
+    full_name: 'Network Command Lead',
     email: 'network@zeroout.ai',
     role: 'Network Administrator',
     facility_id: null,

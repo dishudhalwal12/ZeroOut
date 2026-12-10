@@ -60,6 +60,18 @@ function topDrivers(importances: Record<string, number> | undefined, limit = 3):
     .slice(0, limit);
 }
 
+const DOS_BAR_COLORS: Record<string, string> = {
+  Critical: '#dc2626',
+  High: '#0f766e',
+  Medium: '#b45309',
+  Low: '#18181b',
+};
+
+function dosUrgencyPct(days: number | null): number {
+  if (days == null) return 0;
+  return Math.max(4, Math.min(100, Math.round((1 - days / 30) * 100)));
+}
+
 export const PredictionsPage: React.FC = () => {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -147,7 +159,7 @@ export const PredictionsPage: React.FC = () => {
         />
       )}
 
-      <Card className="p-4 flex flex-col sm:flex-row gap-3">
+      <Card className="p-4 flex flex-col sm:flex-row sm:flex-wrap gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
           <input aria-label="Search predictions"
@@ -173,6 +185,35 @@ export const PredictionsPage: React.FC = () => {
           <option value="Medium">Medium</option>
           <option value="Low">Low</option>
         </select>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by risk">
+          {[
+            { value: '', label: 'All' },
+            { value: 'Critical', label: 'Critical' },
+            { value: 'High', label: 'High' },
+            { value: 'Medium', label: 'Medium' },
+            { value: 'Low', label: 'Low' },
+          ].map((chip) => {
+            const active = riskFilter === chip.value;
+            return (
+              <button
+                key={chip.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setQueryErrorDismissed(false);
+                  setRiskFilter(chip.value);
+                }}
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2 ${
+                  active
+                    ? 'border-brand-800 bg-brand-800 text-white'
+                    : 'border-slate-500 bg-white/80 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
       </Card>
 
       {loading ? (
@@ -231,6 +272,15 @@ export const PredictionsPage: React.FC = () => {
                             : ''}
                         </p>
                       )}
+                      <div aria-hidden="true" className="mt-1.5 h-1.5 w-24 overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${dosUrgencyPct(p.days_of_stock)}%`,
+                            backgroundColor: DOS_BAR_COLORS[p.risk_level] || '#64748b',
+                          }}
+                        />
+                      </div>
                     </td>
                     <td className="py-3 px-4 font-mono text-xs">{p.reorder_point}</td>
                     <td className="py-3 px-4">

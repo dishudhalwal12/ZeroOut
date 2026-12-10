@@ -64,20 +64,20 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, "int | st
     rng = random.Random(42)
     today = date.today()
 
-    # 1. Facilities (12 facilities with realistic coordinates in India / metro region)
+    # 1. Facilities (12 facilities with realistic coordinates in the North/Central India region)
     facilities_data = [
-        ("Facility A - City General Hospital", "FAC-A", "Tertiary Hospital", "MG Road, Bengaluru", 12.9716, 77.5946, 5000),
-        ("Facility B - Metro Central Medical Hub", "FAC-B", "Regional Depot", "Indiranagar, Bengaluru", 12.9784, 77.6408, 12000),
-        ("Facility C - Eastside Community Clinic", "FAC-C", "Community Clinic", "Whitefield, Bengaluru", 12.9698, 77.7500, 2500),
-        ("Facility D - North District Hospital", "FAC-D", "District Hospital", "Yelahanka, Bengaluru", 13.1007, 77.5963, 4500),
-        ("Facility E - South Trauma Center", "FAC-E", "Specialty Hospital", "Jayanagar, Bengaluru", 12.9250, 77.5938, 4000),
-        ("Facility F - West Rural Health Center", "FAC-F", "Primary Health Center", "Kengeri, Bengaluru", 12.9077, 77.4852, 2000),
-        ("Facility G - Mysuru Regional Hospital", "FAC-G", "Regional Hospital", "Sayyaji Rao Rd, Mysuru", 12.3051, 76.6551, 5500),
-        ("Facility H - Tumakuru District Clinic", "FAC-H", "District Clinic", "BH Road, Tumakuru", 13.3379, 77.1173, 3000),
-        ("Facility I - Hosur Border Health Post", "FAC-I", "Community Hospital", "Bagalur Rd, Hosur", 12.7409, 77.8253, 2800),
-        ("Facility J - Kolar Maternal Care", "FAC-J", "Maternal Hospital", "MB Road, Kolar", 13.1367, 78.1292, 2200),
-        ("Facility K - Chikkaballapur PHC", "FAC-K", "Primary Health Center", "NH 44, Chikkaballapur", 13.4355, 77.7315, 1800),
-        ("Facility L - Electronic City MedDepot", "FAC-L", "Regional Depot", "Phase 1, Electronic City", 12.8452, 77.6602, 9500),
+        ("Facility A - Apex Metro Medical Center", "FAC-A", "Tertiary Hospital", "Connaught Place, New Delhi", 28.6315, 77.2167, 5000),
+        ("Facility B - Central Logistics Hub", "FAC-B", "Regional Depot", "Sector 18, Gurugram", 28.4950, 77.0880, 12000),
+        ("Facility C - East Corridor Clinic", "FAC-C", "Community Clinic", "Sector 62, Noida", 28.6270, 77.3720, 2500),
+        ("Facility D - Faridabad District Hospital", "FAC-D", "District Hospital", "NIT Faridabad, Faridabad", 28.4089, 77.3178, 4500),
+        ("Facility E - Ghaziabad Trauma Center", "FAC-E", "Specialty Hospital", "Raj Nagar, Ghaziabad", 28.6692, 77.4501, 4000),
+        ("Facility F - Jaipur Rural Health Center", "FAC-F", "Primary Health Center", "Sanganer, Jaipur", 26.9124, 75.7873, 2000),
+        ("Facility G - Chandigarh Regional Hospital", "FAC-G", "Regional Hospital", "Sector 32, Chandigarh", 30.7333, 76.7672, 5500),
+        ("Facility H - Dehradun District Clinic", "FAC-H", "District Clinic", "Rajpur Road, Dehradun", 30.3165, 78.0322, 3000),
+        ("Facility I - Agra Community Hospital", "FAC-I", "Community Hospital", "MG Road, Agra", 27.1767, 78.0081, 2800),
+        ("Facility J - Alwar Maternal Care", "FAC-J", "Maternal Hospital", "Delhi Road, Alwar", 27.5530, 76.6349, 2200),
+        ("Facility K - Rohtak Primary Health Center", "FAC-K", "Primary Health Center", "Delhi Road, Rohtak", 28.8942, 76.5840, 1800),
+        ("Facility L - Meerut MedDepot", "FAC-L", "Regional Depot", "Garh Road, Meerut", 28.9845, 77.7069, 9500),
     ]
 
     facilities: List[Facility] = []
@@ -101,10 +101,10 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, "int | st
     # demo credentials are created only by seed_database(), which the app
     # lifespan never invokes in production unless ALLOW_DEMO_SEED=true.
     users_data = [
-        ("Dr. Aarav Sharma", "sysadmin@zeroout.ai", "ZeroOutAdmin!26", ROLE_SYSTEM_ADMIN, None),
-        ("Priya Nair", "network@zeroout.ai", "ZeroOutNetwork!26", ROLE_NETWORK_ADMIN, None),
-        ("Rohan Kulkarni", "manager.a@zeroout.ai", "ZeroOutFacility!26", ROLE_FACILITY_MANAGER, facilities[0].id),
-        ("Meera Deshmukh", "procurement@zeroout.ai", "ZeroOutProcure!26", ROLE_PROCUREMENT_OFFICER, None),
+        ("System Operations Lead", "sysadmin@zeroout.ai", "ZeroOutAdmin!26", ROLE_SYSTEM_ADMIN, None),
+        ("Network Command Lead", "network@zeroout.ai", "ZeroOutNetwork!26", ROLE_NETWORK_ADMIN, None),
+        ("Facility A Operations", "manager.a@zeroout.ai", "ZeroOutFacility!26", ROLE_FACILITY_MANAGER, facilities[0].id),
+        ("Supply Procurement Lead", "procurement@zeroout.ai", "ZeroOutProcure!26", ROLE_PROCUREMENT_OFFICER, None),
     ]
     users: List[User] = []
     for full_name, email, pwd, role, fac_id in users_data:
@@ -123,12 +123,12 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, "int | st
 
     # 3. Suppliers (6 suppliers)
     suppliers_data = [
-        ("Bharat BioPharma Distributors", "supply@bharatbiopharma.sim | +91-80-4001-1100", 5),
-        ("MedLife Logistics India", "orders@medlifelogistics.sim | +91-80-4002-2200", 7),
-        ("ColdChain Rx Partners", "coldchain@rxpartners.sim | +91-80-4003-3300", 4),
-        ("Deccan Essential Generics", "desk@deccangenerics.sim | +91-80-4004-4400", 10),
-        ("Apex Surgical & IV Supplies", "dispatch@apexsupplies.sim | +91-80-4005-5500", 6),
-        ("Southern Emergency Pharma", "urgent@southernpharma.sim | +91-80-4006-6600", 3),
+        ("MedCore National Supply", "supply@medcoresupply.sim | +91-80-4001-1100", 5),
+        ("Vanguard Pharma Logistics", "orders@vanguardpharma.sim | +91-80-4002-2200", 7),
+        ("CryoLine Cold-Chain", "coldchain@cryoline.sim | +91-80-4003-3300", 4),
+        ("Surya Essential Generics", "desk@suryaessential.sim | +91-80-4004-4400", 10),
+        ("PrimeCare Clinical Depots", "dispatch@primecaredepots.sim | +91-80-4005-5500", 6),
+        ("RapidMed Emergency Supply", "urgent@rapidmedsupply.sim | +91-80-4006-6600", 3),
     ]
     suppliers: List[Supplier] = []
     for sname, contact, lead in suppliers_data:

@@ -59,7 +59,7 @@ export const LoginPage: React.FC = () => {
       >
         Skip to main content
       </a>
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-brand-900 p-12 text-white lg:col-span-7 lg:flex">
+      <div className="relative hidden flex-col overflow-hidden bg-brand-900 text-white lg:col-span-7 lg:flex">
         <div aria-hidden="true" className="absolute inset-0">
           <div
             className="absolute inset-0"
@@ -77,14 +77,15 @@ export const LoginPage: React.FC = () => {
             }}
           />
         </div>
-        <div className="relative z-10 flex items-center gap-3">
+        <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col justify-between px-6 py-12 lg:px-10">
+        <div className="flex items-center gap-3">
           <ZeroOutMark className="h-10 w-10 text-white" />
           <div>
             <p className="text-base font-bold leading-tight tracking-[0.22em]">ZEROOUT</p>
             <p className="text-[11px] uppercase tracking-[0.18em] text-slate-300">Supply Intelligence</p>
           </div>
         </div>
-        <div className="relative z-10 max-w-xl space-y-8 py-12">
+        <div className="w-full space-y-8 py-12">
           <div className="space-y-4">
             <p className="text-4xl font-bold leading-tight tracking-tight">
               Prevent Essential Medicine Stockouts Before They Happen.
@@ -97,30 +98,37 @@ export const LoginPage: React.FC = () => {
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
               <Activity aria-hidden="true" className="h-5 w-5 text-accent-300" />
-              <p className="mt-3 text-sm font-semibold text-white">Predictive ML Forecasting</p>
+              <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-300">01 / Forecast</p>
+              <span aria-hidden="true" className="mt-2 block h-px w-8 bg-accent-500" />
+              <p className="mt-2 text-sm font-semibold text-white">Predictive ML Forecasting</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-300">
                 Stockout risk projected for every facility-medicine pair.
               </p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
               <CalendarClock aria-hidden="true" className="h-5 w-5 text-accent-300" />
-              <p className="mt-3 text-sm font-semibold text-white">FEFO Expiry Intelligence</p>
+              <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-300">02 / FEFO</p>
+              <span aria-hidden="true" className="mt-2 block h-px w-8 bg-accent-500" />
+              <p className="mt-2 text-sm font-semibold text-white">FEFO Expiry Intelligence</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-300">
                 First-expiry-first-out flags batches at risk before they expire.
               </p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
               <ArrowLeftRight aria-hidden="true" className="h-5 w-5 text-accent-300" />
-              <p className="mt-3 text-sm font-semibold text-white">OR-Tools Redistribution</p>
+              <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-300">03 / MIP</p>
+              <span aria-hidden="true" className="mt-2 block h-px w-8 bg-accent-500" />
+              <p className="mt-2 text-sm font-semibold text-white">OR-Tools Redistribution</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-300">
                 Constrained transfers that protect donor safety stock.
               </p>
             </div>
           </div>
         </div>
-        <p className="relative z-10 text-xs tabular-nums text-slate-300">
+        <p className="text-xs tabular-nums text-slate-300">
           Deterministic Seed Network • 12 Facilities • 32 Essential Medicines
         </p>
+        </div>
       </div>
       <div className="flex min-h-screen items-center justify-center p-6 sm:p-10 lg:col-span-5 lg:min-h-0">
       <main id="main-content" className="flex w-full max-w-md justify-center">
