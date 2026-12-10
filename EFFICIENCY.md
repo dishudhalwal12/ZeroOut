@@ -115,7 +115,7 @@ initial shell ships only the layout, auth context, UI primitives and login page.
 | `icons` (lucide, tree-shaken) | 13.66 kB | 4.84 kB |
 | `index` CSS | 29.77 kB | 6.07 kB |
 | per-page chunks (14 lazy pages + icons) | 2.16 – 14.48 kB | 0.94 – 4.23 kB |
-| **Total JS (20 chunks)** | | **300,198 bytes gzip** (measured with `gzip -c dist/assets/*.js | wc -c` on the final build) |
+| **Total JS (20 chunks)** | | **300,304 bytes gzip** (measured with `gzip -c dist/assets/*.js | wc -c` on the final build) |
 
 Recharts is isolated in its own chunk and is only downloaded by the three pages that
 render charts (Dashboard, Reports, Facilities).
@@ -125,14 +125,14 @@ render charts (Dashboard, Reports, Facilities).
 - Predictions, Alerts, Reports and Users pages load through `useQueryResource` (TanStack Query): AbortController signals on every fetch, request deduplication by query key, and explicit cache invalidation on mutations.
 - `useCallback` memoises the loader so filter changes do not re-create handlers.
 - Tables render from already-derived arrays; no per-row API calls.
-- Production build on the final verification run: **Vite phase 1.06 s; full `npm run build` (`tsc && vite build`) wall 2.18 s; 0 bytes of stderr**.
+- Production build on the final verification run: **Vite phase 1.04 s; full `npm run build` (`tsc && vite build`) wall 2.09 s; 0 bytes of stderr**.
 - `index.html` is served `Cache-Control: no-cache, no-store, must-revalidate` while hashed `/assets/*` chunks are `immutable` for 1 year (`main.py::add_cache_headers`), so a redeploy can never strand a cached shell on vanished chunks; the `ErrorBoundary` is the second line of defence.
 
 ## 4. Resource Footprint
 
 | Resource | Value |
 |---|---|
-| Repository (incl. `.git`) | **< 5 MB** (3.89 MB measured pre-commit for this change set: 1,895,000 tracked-file bytes + `.git`; CI hygiene job enforces < 10 MB on a fresh clone) |
-| Frontend JS shipped (gzip, all 20 chunks) | 300,198 bytes (measured `gzip -c dist/assets/*.js | wc -c` on the final build) |
+| Repository (incl. `.git`) | **< 5 MB** (3.88 MB measured pre-commit for this change set: 1,896,334 tracked-file bytes + `.git`; CI hygiene job enforces < 10 MB on a fresh clone) |
+| Frontend JS shipped (gzip, all 20 chunks) | 300,304 bytes (measured `gzip -c dist/assets/*.js | wc -c` on the final build) |
 | Backend runtime deps | FastAPI, SQLAlchemy, OR-Tools, scikit-learn, NumPy |
 | Background threads | exactly one bounded warmup worker, joined on shutdown (`prediction_worker.shutdown(timeout=2.0)`) |

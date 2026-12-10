@@ -67,7 +67,9 @@ describe('App routing (real App tree with lazy routes)', () => {
     });
     render(<App />);
     await waitFor(() => expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument());
-    expect(screen.getByText('Network Admin')).toBeInTheDocument();
+    // Demo buttons render only after the async /api/auth/session probe
+    // resolves, so await the label instead of asserting synchronously.
+    expect(await screen.findByText('Network Admin')).toBeInTheDocument();
   });
 
   it('renders the lazy-loaded dashboard for authenticated users at /', async () => {

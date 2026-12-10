@@ -16,8 +16,10 @@ const loginSchema = z.object({
 type LoginForm = z.infer<typeof loginSchema>;
 
 // Server-gated demo sandbox roles: sign-in goes through
-// POST /api/auth/demo-login (enabled only with ALLOW_DEMO_SEED); no
-// passwords exist in the frontend.
+// POST /api/auth/demo-login; no passwords exist in the frontend.
+// The backend decides which roles are offered via GET /api/auth/session:
+// all four outside production, and only facility_manager /
+// procurement_officer in production (privileged roles always 403 there).
 const DEMO_ROLES = [
   { key: 'network_admin', label: 'Network Admin', email: 'network@zeroout.ai' },
   { key: 'system_admin', label: 'System Admin', email: 'sysadmin@zeroout.ai' },
@@ -31,6 +33,10 @@ export const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [demoRoles, setDemoRoles] = useState<string[]>([]);
+  // Production-scoped demo mode: the session offers only the non-privileged
+  // roles, so the privileged admin buttons are hidden (they would 403).
+  const scopedDemoOnly =
+    demoRoles.length > 0 && !demoRoles.includes('network_admin') && !demoRoles.includes('system_admin');
 
   useEffect(() => {
     let cancelled = false;
@@ -229,7 +235,9 @@ export const LoginPage: React.FC = () => {
             Demo Role Sign-In (Simulated Network)
           </p>
           <p className="text-[11px] text-slate-600 mb-2.5">
-            Local Development / Demo Seed Only (disabled in production)
+            {scopedDemoOnly
+              ? 'One-click demo sign-in for the simulated network. Privileged admin roles require credentialed login in production.'
+              : 'Local development / demo seed only — server-gated sign-in, no passwords stored in the browser.'}
           </p>
           <div className="grid grid-cols-2 gap-2">
             {DEMO_ROLES.filter((role) => demoRoles.length === 0 || demoRoles.includes(role.key)).map((role) => (

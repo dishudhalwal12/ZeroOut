@@ -9,13 +9,13 @@ repository, at the commit being evaluated.
 
 | Suite | Command | Result | Coverage |
 |---|---|---|---|
-| Backend (pytest) | `cd backend && PYTHONDONTWRITEBYTECODE=1 pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml` | **326 passed, 0 failed, 2 skipped** (45.81 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **98.18 %** statements (`coverage.xml`: 4,521 lines covered / 4,605 valid, line-rate 0.9818, 84 missed) / **90.93 %** branches (`coverage.xml`: 1,033 branches covered / 1,136 valid, branch-rate 0.9093); combined 97 % |
-| Frontend (vitest) | `cd frontend && npm run test:coverage` | **127 passed, 0 failed** (16 files, zero stderr) | **98.65 %** statements / **90.69 %** branches / **78.6 %** funcs |
+| Backend (pytest) | `cd backend && PYTHONDONTWRITEBYTECODE=1 pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml` | **326 passed, 0 failed, 2 skipped** (44.17 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **98.20 %** statements (`coverage.xml`: 4,522 lines covered / 4,605 valid, line-rate 0.9820, 83 missed) / **91.11 %** branches (`coverage.xml`: 1,035 branches covered / 1,136 valid, branch-rate 0.9111); combined 97 % |
+| Frontend (vitest) | `cd frontend && npm run test:coverage` | **127 passed, 0 failed** (16 files, zero stderr) | **98.65 %** statements / **90.74 %** branches / **78.6 %** funcs |
 | Backend lint | `cd backend && ruff check app tests` | **All checks passed** (0 errors) | — |
 | Backend type check | `cd backend && mypy app` | **Success: no issues found in 77 source files** (strict: `disallow_untyped_defs`, `check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `warn_unused_ignores`; config in `backend/pyproject.toml`) | — |
 | Frontend lint | `cd frontend && npm run lint` (oxlint) | **0 errors, 0 warnings** (exit 0) | — |
 | Type check | `cd frontend && npx tsc --noEmit` | **0 errors** (strict + `noUnusedLocals` + `noUnusedParameters`) | — |
-| Production build | `cd frontend && npm run build` | **✓ Vite phase 1.06 s; 0 bytes of stderr** (two upstream zod comment-position notices filtered in `vite.config.ts`); 20 JS chunks, 300,198 gzip bytes (`gzip -c dist/assets/*.js | wc -c`) | — |
+| Production build | `cd frontend && npm run build` | **✓ Vite phase 1.04 s; 0 bytes of stderr** (two upstream zod comment-position notices filtered in `vite.config.ts`); 20 JS chunks, 300,304 gzip bytes (`gzip -c dist/assets/*.js | wc -c`) | — |
 | Playwright E2E | `npx playwright test` (repo root) | **4 passed** (Chromium, local run: full workflow with API-verified stock increases + real-browser axe audit incl. color-contrast on 6 routes `/login`, `/`, `/predictions`, `/expiry`, `/redistribution`, `/assistant`) | — |
 | PostgreSQL CI job | `alembic upgrade head` + `alembic check` + `pytest tests/test_postgres_integration.py` (CI service `postgres:16-alpine`) | **2 passed** against local PostgreSQL 16 (Docker) with `TEST_DATABASE_URL` (schema/rollback + concurrent-transfer lock); locally skipped without the env var (2 skipped above) | — |
 | Dependencies audit | `npm audit --omit=dev` / `npm audit` | **Production: 0 vulnerabilities (exit 0). Full: 2 moderate (exit 1)** — the `vitest`/`@vitest/coverage-v8` version-range entries for GHSA-82fw-gwwq-j7x9; resolved `@vitest/mocker` (4.1.12), `tinypool` (2.2.0), `glob` (14.0.9) and `minimatch` (11.0.12) are patched via `package.json` overrides on the clean non-breaking vitest 3.2.7 line (vitest 4/5 changed v8 statement accounting to 82.25 % and introduced jsdom uncaught-error reporting, so 3.2.7 + overrides is retained) | — |
@@ -49,13 +49,13 @@ repository, at the commit being evaluated.
 | `tests/test_auth_session_demo_gate.py` | 8 | Session probe (`GET /api/auth/session` always 200, `demo_enabled` + `demo_roles` flags, no `zeroout_session` cookie), server-gated `POST /api/auth/demo-login` (404 when demo login off; httpOnly cookies, no password in flight when on; in production `system_admin`/`network_admin` always 403 and only scoped roles may demo-login when `ALLOW_PUBLIC_DEMO_LOGIN=true`), and the `must_change_password` gate end-to-end (403 `Password change required` on `/api/dashboard/summary` until `POST /api/auth/change-password`, then 200) |
 | `tests/test_procurement_scoring.py` | 9 | Multi-criteria supplier scoring (default weights pick the balanced supplier; lead-only/price-only/reliability-only weight flips; MOQ fit; zero-weight rejection; transparent rationale) and OR-Tools sensitivity (prohibitive transport weight ships near-donor only; prohibitive unmet-demand weight fulfills from both donors) |
 
-### Coverage by module (backend, combined 97 % — authoritative `coverage.xml` root: 4,521/4,605 lines = 98.18 %, 1,033/1,136 branches = 90.93 %)
+### Coverage by module (backend, combined 97 % — authoritative `coverage.xml` root: 4,522/4,605 lines = 98.20 %, 1,035/1,136 branches = 91.11 %)
 
 Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `frontend/dist` present, as in a fresh clone), per-module combined `Cover`:
 
 | Module | Cover | Module | Cover |
 |---|---|---|---|
-| `app/algorithms/expiry.py` | 100 % | `app/algorithms/optimization.py` | 98 % |
+| `app/algorithms/expiry.py` | 100 % | `app/algorithms/optimization.py` | 100 % |
 | `app/algorithms/procurement.py` | 98 % | `app/algorithms/stockout.py` | 99 % |
 | `app/api/assistant.py` | 100 % | `app/api/auth.py` | 88 % |
 | `app/api/auth_helpers.py` | 100 % |
@@ -68,7 +68,7 @@ Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `fron
 | `app/api/transfers.py` | 100 % | `app/core/config.py` | 95 % |
 | `app/core/permissions.py` | 90 % | `app/core/security.py` | 96 % |
 | `app/database/base.py` | 100 % | `app/database/session.py` | 91 % |
-| `app/main.py` | 95 % | `app/ml/forecasting.py` | 95 % |
+| `app/main.py` | 97 % | `app/ml/forecasting.py` | 98 % |
 | `app/models/models.py` | 100 % | `app/schemas/assistant.py` | 100 % |
 | `app/schemas/auth.py` | 97 % | `app/schemas/facilities.py` | 100 % |
 | `app/schemas/inventory.py` | 100 % | `app/schemas/medicines.py` | 100 % |
@@ -85,9 +85,9 @@ Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `fron
 | `app/services/simulation_service.py` | 91 % | `app/services/transfer_service.py` | 96 % |
 | `app/utils/audit.py` | 100 % | `app/utils/queries.py` | 100 % |
 | `app/utils/seed.py` | 98 % | `app/utils/seed_catalog.py` | 99 % |
-| `app/algorithms/_plan_types.py` | 100 % | `app/algorithms/_solver.py` | 91 % |
-| `app/api/predictions_helpers.py` | 99 % | `app/database/reconcile.py` | 91 % |
-| `app/ml/features.py` | 91 % | `app/models/security_models.py` | 100 % |
+| `app/algorithms/_plan_types.py` | 100 % | `app/algorithms/_solver.py` | 97 % |
+| `app/api/predictions_helpers.py` | 99 % | `app/database/reconcile.py` | 97 % |
+| `app/ml/features.py` | 98 % | `app/models/security_models.py` | 100 % |
 | `app/services/prediction_execution.py` | 98 % | `app/services/transfer_validation.py` | 100 % |
 | `app/utils/seed_consumption.py` | 100 % | | |
 | `app/schemas/dashboard.py` | 100 % |  |  |
@@ -119,7 +119,7 @@ Frontend coverage by file (v8, final run — statements / branches / funcs verba
 
 | File | Stmts | Branch | Funcs |
 |---|---|---|---|
-| All files | 98.65 % | 90.69 % | 78.6 % |
+| All files | 98.65 % | 90.74 % | 78.6 % |
 | `src/App.tsx` | 100 % | 100 % | 100 % |
 | `src/components/ErrorBoundary.tsx` | 100 % | 100 % | 80 % |
 | `src/components/UI.tsx` | 100 % | 98.07 % | 100 % |
@@ -136,7 +136,7 @@ Frontend coverage by file (v8, final run — statements / branches / funcs verba
 | `src/pages/ExpiryPage.tsx` | 99.61 % | 97.1 % | 76.92 % |
 | `src/pages/FacilitiesPage.tsx` | 99.23 % | 89.47 % | 55 % |
 | `src/pages/InventoryPage.tsx` | 97.22 % | 79.31 % | 70 % |
-| `src/pages/LoginPage.tsx` | 98.15 % | 87.5 % | 100 % |
+| `src/pages/LoginPage.tsx` | 98.19 % | 89.28 % | 100 % |
 | `src/pages/MedicinesPage.tsx` | 97.27 % | 77.77 % | 55 % |
 | `src/pages/PredictionsPage.tsx` | 98.98 % | 97.18 % | 83.33 % |
 | `src/pages/predictionTypes.ts` | 100 % | 100 % | 100 % |

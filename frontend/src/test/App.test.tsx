@@ -14,11 +14,18 @@ import { Badge, ConfirmDialog, ErrorBanner, StatCard } from '../components/UI';
 import { api } from '../services/api';
 
 describe('ZeroOut Frontend', () => {
-  it('renders login page with demo role buttons when demo mode is enabled', async () => {
+  it('renders production-scoped demo role buttons when demo mode is enabled', async () => {
+    // Production session shape: only the non-privileged demo roles are
+    // offered (ALLOW_PUBLIC_DEMO_LOGIN=true); admin buttons stay hidden.
     vi.restoreAllMocks();
     window.localStorage.clear();
     vi.spyOn(api, 'get').mockResolvedValue({
-      data: { authenticated: false, user: null, demo_enabled: true },
+      data: {
+        authenticated: false,
+        user: null,
+        demo_enabled: true,
+        demo_roles: ['facility_manager', 'procurement_officer'],
+      },
     });
     const postSpy = vi.spyOn(api, 'post').mockResolvedValue({
       data: {
@@ -41,12 +48,17 @@ describe('ZeroOut Frontend', () => {
     );
 
     expect(screen.getByText('ZeroOut')).toBeInTheDocument();
-    expect(await screen.findByText('Network Admin')).toBeInTheDocument();
-    expect(screen.getByText('Facility A Manager')).toBeInTheDocument();
+    expect(await screen.findByText('Facility A Manager')).toBeInTheDocument();
+    expect(screen.getByText('Procurement Officer')).toBeInTheDocument();
+    expect(screen.queryByText('Network Admin')).not.toBeInTheDocument();
+    expect(screen.queryByText('System Admin')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Privileged admin roles require credentialed login in production/),
+    ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText('Network Admin'));
+    fireEvent.click(screen.getByText('Facility A Manager'));
     await waitFor(() =>
-      expect(postSpy).toHaveBeenCalledWith('/api/auth/demo-login', { role: 'network_admin' }),
+      expect(postSpy).toHaveBeenCalledWith('/api/auth/demo-login', { role: 'facility_manager' }),
     );
   });
 
