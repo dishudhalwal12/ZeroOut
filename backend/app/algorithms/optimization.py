@@ -25,7 +25,7 @@ from app.algorithms._solver import MAX_SOLVER_EDGES as MAX_SOLVER_EDGES
 from app.algorithms._solver import SOLVER_TIME_LIMIT_MS as SOLVER_TIME_LIMIT_MS
 from app.algorithms._solver import _ortools_allocate as _ortools_allocate_impl
 
-# Kill-switch for the OR-Tools path (tests flip this to force the FEFO
+# Kill-switch for the OR-Tools path (callers may disable the solver to force the FEFO
 # fallback); the wrapper below reads the module global at call time.
 ORTOOLS_AVAILABLE = True
 
@@ -78,10 +78,14 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return round(2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a)), 2)
 
 
+# Base dispatch allowance plus transit at a regional-courier pace.
+TRANSIT_BASE_DAYS = 0.25
+TRANSIT_SPEED_KM_PER_DAY = 300.0
+
+
 def estimate_transport_days(distance_km: float) -> float:
-    # Base dispatch + transit time (approx 300 km/day regional medical courier)
-    """Transit estimate: max(0.25, 0.25 + distance_km/300) days (regional courier, ~300 km/day)."""
-    return max(0.25, round(0.25 + (distance_km / 300.0), 2))
+    """Transit estimate: base allowance plus distance at TRANSIT_SPEED_KM_PER_DAY."""
+    return max(TRANSIT_BASE_DAYS, round(TRANSIT_BASE_DAYS + (distance_km / TRANSIT_SPEED_KM_PER_DAY), 2))
 
 
 def _ortools_allocate(
@@ -129,6 +133,34 @@ def _greedy_fefo_allocate(
     return allocations
 
 
+def _eligible_edges(
+    donors: list[DonorBatchOption],
+    receivers: list[ReceiverNeed],
+    ref_date: date,
+    min_usage_buffer_days: int,
+) -> list[EdgeTuple]:
+    """Feasible donor->receiver edges: storage-compatible, unexpired past transit+buffer."""
+    edges: list[EdgeTuple] = []
+    for d_idx, d in enumerate(donors):
+        if d.eligible_surplus <= 0 or d.batch_quantity <= 0:
+            continue
+        days_to_expiry = (d.batch_expiry_date - ref_date).days
+        if days_to_expiry <= 0:
+            continue  # Never distribute expired medicines
+        for r_idx, r in enumerate(receivers):
+            if d.facility_id == r.facility_id or r.requirement_qty <= 0:
+                continue
+            if not can_store(d.storage_requirements, r.storage_requirements):
+                continue
+            dist_km = haversine_km(d.latitude, d.longitude, r.latitude, r.longitude)
+            transport_days = estimate_transport_days(dist_km)
+            # Ensure medicine remains valid for expected transport + usage period
+            if days_to_expiry <= math.ceil(transport_days) + min_usage_buffer_days:
+                continue
+            edges.append((d_idx, r_idx, dist_km, transport_days, days_to_expiry))
+    return edges
+
+
 def optimize_redistribution(
     donors: list[DonorBatchOption],
     receivers: list[ReceiverNeed],
@@ -155,29 +187,7 @@ def optimize_redistribution(
     """
     if not donors or not receivers:
         return []
-
-    # Filter eligible edges
-    edges: list[EdgeTuple] = []
-    for d_idx, d in enumerate(donors):
-        if d.eligible_surplus <= 0 or d.batch_quantity <= 0:
-            continue
-        days_to_expiry = (d.batch_expiry_date - ref_date).days
-        if days_to_expiry <= 0:
-            continue  # Never distribute expired medicines
-
-        for r_idx, r in enumerate(receivers):
-            if d.facility_id == r.facility_id or r.requirement_qty <= 0:
-                continue
-            if not can_store(d.storage_requirements, r.storage_requirements):
-                continue
-
-            dist_km = haversine_km(d.latitude, d.longitude, r.latitude, r.longitude)
-            transport_days = estimate_transport_days(dist_km)
-            # Ensure medicine remains valid for expected transport + usage period
-            if days_to_expiry <= math.ceil(transport_days) + min_usage_buffer_days:
-                continue
-
-            edges.append((d_idx, r_idx, dist_km, transport_days, days_to_expiry))
+    edges = _eligible_edges(donors, receivers, ref_date, min_usage_buffer_days)
 
     if not edges:
         return []
@@ -259,8 +269,14 @@ def _build_plans(
                 donor_safety_stock=d.safety_stock,
                 receiver_stock_before=r_before,
                 receiver_stock_after=r_after,
-                expiry_validation=f"Valid ({days_to_exp}d remaining; exceeds {transport_days}d transit + {min_usage_buffer_days}d buffer)",
-                expected_benefit=f"Extends receiver coverage by +{added_days} days; preserves donor safety stock ({d_after} >= {d.safety_stock})",
+                expiry_validation=(
+                    f"Valid ({days_to_exp}d remaining; exceeds {transport_days}d transit "
+                    f"+ {min_usage_buffer_days}d buffer)"
+                ),
+                expected_benefit=(
+                    f"Extends receiver coverage by +{added_days} days; "
+                    f"preserves donor safety stock ({d_after} >= {d.safety_stock})"
+                ),
                 validation_status="Validated",
                 reason=(
                     f"{r.facility_name} faces shortage ({r.usable_stock} units, {r.daily_demand:.1f}/day); "

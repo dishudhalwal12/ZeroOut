@@ -20,7 +20,7 @@ import { MedicinesPage } from '../pages/MedicinesPage';
 import { InventoryPage } from '../pages/InventoryPage';
 import { UsersPage } from '../pages/UsersPage';
 import { api } from '../services/api';
-import { makeUser, mockApiResponse, setSessionUser } from './factories';
+import { makeUser, mockApiResponse } from './factories';
 
 // jsdom has no canvas implementation; axe measures icon ligatures via
 // measureText, so stub the narrow surface axe touches (no stderr noise).
@@ -105,10 +105,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('AlertsPage has no serious or critical violations', async () => {
-    setSessionUser();
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser()}>
           <AlertsPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -118,10 +117,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('ReportsPage has no serious or critical violations', async () => {
-    setSessionUser();
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser()}>
           <ReportsPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -134,10 +132,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('SettingsPage has no serious or critical violations', async () => {
-    setSessionUser(makeUser({ role: 'System Administrator' }));
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser({ role: 'System Administrator' })}>
           <SettingsPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -147,10 +144,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('PredictionsPage has no serious or critical violations', async () => {
-    setSessionUser();
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser()}>
           <PredictionsPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -165,10 +161,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('DashboardPage has no serious or critical violations', async () => {
-    setSessionUser();
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser()}>
           <DashboardPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -178,10 +173,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('RedistributionPage has no serious or critical violations', async () => {
-    setSessionUser();
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser()}>
           <RedistributionPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -191,10 +185,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('TransfersPage has no serious or critical violations', async () => {
-    setSessionUser();
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser()}>
           <TransfersPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -204,10 +197,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('ProcurementPage has no serious or critical violations', async () => {
-    setSessionUser();
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser()}>
           <ProcurementPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -217,10 +209,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('ExpiryPage has no serious or critical violations', async () => {
-    setSessionUser();
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser()}>
           <ExpiryPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -230,10 +221,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('SimulationPage has no serious or critical violations', async () => {
-    setSessionUser();
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser()}>
           <SimulationPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -243,10 +233,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('AssistantPage has no serious or critical violations', async () => {
-    setSessionUser();
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser()}>
           <AssistantPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -256,10 +245,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('FacilitiesPage has no serious or critical violations', async () => {
-    setSessionUser();
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser()}>
           <FacilitiesPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -269,10 +257,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('MedicinesPage has no serious or critical violations', async () => {
-    setSessionUser();
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser()}>
           <MedicinesPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -282,10 +269,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('InventoryPage has no serious or critical violations', async () => {
-    setSessionUser();
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser()}>
           <InventoryPage />
         </AuthProvider>
       </MemoryRouter>,
@@ -295,10 +281,9 @@ describe('axe-core audit (no serious/critical violations)', () => {
   });
 
   it('UsersPage has no serious or critical violations', async () => {
-    setSessionUser(makeUser({ role: 'System Administrator' }));
     const { container } = render(
       <MemoryRouter>
-        <AuthProvider>
+        <AuthProvider initialUser={makeUser({ role: 'System Administrator' })}>
           <UsersPage />
         </AuthProvider>
       </MemoryRouter>,

@@ -2,10 +2,10 @@ import React, { act } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import { AuthProvider, useAuth } from '../contexts/AuthContext';
+import { AuthProvider, useAuth, type User } from '../contexts/AuthContext';
 
 import { api } from '../services/api';
-import { makeUser, mockApiResponse, setSessionUser } from './factories';
+import { makeUser, mockApiResponse } from './factories';
 
 const Probe: React.FC = () => {
   const { user, loading, login, logout } = useAuth();
@@ -23,9 +23,9 @@ const Probe: React.FC = () => {
   );
 };
 
-function renderProbe() {
+function renderProbe(initialUser?: User) {
   return render(
-    <AuthProvider>
+    <AuthProvider initialUser={initialUser}>
       <Probe />
     </AuthProvider>,
   );
@@ -41,17 +41,15 @@ describe('AuthContext branch coverage', () => {
     vi.restoreAllMocks();
   });
 
-  it('ignores malformed cached profile JSON', async () => {
-    window.localStorage.setItem('zeroout_user', '{bad json');
-    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ authenticated: false, demo_enabled: false, demo_roles: [], user: null }));
+  it('ignores a malformed session payload', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse(null));
     
     renderProbe();
     expect(await screen.findByText('anonymous')).toBeInTheDocument();
   });
 
-  it('ignores cached profile with a non-numeric id', async () => {
-    window.localStorage.setItem('zeroout_user', JSON.stringify({ id: 'x', email: 'a@b.co' }));
-    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ authenticated: false, demo_enabled: false, demo_roles: [], user: null }));
+  it('ignores a session user with a non-numeric id', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ authenticated: true, demo_enabled: false, user: { id: 'x', email: 'a@b.co' } }));
     
     renderProbe();
     expect(await screen.findByText('anonymous')).toBeInTheDocument();
@@ -63,18 +61,11 @@ describe('AuthContext branch coverage', () => {
     expect(await screen.findByText('restored@zeroout.ai')).toBeInTheDocument();
   });
 
-  it('survives storage failure while caching the restored profile', async () => {
+  it('restores the session into memory without writing to storage', async () => {
     vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ authenticated: true, demo_enabled: false, user: makeUser({ email: 'restored@zeroout.ai' }) }));
-    const original = window.localStorage.setItem;
-    window.localStorage.setItem = () => {
-      throw new Error('storage unavailable');
-    };
-    try {
-      renderProbe();
-      expect(await screen.findByText('restored@zeroout.ai')).toBeInTheDocument();
-    } finally {
-      window.localStorage.setItem = original;
-    }
+    renderProbe();
+    expect(await screen.findByText('restored@zeroout.ai')).toBeInTheDocument();
+    expect(window.localStorage.getItem('zeroout_user')).toBeNull();
   });
 
   it('handles a string rejection from the session probe without a response object', async () => {
@@ -110,48 +101,32 @@ describe('AuthContext branch coverage', () => {
     });
   });
 
-  it('login still sets the user when profile caching throws', async () => {
+  it('login sets the user in memory without writing to storage', async () => {
     vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ authenticated: false, demo_enabled: false, demo_roles: [], user: null }));
     vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({ user: makeUser() }));
     renderProbe();
     expect(await screen.findByText('anonymous')).toBeInTheDocument();
-    const original = window.localStorage.setItem;
-    window.localStorage.setItem = () => {
-      throw new Error('storage unavailable');
-    };
-    try {
-      fireEvent.click(screen.getByRole('button', { name: /login probe/i }));
-      expect(await screen.findByText('network@zeroout.ai')).toBeInTheDocument();
-    } finally {
-      window.localStorage.setItem = original;
-    }
+    fireEvent.click(screen.getByRole('button', { name: /login probe/i }));
+    expect(await screen.findByText('network@zeroout.ai')).toBeInTheDocument();
+    expect(window.localStorage.getItem('zeroout_user')).toBeNull();
   });
 
   it('logout failure still clears the local user', async () => {
-    setSessionUser(makeUser());
     vi.spyOn(api, 'post').mockRejectedValue(new Error('logout exploded'));
-    renderProbe();
+    renderProbe(makeUser());
     expect(await screen.findByText('network@zeroout.ai')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /logout probe/i }));
     expect(await screen.findByText('anonymous')).toBeInTheDocument();
     expect(window.localStorage.getItem('zeroout_user')).toBeNull();
   });
 
-  it('logout still clears the user when storage removal throws', async () => {
-    setSessionUser(makeUser());
+  it('logout clears the user and writes nothing to storage', async () => {
     vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({ detail: 'Logged out' }));
-    renderProbe();
+    renderProbe(makeUser());
     expect(await screen.findByText('network@zeroout.ai')).toBeInTheDocument();
-    const original = window.localStorage.removeItem;
-    window.localStorage.removeItem = () => {
-      throw new Error('storage unavailable');
-    };
-    try {
-      fireEvent.click(screen.getByRole('button', { name: /logout probe/i }));
-      expect(await screen.findByText('anonymous')).toBeInTheDocument();
-    } finally {
-      window.localStorage.removeItem = original;
-    }
+    fireEvent.click(screen.getByRole('button', { name: /logout probe/i }));
+    expect(await screen.findByText('anonymous')).toBeInTheDocument();
+    expect(window.localStorage.getItem('zeroout_user')).toBeNull();
   });
 
   it('useAuth outside the provider throws', () => {

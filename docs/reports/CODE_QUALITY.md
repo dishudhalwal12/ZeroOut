@@ -29,8 +29,14 @@ backend/app/
 │   ├── procurement_service.py    # procurement recommendations
 │   ├── simulation_service.py     # what-if surge simulation
 │   ├── _common.py                # usable-stock maps, lead time, incoming orders
-│   ├── intelligence_service.py   # thin facade re-exporting the domain services (back-compat)
-│   ├── assistant/               # intent.py (Intent classifier), entities.py, context.py, engine.py (grounding + Gemini)
+│   ├── auth_service.py            # credential verification, token rotation, user admin
+│   ├── dashboard_service.py       # dashboard aggregations
+│   ├── inventory_service.py       # inventory/consumption stock reconciliation
+│   ├── facility_service.py / medicine_service.py / batch_service.py / report_service.py
+│   ├── serializers.py             # serialize_<entity> response mappers (single convention)
+│   ├── prediction_jobs_service.py # persisted prediction-job outcomes
+│   ├── predictions_queries.py     # prediction list/status/get/compare reads
+│   ├── assistant/               # intent.py, entities.py, context.py, grounding.py, engine.py
 │   ├── assistant/ engine.py      # answer engine (direct imports; no facade module)
 │   ├── transfer_service.py       # transfer state machine + stock reconciliation
 │   ├── transfer_validation.py    # manual-transfer expiry/storage guard shared by create/dispatch
@@ -50,7 +56,7 @@ routers contain no business math; the services contain no SQL string building.
 | Layer | Mechanism | Status |
 |---|---|---|
 | Backend request/response | Pydantic v2 with `Field(min_length=…, ge=…, le=…)` constraints on quantity/length/range fields; typed `AssistantContext`/`PredictionOut` (uncertainty + feature-importance fields, zero `Any` anywhere in `backend/app` (explicit `response_model` schemas for every endpoint; grep `\bAny\b` = 0 hits)) | Domain modules under `backend/app/schemas/` re-exported by `schemas/__init__.py` |
-| Backend static types | `mypy` (`check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `strict_equality`) | `mypy app` -> *Success: no issues found in 77 source files* (strict `disallow_untyped_defs`; config in `backend/pyproject.toml`, CI gate) |
+| Backend static types | `mypy` (`check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `strict_equality`) | `mypy app` -> *Success: no issues found in 89 source files* (strict `disallow_untyped_defs`; config in `backend/pyproject.toml`, CI gate) |
 | Backend ORM | SQLAlchemy 2.x typed models with explicit columns and relationships | `backend/app/models/models.py` + `security_models.py` |
 | Frontend | TypeScript `strict: true`, **`noUnusedLocals: true`**, **`noUnusedParameters: true`** | `frontend/tsconfig.json`; `tsc --noEmit` exits 0 |
 | Frontend state | Typed interfaces per page (e.g. `AtRiskBatch`, `SupportingData`, `ShortageEvidence`) | `frontend/src/pages/*.tsx` |
@@ -88,12 +94,12 @@ guaranteed by construction. The test-coupled `services/assistant_service.py` fac
 deleted — routers and tests import `app.services.assistant.engine`/`intent`/`context`
 directly. `frontend/src/pages/DashboardPage.tsx` is split into
 `components/dashboard/NetworkPulseHero.tsx`, `DashboardCharts.tsx`, and
-`ActivityFeeds.tsx` (page now 162 lines), shared chart colors live in
+`ActivityFeeds.tsx` (page now 163 lines), shared chart colors live in
 `frontend/src/constants/charts.ts`, and `backend/app/utils/seed.py` is
 split with static catalogs/scenario builders in `seed_catalog.py` plus
-`seed_consumption.py` (seed.py now 235 lines). Every production file in
+`seed_consumption.py` (seed.py now 258 lines). Every production file in
 `backend/app/` and `frontend/src/` is at or under 380 lines (largest:
-`api/auth.py` at 378) — oversized modules are split by concern
+`utils/seed_catalog.py` at 378) — oversized modules are split by concern
 (`ml/features.py`, `algorithms/_solver.py` + `_plan_types.py`,
 `models/security_models.py`, `database/reconcile.py`,
 `api/predictions_helpers.py`, `services/prediction_execution.py`,

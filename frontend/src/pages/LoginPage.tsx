@@ -7,6 +7,8 @@ import { Lock, Mail } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { api, getErrorMessage } from '../services/api';
 import { Button, Card, ErrorBanner, ZeroOutMark } from '../components/UI';
+import { DemoAccessPanel } from '../components/login/DemoAccessPanel';
+import { LoginHeroPanel } from '../components/login/LoginHeroPanel';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -15,18 +17,7 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
-// Server-gated demo sandbox roles: sign-in goes through
-// POST /api/auth/demo-login; no passwords exist in the frontend.
-// The backend decides which roles are offered via GET /api/auth/session:
-// all four outside production, and only facility_manager /
-// procurement_officer in production (privileged roles always 403 there).
-const DEMO_ROLES = [
-  { key: 'network_admin', label: 'Network Admin', email: 'network@zeroout.ai' },
-  { key: 'system_admin', label: 'System Admin', email: 'sysadmin@zeroout.ai' },
-  { key: 'facility_manager', label: 'Facility A Manager', email: 'manager.a@zeroout.ai' },
-  { key: 'procurement_officer', label: 'Procurement Officer', email: 'procurement@zeroout.ai' },
-];
-
+/** Sign-in page: credentialed login plus server-gated one-click demo roles. */
 export const LoginPage: React.FC = () => {
   const { login, demoLogin } = useAuth();
   const navigate = useNavigate();
@@ -93,77 +84,7 @@ export const LoginPage: React.FC = () => {
       >
         Skip to main content
       </a>
-      <div className="relative hidden flex-col overflow-hidden bg-brand-900 text-white lg:col-span-7 lg:flex">
-        <div aria-hidden="true" className="absolute inset-0">
-          <div
-            className="absolute inset-0"
-            style={{
-              backgroundImage:
-                'linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px)',
-              backgroundSize: '48px 48px',
-            }}
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(640px circle at 18% 18%, rgba(20,184,166,0.16), transparent 60%), radial-gradient(520px circle at 85% 90%, rgba(255,255,255,0.08), transparent 55%)',
-            }}
-          />
-        </div>
-        <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col justify-between px-6 py-12 lg:px-10">
-        <div className="flex items-center gap-3">
-          <ZeroOutMark className="h-10 w-10 text-white" />
-          <div>
-            <p className="text-base font-bold leading-tight tracking-[0.22em]">ZEROOUT</p>
-            <p className="text-[11px] uppercase tracking-[0.18em] text-slate-300">Supply Intelligence</p>
-          </div>
-        </div>
-        <div className="w-full space-y-8 py-12">
-          <div className="space-y-4">
-            <p className="text-4xl font-bold leading-tight tracking-tight">
-              Prevent Essential Medicine Stockouts Before They Happen.
-            </p>
-            <p className="max-w-lg text-base leading-relaxed text-slate-300">
-              Predictive demand forecasting, FEFO expiry intelligence, and constrained
-              redistribution — one calm operating picture for the whole facility network.
-            </p>
-          </div>
-          <div className="divide-y divide-white/10 border-y border-white/10">
-            <div className="flex gap-4 py-4">
-              <span className="text-xs font-semibold tabular-nums text-accent-300">01</span>
-              <div>
-                <p className="text-sm font-semibold text-white">Predictive ML Forecasting</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
-                  Stockout risk projected for every facility-medicine pair.
-                </p>
-              </div>
-            </div>
-            <div className="flex gap-4 py-4">
-              <span className="text-xs font-semibold tabular-nums text-accent-300">02</span>
-              <div>
-                <p className="text-sm font-semibold text-white">FEFO Expiry Intelligence</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
-                  First-expiry-first-out flags batches at risk before they expire.
-                </p>
-              </div>
-            </div>
-            <div className="flex gap-4 py-4">
-              <span className="text-xs font-semibold tabular-nums text-accent-300">03</span>
-              <div>
-                <p className="text-sm font-semibold text-white">OR-Tools Redistribution</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
-                  Constrained transfers that protect donor safety stock.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-        <p className="text-xs tabular-nums text-slate-300">
-          Deterministic Seed Network • 12 Facilities • 32 Essential Medicines
-        </p>
-        </div>
-      </div>
+      <LoginHeroPanel />
       <div className="flex min-h-screen items-center justify-center p-6 sm:p-10 lg:col-span-5 lg:min-h-0">
       <main id="main-content" className="flex w-full max-w-md justify-center">
         <Card className="w-full max-w-md p-8 shadow-xl">
@@ -194,13 +115,15 @@ export const LoginPage: React.FC = () => {
                 id="email"
                 type="email"
                 autoComplete="username"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? 'email-error' : undefined}
                 {...register('email')}
                 className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-xl bg-white/80 focus:ring-2 focus:ring-brand-700 focus:border-brand-700 outline-none"
                 placeholder="network@zeroout.ai"
               />
             </div>
             {errors.email && (
-              <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>
+              <p id="email-error" role="alert" className="mt-1 text-xs text-red-600">{errors.email.message}</p>
             )}
           </div>
 
@@ -214,13 +137,15 @@ export const LoginPage: React.FC = () => {
                 id="password"
                 type="password"
                 autoComplete="current-password"
+                aria-invalid={Boolean(errors.password)}
+                aria-describedby={errors.password ? 'password-error' : undefined}
                 {...register('password')}
                 className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-xl bg-white/80 focus:ring-2 focus:ring-brand-700 focus:border-brand-700 outline-none"
                 placeholder="••••••••"
               />
             </div>
             {errors.password && (
-              <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
+              <p id="password-error" role="alert" className="mt-1 text-xs text-red-600">{errors.password.message}</p>
             )}
           </div>
 
@@ -230,29 +155,11 @@ export const LoginPage: React.FC = () => {
         </form>
 
         {demoEnabled && (
-        <div className="mt-6 pt-5 border-t border-slate-200">
-          <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2.5">
-            Demo Role Sign-In (Simulated Network)
-          </p>
-          <p className="text-[11px] text-slate-600 mb-2.5">
-            {scopedDemoOnly
-              ? 'One-click demo sign-in for the simulated network. Privileged admin roles require credentialed login in production.'
-              : 'Local development / demo seed only — server-gated sign-in, no passwords stored in the browser.'}
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {DEMO_ROLES.filter((role) => demoRoles.length === 0 || demoRoles.includes(role.key)).map((role) => (
-              <button
-                key={role.key}
-                type="button"
-                onClick={() => void enterDemoRole(role.key)}
-                className="text-left px-2.5 py-2 rounded-xl border border-slate-200 bg-white/70 hover:border-brand-700 hover:bg-brand-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
-              >
-                <span className="block text-xs font-semibold text-slate-800">{role.label}</span>
-                <span className="block text-[10px] text-slate-600 truncate">{role.email}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+          <DemoAccessPanel
+            demoRoles={demoRoles}
+            scopedDemoOnly={scopedDemoOnly}
+            onDemoLogin={(role) => void enterDemoRole(role)}
+          />
         )}
         </Card>
       </main>

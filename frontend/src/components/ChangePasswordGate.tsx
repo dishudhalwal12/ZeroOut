@@ -60,7 +60,7 @@ export const ChangePasswordGate: React.FC = () => {
 
           {error && (
             <div className="mb-4">
-              <ErrorBanner message={error} onDismiss={() => setError(null)} />
+              <ErrorBanner id="change-password-error" message={error} onDismiss={() => setError(null)} />
             </div>
           )}
 
@@ -73,6 +73,8 @@ export const ChangePasswordGate: React.FC = () => {
                 <Lock className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
                 <input
                   id="gate-current-password"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'change-password-error' : undefined}
                   type="password"
                   autoComplete="current-password"
                   required
@@ -90,6 +92,8 @@ export const ChangePasswordGate: React.FC = () => {
                 <Lock className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
                 <input
                   id="gate-new-password"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'change-password-error' : undefined}
                   type="password"
                   autoComplete="new-password"
                   required
@@ -107,6 +111,8 @@ export const ChangePasswordGate: React.FC = () => {
                 <Lock className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
                 <input
                   id="gate-confirm-password"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'change-password-error' : undefined}
                   type="password"
                   autoComplete="new-password"
                   required

@@ -24,7 +24,15 @@ export function makeUser(overrides: Partial<User> = {}): User {
   };
 }
 
-/** Seed the (non-sensitive) cached profile AuthProvider paints from. */
+/** In-memory session user recorded for the next AuthProvider mount (no Web Storage). */
+let memorySessionUser: User | null = null;
+
+/** Record the session user the next rendered AuthProvider should start with. */
 export function setSessionUser(user: User = makeUser()): void {
-  window.localStorage.setItem('zeroout_user', JSON.stringify(user));
+  memorySessionUser = user;
+}
+
+/** The session user recorded via setSessionUser (or null when none was set). */
+export function peekSessionUser(): User | null {
+  return memorySessionUser;
 }

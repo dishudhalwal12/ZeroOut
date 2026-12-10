@@ -23,6 +23,7 @@ const fallbackClient = new QueryClient({
 
 const registeredClients = new Set<QueryClient>();
 
+/** App-wide TanStack Query client (single cached instance). */
 export function createAppQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: QUERY_STALE_TIME_MS } },
@@ -35,6 +36,7 @@ export function createAppQueryClient(): QueryClient {
  * create/update/delete/approve/dispatch/receive/run/reset mutation so the
  * UI never serves stale reads.
  */
+/** Invalidate cached queries by key prefix after mutations. */
 export function invalidateQueryCache(prefix?: string): void {
   registeredClients.add(fallbackClient);
   registeredClients.forEach((client) => {
@@ -46,6 +48,7 @@ export function invalidateQueryCache(prefix?: string): void {
   });
 }
 
+/** Typed query hook wrapping TanStack Query with AbortSignal. */
 export function useQueryResource<T>(
   queryKey: readonly unknown[],
   fetcher: (signal: AbortSignal) => Promise<T>,

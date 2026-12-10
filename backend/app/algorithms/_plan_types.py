@@ -20,7 +20,8 @@ AllocationTuple = tuple[int, int, int, float, float]
 
 @dataclass
 class DonorBatchOption:
-    """One donor facility batch: eligible surplus above safety+7d reserve, batch quantity/expiry/storage, geo position."""
+    """One donor facility batch: eligible surplus above safety+7d reserve,
+    batch quantity/expiry/storage, geo position."""
 
     facility_id: int
     facility_name: str
@@ -38,7 +39,8 @@ class DonorBatchOption:
 
 @dataclass
 class ReceiverNeed:
-    """One receiver facility need: usable stock, safety stock, daily demand, requirement quantity, storage, geo position."""
+    """One receiver facility need: usable stock, safety stock, daily demand,
+    requirement quantity, storage, geo position."""
 
     facility_id: int
     facility_name: str
@@ -53,7 +55,8 @@ class ReceiverNeed:
 
 @dataclass
 class OptimizedTransferPlan:
-    """Validated allocation with donor/receiver before-after stock, distance/transit, expiry validation, benefit, priority."""
+    """Validated allocation with donor/receiver before-after stock,
+    distance/transit, expiry validation, benefit, priority."""
 
     source_facility_id: int
     source_facility_name: str

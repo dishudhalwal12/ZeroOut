@@ -1,8 +1,7 @@
 import { mockApiResponse } from './factories';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { renderPage, setNetworkSession } from './testUtils';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthProvider } from '../contexts/AuthContext';
 import { Button, ConfirmDialog } from '../components/UI';
 
 
@@ -24,31 +23,7 @@ import { SimulationPage } from '../pages/SimulationPage';
 
 import { api } from '../services/api';
 
-function setSession() {
-  window.localStorage.setItem(
-    'zeroout_user',
-    JSON.stringify({
-      id: 2,
-      full_name: 'Network Command Lead',
-      email: 'network@zeroout.ai',
-      role: 'Network Administrator',
-      facility_id: null,
-      is_active: true,
-    })
-  );
-}
 
-async function renderPage(page: React.ReactElement) {
-  let utils!: ReturnType<typeof render>;
-  await act(async () => {
-    utils = render(
-      <AuthProvider>
-        <MemoryRouter>{page}</MemoryRouter>
-      </AuthProvider>
-    );
-  });
-  return utils;
-}
 
 describe('ConfirmDialog busy guard', () => {
   it('ignores Escape, backdrop click and Tab-trap dismissal while busy', () => {
@@ -132,15 +107,37 @@ describe('LoginPage landmark and successful sign-in', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
 
+    // Successful sign-in navigates away from /login (in-memory session only;
+    // nothing is persisted to Web Storage).
     await waitFor(() => {
-      expect(JSON.parse(window.localStorage.getItem('zeroout_user') ?? '{}').email).toBe('network@zeroout.ai');
+      expect(screen.queryByRole('button', { name: /^sign in$/i })).not.toBeInTheDocument();
     });
+    expect(window.localStorage.getItem('zeroout_user')).toBeNull();
+  });
+
+  it('associates inline validation errors with their inputs via aria attributes', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ authenticated: false, demo_enabled: false, demo_roles: [], user: null }));
+    await renderPage(<LoginPage />);
+    // Native type=email validation intercepts malformed addresses before
+    // zod runs, so drive the reachable field error (short password).
+    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'user@example.com' } });
+    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'short' } });
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+    const passwordError = await screen.findByText(/at least 8 characters/i);
+    expect(passwordError).toHaveAttribute('id', 'password-error');
+    expect(passwordError).toHaveAttribute('role', 'alert');
+    const passwordInput = screen.getByLabelText(/password/i);
+    expect(passwordInput).toHaveAttribute('aria-invalid', 'true');
+    expect(passwordInput).toHaveAttribute('aria-describedby', 'password-error');
+    const emailInput = screen.getByLabelText(/email address/i);
+    expect(emailInput).toHaveAttribute('aria-invalid', 'false');
+    expect(emailInput).not.toHaveAttribute('aria-describedby');
   });
 });
 
 describe('ReportsPage export and failure branches', () => {
   beforeEach(() => {
-    setSession();
+    setNetworkSession();
     vi.restoreAllMocks();
   });
   afterEach(() => {
@@ -198,7 +195,7 @@ describe('ReportsPage export and failure branches', () => {
 
 describe('SimulationPage overrides, reset and error branches', () => {
   beforeEach(() => {
-    setSession();
+    setNetworkSession();
     vi.restoreAllMocks();
   });
 

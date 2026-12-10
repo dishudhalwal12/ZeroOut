@@ -192,6 +192,108 @@ def _fallback_result(
     )
 
 
+def _empty_history_result() -> ForecastModelResult:
+    """Zero-demand result when no consumption history exists at all."""
+    return ForecastModelResult(
+        predicted_daily_demand=0.0,
+        model_name="Moving Average (Baseline)",
+        mae=None,
+        rmse=None,
+        confidence_note="No consumption history available; demand estimated as 0.0 units/day.",
+        model_comparison=[],
+        demand_low=0.0,
+        demand_high=0.0,
+        model_feature_importances=dict(MOVING_AVERAGE_LAG_WEIGHTS),
+    )
+
+
+# (name, mae, rmse, next_pred, test_preds, feature_importances)
+_Candidate = tuple[str, float, float, float, "np.ndarray", dict[str, float]]
+
+
+def _fit_and_select_model(
+    series: np.ndarray,
+    series_dates: list[date],
+    X_train: np.ndarray,
+    X_test: np.ndarray,
+    y_train: np.ndarray,
+    y_test: np.ndarray,
+) -> tuple[_Candidate, list[_Candidate]]:
+    """Fit MA/RF/GB candidates on the train split; return (winner, all candidates)."""
+    # Heavy ML stack loads here (first ML-backed forecast on this instance;
+    # cached in sys.modules afterwards). Short-series fallbacks never pay
+    # this import cost.
+    from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+    from sklearn.metrics import mean_absolute_error, root_mean_squared_error
+
+    n = len(series)
+    ma_test_preds = X_test[:, _ROLL7_IDX]
+    candidates: list[_Candidate] = [
+        (
+            "Moving Average (Baseline)",
+            float(mean_absolute_error(y_test, ma_test_preds)),
+            float(root_mean_squared_error(y_test, ma_test_preds)),
+            float(series[-7:].mean()),
+            ma_test_preds,
+            dict(MOVING_AVERAGE_LAG_WEIGHTS),
+        )
+    ]
+    latest_row = _feature_row(series, n, series_dates).reshape(1, -1)
+    for name, params, model_cls in (
+        ("Random Forest Regressor", RF_PARAMS, RandomForestRegressor),
+        ("Gradient Boosting Regressor", GB_PARAMS, GradientBoostingRegressor),
+    ):
+        model = model_cls(**params)
+        model.fit(X_train, y_train)
+        test_preds = model.predict(X_test)
+        importances = {
+            fname: round(float(value), 4)
+            for fname, value in zip(FEATURE_NAMES, model.feature_importances_, strict=True)
+        }
+        candidates.append(
+            (
+                name,
+                float(mean_absolute_error(y_test, test_preds)),
+                float(root_mean_squared_error(y_test, test_preds)),
+                float(max(0.0, model.predict(latest_row)[0])),
+                test_preds,
+                importances,
+            )
+        )
+    return min(candidates, key=lambda c: c[2]), candidates
+
+
+def _build_forecast_result(
+    best: _Candidate,
+    candidates: list[_Candidate],
+    y_test: np.ndarray,
+    test_size: int,
+) -> ForecastModelResult:
+    """Assemble the selected forecast with its 80% empirical uncertainty band."""
+    best_name, best_mae, best_rmse, best_pred, best_test_preds, best_importances = best
+    comparison: list[ModelMetrics] = [
+        {"model": name, "mae": round(mae, 3), "rmse": round(rmse, 3)}
+        for name, mae, rmse, *_ in candidates
+    ]
+    predicted = round(float(best_pred), 2)
+    demand_low, demand_high = _uncertainty_band(predicted, y_test - best_test_preds)
+    return ForecastModelResult(
+        predicted_daily_demand=predicted,
+        model_name=best_name,
+        mae=round(best_mae, 3),
+        rmse=round(best_rmse, 3),
+        confidence_note=(
+            f"Validated on {test_size}-day chronological holdout "
+            f"(MAE={best_mae:.2f}, RMSE={best_rmse:.2f} units/day). "
+            f"80% uncertainty band: {demand_low:.2f}-{demand_high:.2f} units/day."
+        ),
+        model_comparison=comparison,
+        demand_low=demand_low,
+        demand_high=demand_high,
+        model_feature_importances=best_importances,
+    )
+
+
 def _forecast_daily_demand_uncached(
     daily_quantities: list[int],
     end_date: date | None = None,
@@ -207,18 +309,7 @@ def _forecast_daily_demand_uncached(
     import numpy as np
 
     if not daily_quantities:
-        return ForecastModelResult(
-            predicted_daily_demand=0.0,
-            model_name="Moving Average (Baseline)",
-            mae=None,
-            rmse=None,
-            confidence_note="No consumption history available; demand estimated as 0.0 units/day.",
-            model_comparison=[],
-            demand_low=0.0,
-            demand_high=0.0,
-            model_feature_importances=dict(MOVING_AVERAGE_LAG_WEIGHTS),
-        )
-
+        return _empty_history_result()
     series = np.asarray(daily_quantities, dtype=float)
     n = len(series)
     if n < ML_MIN_SERIES:
@@ -228,7 +319,6 @@ def _forecast_daily_demand_uncached(
             "using transparent Moving Average baseline.",
             [{"model": "Moving Average (Baseline)", "mae": None, "rmse": None}],
         )
-
     series_dates = _series_dates(n, end_date)
     X, y = _build_lag_features(series, series_dates, censored)
     if len(X) < 6:
@@ -237,89 +327,11 @@ def _forecast_daily_demand_uncached(
             "Insufficient lagged samples after feature construction; using Moving Average baseline.",
             [{"model": "Moving Average (Baseline)", "mae": None, "rmse": None}],
         )
-
     # Time-based chronological split (80% train, 20% test) - NO random shuffling
     split_idx = max(4, int(len(X) * 0.8))
     X_train, X_test = X[:split_idx], X[split_idx:]
     y_train, y_test = y[:split_idx], y[split_idx:]
-
     if len(X_test) == 0:
-        return _fallback_result(
-            series,
-            "Test split empty; using Moving Average baseline.",
-            [],
-        )
-
-    # Heavy ML stack loads here (first ML-backed forecast on this instance;
-    # cached in sys.modules afterwards). Short-series fallbacks above never
-    # pay this import cost.
-    from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
-    from sklearn.metrics import mean_absolute_error, root_mean_squared_error
-
-    # 1. Moving Average Baseline evaluation on test set (using roll_7 feature)
-    ma_test_preds = X_test[:, _ROLL7_IDX]
-    ma_mae = float(mean_absolute_error(y_test, ma_test_preds))
-    ma_rmse = float(root_mean_squared_error(y_test, ma_test_preds))
-
-    roll_7_last = float(series[-7:].mean())
-    # (name, mae, rmse, next_pred, test_preds, feature_importances)
-    candidates: list[tuple[str, float, float, float, np.ndarray, dict[str, float]]] = [
-        ("Moving Average (Baseline)", ma_mae, ma_rmse, roll_7_last, ma_test_preds, dict(MOVING_AVERAGE_LAG_WEIGHTS))
-    ]
-
-    # Latest feature row for next-day prediction
-    latest_row = _feature_row(series, n, series_dates).reshape(1, -1)
-
-    # 2. Random Forest Regressor
-    rf = RandomForestRegressor(**RF_PARAMS)
-    rf.fit(X_train, y_train)
-    rf_test_preds = rf.predict(X_test)
-    rf_mae = float(mean_absolute_error(y_test, rf_test_preds))
-    rf_rmse = float(root_mean_squared_error(y_test, rf_test_preds))
-    rf_next = float(max(0.0, rf.predict(latest_row)[0]))
-    rf_importances = {
-        name: round(float(value), 4) for name, value in zip(FEATURE_NAMES, rf.feature_importances_, strict=True)
-    }
-    candidates.append(("Random Forest Regressor", rf_mae, rf_rmse, rf_next, rf_test_preds, rf_importances))
-
-    # 3. Gradient Boosting Regressor
-    gb = GradientBoostingRegressor(**GB_PARAMS)
-    gb.fit(X_train, y_train)
-    gb_test_preds = gb.predict(X_test)
-    gb_mae = float(mean_absolute_error(y_test, gb_test_preds))
-    gb_rmse = float(root_mean_squared_error(y_test, gb_test_preds))
-    gb_next = float(max(0.0, gb.predict(latest_row)[0]))
-    gb_importances = {
-        name: round(float(value), 4) for name, value in zip(FEATURE_NAMES, gb.feature_importances_, strict=True)
-    }
-    candidates.append(("Gradient Boosting Regressor", gb_mae, gb_rmse, gb_next, gb_test_preds, gb_importances))
-
-    # Select best model by lowest validation RMSE
-    best_name, best_mae, best_rmse, best_pred, best_test_preds, best_importances = min(
-        candidates, key=lambda c: c[2]
-    )
-
-    comparison: list[ModelMetrics] = [
-        {"model": name, "mae": round(mae, 3), "rmse": round(rmse, 3)}
-        for name, mae, rmse, *_ in candidates
-    ]
-
-    predicted = round(float(best_pred), 2)
-    residuals = y_test - best_test_preds
-    demand_low, demand_high = _uncertainty_band(predicted, residuals)
-
-    return ForecastModelResult(
-        predicted_daily_demand=predicted,
-        model_name=best_name,
-        mae=round(best_mae, 3),
-        rmse=round(best_rmse, 3),
-        confidence_note=(
-            f"Validated on {len(X_test)}-day chronological holdout "
-            f"(MAE={best_mae:.2f}, RMSE={best_rmse:.2f} units/day). "
-            f"80% uncertainty band: {demand_low:.2f}-{demand_high:.2f} units/day."
-        ),
-        model_comparison=comparison,
-        demand_low=demand_low,
-        demand_high=demand_high,
-        model_feature_importances=best_importances,
-    )
+        return _fallback_result(series, "Test split empty; using Moving Average baseline.", [])
+    best, candidates = _fit_and_select_model(series, series_dates, X_train, X_test, y_train, y_test)
+    return _build_forecast_result(best, candidates, y_test, len(X_test))

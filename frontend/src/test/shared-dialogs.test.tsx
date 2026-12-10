@@ -1,39 +1,14 @@
 import { mockApiResponse } from './factories';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { renderPage, setSession } from './testUtils';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmDialog } from '../components/UI';
-import { AuthProvider } from '../contexts/AuthContext';
 
 import { PredictionsPage } from '../pages/PredictionsPage';
 
 import { api } from '../services/api';
 
-function setSession(role = 'System Administrator') {
-  window.localStorage.setItem(
-    'zeroout_user',
-    JSON.stringify({
-      id: 1,
-      full_name: 'Test Admin',
-      email: 'admin@zeroout.ai',
-      role,
-      facility_id: null,
-      is_active: true,
-    }),
-  );
-}
 
-async function renderPage(page: React.ReactElement) {
-  let utils!: ReturnType<typeof render>;
-  await act(async () => {
-    utils = render(
-      <AuthProvider>
-        <MemoryRouter>{page}</MemoryRouter>
-      </AuthProvider>,
-    );
-  });
-  return utils;
-}
 
 describe('Shared dialog accessibility', () => {
   beforeEach(() => {

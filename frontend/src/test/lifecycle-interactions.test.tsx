@@ -1,8 +1,8 @@
 import { mockApiResponse } from './factories';
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderPage, setSession, sessionUserForRole } from './testUtils';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import axios from 'axios';
-import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
 
 
@@ -16,31 +16,7 @@ import { SettingsPage } from '../pages/SettingsPage';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { api, getErrorMessage } from '../services/api';
 
-function setSession(role = 'System Administrator') {
-  window.localStorage.setItem(
-    'zeroout_user',
-    JSON.stringify({
-      id: 1,
-      full_name: 'Test Admin',
-      email: 'admin@zeroout.ai',
-      role,
-      facility_id: null,
-      is_active: true,
-    })
-  );
-}
 
-async function renderPage(page: React.ReactElement) {
-  let utils!: ReturnType<typeof render>;
-  await act(async () => {
-    utils = render(
-      <AuthProvider>
-        <MemoryRouter>{page}</MemoryRouter>
-      </AuthProvider>
-    );
-  });
-  return utils;
-}
 
 describe('TransfersPage interactions', () => {
   beforeEach(() => {
@@ -257,7 +233,7 @@ describe('AuthContext session bootstrap', () => {
       );
     };
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={sessionUserForRole()}>
         <LogoutProbe />
       </AuthProvider>
     );

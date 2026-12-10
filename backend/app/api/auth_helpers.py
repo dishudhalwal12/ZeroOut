@@ -32,7 +32,9 @@ def clear_auth_cookies(response: Response) -> None:
     """Delete both auth cookies with the same path/secure attributes used at login."""
     settings = get_settings()
     response.delete_cookie(ACCESS_COOKIE, path="/", secure=settings.cookie_secure, httponly=True, samesite="lax")
-    response.delete_cookie(REFRESH_COOKIE, path="/api/auth", secure=settings.cookie_secure, httponly=True, samesite="lax")
+    response.delete_cookie(
+        REFRESH_COOKIE, path="/api/auth", secure=settings.cookie_secure, httponly=True, samesite="lax"
+    )
 
 
 def want_bearer(request: Request) -> bool:
@@ -40,7 +42,9 @@ def want_bearer(request: Request) -> bool:
     return request.headers.get("X-Token-Response", "").strip().lower() == "bearer"
 
 
-def issue_tokens(db: Session, user: User, response: Response, include_bearer: bool = False) -> tuple[TokenResponse, str]:
+def issue_tokens(
+    db: Session, user: User, response: Response, include_bearer: bool = False
+) -> tuple[TokenResponse, str]:
     """Mint access+refresh tokens, persist the refresh jti, set cookies, and return the TokenResponse."""
     access_token, _j, _e = create_access_token({"sub": str(user.id), "role": user.role})
     refresh_token, refresh_jti, refresh_exp = create_refresh_token({"sub": str(user.id), "role": user.role})
@@ -48,7 +52,11 @@ def issue_tokens(db: Session, user: User, response: Response, include_bearer: bo
     db.flush()
     set_auth_cookies(response, access_token, refresh_token)
     if include_bearer:
-        return TokenResponse(access_token=access_token, token_type="bearer", refresh_token=refresh_token, user=UserOut.model_validate(user)), refresh_jti
+        token = TokenResponse(
+            access_token=access_token, token_type="bearer", refresh_token=refresh_token,
+            user=UserOut.model_validate(user),
+        )
+        return token, refresh_jti
     return TokenResponse(user=UserOut.model_validate(user)), refresh_jti
 
 

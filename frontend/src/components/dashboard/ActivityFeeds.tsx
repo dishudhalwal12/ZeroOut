@@ -1,8 +1,9 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, riskVariant } from '../UI';
-import type { RecentAlert, RecentAuditLog } from './types';
+import type { RecentAlert, RecentAuditLog } from './DashboardCharts';
 
+/** Recent unresolved alerts feed for the dashboard. */
 export const RecentAlertsCard: React.FC<{ alerts: RecentAlert[] }> = ({ alerts }) => {
   const navigate = useNavigate();
   return (
@@ -31,6 +32,7 @@ export const RecentAlertsCard: React.FC<{ alerts: RecentAlert[] }> = ({ alerts }
   );
 };
 
+/** Recent audit-log activity feed for the dashboard. */
 export const RecentAuditCard: React.FC<{ auditLogs: RecentAuditLog[] }> = ({ auditLogs }) => (
             <Card className="p-5 lg:col-span-5">
               <h2 className="text-sm font-semibold text-slate-800 mb-3">Recent Audit Activity</h2>

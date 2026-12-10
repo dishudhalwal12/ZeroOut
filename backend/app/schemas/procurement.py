@@ -27,7 +27,7 @@ class PurchaseOrderCreate(BaseModel):
     facility_id: int
     supplier_id: int
     medicine_id: int
-    quantity: int = Field(gt=0)
+    quantity: int = Field(gt=0, le=2147483647)
     order_date: date | None = None
     expected_delivery_date: date | None = None
 

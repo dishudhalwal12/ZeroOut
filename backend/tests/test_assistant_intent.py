@@ -75,7 +75,8 @@ def _ctx() -> AssistantContext:
 def test_entity_extraction_matches_live_context_records():
     ctx = _ctx()
     entities = extract_entities(
-        "What happens to Medicine X (Ceftriaxone 1g Inj) at Facility A - Apex Metro Medical Center if demand rises 40%?",
+        "What happens to Medicine X (Ceftriaxone 1g Inj) at Facility A - Apex Metro "
+        "Medical Center if demand rises 40%?",
         ctx,
     )
     assert entities.medicine_name == "Medicine X (Ceftriaxone 1g Inj)"

@@ -43,3 +43,13 @@
     }
   }
 }
+
+/* Login hero background layers (moved out of inline style objects). */
+.login-hero-grid {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.login-hero-glow {
+  background: radial-gradient(640px circle at 18% 18%, rgba(20, 184, 166, 0.16), transparent 60%), radial-gradient(520px circle at 85% 90%, rgba(255, 255, 255, 0.08), transparent 55%);
+}

@@ -14,7 +14,7 @@ from app.core.security import limiter
 from app.database.session import get_db
 from app.models import User
 from app.schemas import SimulationRequest, SimulationResponse
-from app.services.intelligence_service import run_simulation
+from app.services.simulation_service import run_simulation
 
 router = APIRouter(prefix="/api/simulation", tags=["Simulation"])
 

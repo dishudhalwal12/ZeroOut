@@ -80,7 +80,8 @@ def test_expiry_fefo_and_categories():
         {"id": 2, "batch_number": "B-CRIT", "quantity": 30, "expiry_date": ref + timedelta(days=10)},
         {"id": 3, "batch_number": "B-SAFE", "quantity": 50, "expiry_date": ref + timedelta(days=100)},
     ]
-    # Daily demand 2/day: B-CRIT (10d * 2 = 20 consumed, 10 at risk); B-SAFE (100d * 2 = 200 total - 20 = 180 >= 50 -> 0 at risk)
+    # Daily demand 2/day: B-CRIT (10d*2=20 consumed, 10 at risk);
+    # B-SAFE (100d*2=200 total - 20 = 180 >= 50 -> 0 at risk)
     fefo = analyze_fefo_batches(batches, daily_demand=2.0, ref_date=ref)
     assert fefo[0].expiry_category == "Expired"
     assert fefo[0].quantity_at_risk == 10

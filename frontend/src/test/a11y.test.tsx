@@ -8,6 +8,7 @@ import { DashboardLayout } from '../layouts/DashboardLayout';
 
 
 import { AccessibleChart, ConfirmDialog, LoadingSpinner } from '../components/UI';
+import { makeUser } from './factories';
 
 
 function mockMobileViewport() {
@@ -33,19 +34,6 @@ function mockMobileViewport() {
   vi.stubGlobal('matchMedia', vi.fn().mockReturnValue(mediaQuery));
 }
 
-function setSession() {
-  window.localStorage.setItem(
-    'zeroout_user',
-    JSON.stringify({
-      id: 1,
-      full_name: 'Network Command Lead',
-      email: 'network@zeroout.ai',
-      role: 'Network Administrator',
-      facility_id: null,
-      is_active: true,
-    })
-  );
-}
 
 describe('Accessibility contracts', () => {
   it('AccessibleChart exposes role=img plus an sr-only data table twin', () => {
@@ -134,10 +122,24 @@ describe('Accessibility contracts', () => {
     expect(document.activeElement).toBe(last);
   });
 
-  it('DashboardLayout exposes a skip link, main landmark and keyboard backdrop', () => {
-    setSession();
+  it('moves focus to main and announces the page on route change', async () => {
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={makeUser()}>
+        <MemoryRouter initialEntries={['/']}>
+          <DashboardLayout />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+    const main = screen.getByRole('main');
+    expect(main).toHaveAttribute('tabindex', '-1');
+    fireEvent.click(screen.getByRole('link', { name: /stockout forecast/i }));
+    await waitFor(() => expect(document.activeElement).toBe(main));
+    expect(screen.getByText('Navigated to Stockout Forecast')).toBeInTheDocument();
+  });
+
+  it('DashboardLayout exposes a skip link, main landmark and keyboard backdrop', () => {
+    render(
+      <AuthProvider initialUser={makeUser()}>
         <MemoryRouter initialEntries={['/']}>
           <DashboardLayout />
         </MemoryRouter>
@@ -155,9 +157,8 @@ describe('Accessibility contracts', () => {
 
   it('mobile drawer toggle exposes aria-expanded and aria-controls', () => {
     mockMobileViewport();
-    setSession();
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={makeUser()}>
         <MemoryRouter initialEntries={['/']}>
           <DashboardLayout />
         </MemoryRouter>
@@ -177,9 +178,8 @@ describe('Accessibility contracts', () => {
 
   it('closed mobile drawer is inert, aria-hidden and invisible off-screen', () => {
     mockMobileViewport();
-    setSession();
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={makeUser()}>
         <MemoryRouter initialEntries={['/']}>
           <DashboardLayout />
         </MemoryRouter>
@@ -197,9 +197,8 @@ describe('Accessibility contracts', () => {
 
   it('open mobile drawer traps focus, inerts background and restores focus on Escape', async () => {
     mockMobileViewport();
-    setSession();
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={makeUser()}>
         <MemoryRouter initialEntries={['/']}>
           <DashboardLayout />
         </MemoryRouter>

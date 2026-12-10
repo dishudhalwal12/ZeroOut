@@ -44,57 +44,56 @@ from app.utils.seed_catalog import (
 )
 from app.utils.seed_consumption import build_consumption_rows
 
+_DEMO_USER_EMAILS = ["sysadmin@zeroout.ai", "network@zeroout.ai", "manager.a@zeroout.ai", "procurement@zeroout.ai"]
 
-def seed_database(db: Session, force_reset: bool = False) -> dict[str, "int | str"]:
+
+def _reconcile_existing_seed(db: Session) -> dict[str, int | str] | None:
+    """Idempotent sandbox reconciliation when facilities already exist.
+
+    Demo users seeded by older builds may carry must_change_password=True;
+    sandbox roles must stay freely explorable via server-gated demo-login.
+    Real accounts (API-created/bootstrap) are not demo emails and are
+    never touched by this. Returns the early-exit payload, else None.
     """
-    Deterministically seed realistic simulated healthcare supply-chain data.
-    Uses a fixed random seed (42) for reproducible hackathon demonstrations.
-    """
-    if not force_reset and db.query(Facility).count() > 0:
-        # Idempotent sandbox reconciliation: demo users seeded by older
-        # builds may carry must_change_password=True; sandbox roles must
-        # stay freely explorable via server-gated demo-login. Real
-        # accounts (API-created/bootstrap) are not demo emails and are
-        # never touched by this.
-        db.query(User).filter(
-            User.email.in_(
-                ["sysadmin@zeroout.ai", "network@zeroout.ai", "manager.a@zeroout.ai", "procurement@zeroout.ai"]
-            ),
-            User.must_change_password.is_(True),
-        ).update({"must_change_password": False}, synchronize_session=False)
-        db.commit()
-        return {"status": 0, "facilities": db.query(Facility).count()}
+    if db.query(Facility).count() == 0:
+        return None
+    db.query(User).filter(
+        User.email.in_(_DEMO_USER_EMAILS),
+        User.must_change_password.is_(True),
+    ).update({"must_change_password": False}, synchronize_session=False)
+    db.commit()
+    return {"status": 0, "facilities": db.query(Facility).count()}
 
-    if force_reset:
-        for model in [
-            RefreshToken,
-            RevokedToken,
-            AuditLog,
-            Alert,
-            Recommendation,
-            Prediction,
-            Transfer,
-            PurchaseOrder,
-            ConsumptionHistory,
-            MedicineBatch,
-            Inventory,
-            Supplier,
-            Medicine,
-            User,
-            Facility,
-        ]:
-            db.query(model).delete()
-        # No commit here: force_reset is one atomic transaction (single
-        # commit at the end of seed_database); callers roll back on error.
-        db.flush()
 
-    rng = random.Random(42)
-    today = date.today()
+def _wipe_all_tables(db: Session) -> None:
+    """Delete every seeded table (no commit: caller owns the atomic transaction)."""
+    for model in [
+        RefreshToken,
+        RevokedToken,
+        AuditLog,
+        Alert,
+        Recommendation,
+        Prediction,
+        Transfer,
+        PurchaseOrder,
+        ConsumptionHistory,
+        MedicineBatch,
+        Inventory,
+        Supplier,
+        Medicine,
+        User,
+        Facility,
+    ]:
+        db.query(model).delete()
+    # No commit here: force_reset is one atomic transaction (single
+    # commit at the end of seed_database); callers roll back on error.
+    db.flush()
 
-    # 1. Facilities (12 facilities with realistic coordinates in the North/Central India region)
-    facilities_data = FACILITIES_DATA
+
+def _create_facilities(db: Session) -> list[Facility]:
+    """Insert the 12 catalog facilities (deterministic order) and flush."""
     facilities: list[Facility] = []
-    for name, code, ftype, addr, lat, lon, cap in facilities_data:
+    for name, code, ftype, addr, lat, lon, cap in FACILITIES_DATA:
         fac = Facility(
             facility_name=name,
             facility_code=code,
@@ -108,18 +107,14 @@ def seed_database(db: Session, force_reset: bool = False) -> dict[str, "int | st
         db.add(fac)
         facilities.append(fac)
     db.flush()
+    return facilities
 
-    # 2. Users (4 RBAC roles) — demo sandbox only (see seed_catalog.create_demo_users).
-    users = create_demo_users(db, facilities)
-    db.flush()
 
-    # 3. Suppliers (6 suppliers)
-    suppliers = create_suppliers(db)
-    # 4. Medicines (32 essential medicines, including MED-X and MED-Y for demo scenarios)
-    medicines_data = MEDICINES_DATA
+def _create_medicines(db: Session) -> list[Medicine]:
+    """Insert the 32 catalog medicines (MED-X first, MED-Y second) and flush."""
     medicines: list[Medicine] = []
-    for mname, gname, mcode, cat, unit, crit, safety, price, storage in medicines_data:
-        m = Medicine(
+    for mname, gname, mcode, cat, unit, crit, safety, price, storage in MEDICINES_DATA:
+        med = Medicine(
             medicine_name=mname,
             generic_name=gname,
             medicine_code=mcode,
@@ -131,24 +126,32 @@ def seed_database(db: Session, force_reset: bool = False) -> dict[str, "int | st
             storage_requirements=storage,
             is_active=True,
         )
-        db.add(m)
-        medicines.append(m)
+        db.add(med)
+        medicines.append(med)
     db.flush()
+    return medicines
 
+
+def _seed_demo_scenarios(
+    db: Session,
+    facilities: list[Facility],
+    medicines: list[Medicine],
+    today: date,
+    rng: random.Random,
+) -> dict[tuple[int, int], Inventory]:
+    """Medicine X/Y demo scenarios plus remaining inventory, then flush."""
     med_x = medicines[0]
     med_y = medicines[1]
-
-    # 5. Inventory, Batches, and Consumption History
     inventories_map: dict[tuple[int, int], Inventory] = {}
-
     # Scenario 1: Medicine X (Redistribution Demo)
     # Facility A: 5 units, avg consumption 2/day
     add_inventory_with_batches(db, inventories_map, facilities[0], med_x, [("B01", 5, 90, 180)], today)
     # Facility B: 100 units, avg consumption 5/day, safety stock 10 -> large transferable surplus!
-    add_inventory_with_batches(db, inventories_map, facilities[1], med_x, [("B01", 40, 120, 40), ("B02", 60, 60, 210)], today)
+    add_inventory_with_batches(
+        db, inventories_map, facilities[1], med_x, [("B01", 40, 120, 40), ("B02", 60, 60, 210)], today
+    )
     # Facility C: 20 units, avg consumption 3/day
     add_inventory_with_batches(db, inventories_map, facilities[2], med_x, [("B01", 20, 100, 150)], today)
-
     # Scenario 2: Medicine Y (No Donor Surplus -> Procurement Demo)
     # Facility A: 4 units, avg consumption 3/day (Critical)
     add_inventory_with_batches(db, inventories_map, facilities[0], med_y, [("B01", 4, 80, 120)], today)
@@ -156,17 +159,37 @@ def seed_database(db: Session, force_reset: bool = False) -> dict[str, "int | st
     add_inventory_with_batches(db, inventories_map, facilities[1], med_y, [("B01", 16, 90, 160)], today)
     # Facility C: 10 units (below safety stock 15)
     add_inventory_with_batches(db, inventories_map, facilities[2], med_y, [("B01", 10, 70, 140)], today)
-
     populate_remaining_inventory(db, inventories_map, facilities, medicines, med_y, today, rng)
     db.flush()
+    return inventories_map
 
-    # 6. Consumption History (180 days for core facility-medicine pairs, deterministic)
-    consumption_rows = build_consumption_rows(inventories_map, facilities, medicines, med_x, med_y, today, rng)
+
+def seed_database(db: Session, force_reset: bool = False) -> dict[str, "int | str"]:
+    """
+    Deterministically seed realistic simulated healthcare supply-chain data.
+    Uses a fixed random seed (42) for reproducible demonstration data.
+    """
+    if not force_reset:
+        reconciled = _reconcile_existing_seed(db)
+        if reconciled is not None:
+            return reconciled
+    if force_reset:
+        _wipe_all_tables(db)
+
+    rng = random.Random(42)
+    today = date.today()
+    facilities = _create_facilities(db)
+    users = create_demo_users(db, facilities)
+    db.flush()
+    suppliers = create_suppliers(db)
+    medicines = _create_medicines(db)
+    inventories_map = _seed_demo_scenarios(db, facilities, medicines, today, rng)
+    consumption_rows = build_consumption_rows(
+        inventories_map, facilities, medicines, medicines[0], medicines[1], today, rng
+    )
     db.bulk_save_objects(consumption_rows)
     db.flush()
-
-    # 7-9. Confirmed POs, sample transfer, initial alerts & audit log
-    seed_orders_alerts(db, facilities, medicines, inventories_map, suppliers, users, today, med_x, med_y)
+    seed_orders_alerts(db, facilities, medicines, inventories_map, suppliers, users, today, medicines[0], medicines[1])
     db.commit()
     return {
         "facilities": len(facilities),

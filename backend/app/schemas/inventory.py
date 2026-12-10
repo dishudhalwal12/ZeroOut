@@ -9,14 +9,14 @@ class InventoryCreate(BaseModel):
     """Inventory creation payload for a facility-medicine pair."""
     facility_id: int
     medicine_id: int
-    total_quantity: int = Field(ge=0)
-    reserved_quantity: int = Field(ge=0, default=0)
+    total_quantity: int = Field(ge=0, le=2147483647)
+    reserved_quantity: int = Field(ge=0, le=2147483647, default=0)
 
 
 class InventoryUpdate(BaseModel):
     """Partial inventory update payload."""
-    total_quantity: int | None = Field(default=None, ge=0)
-    reserved_quantity: int | None = Field(default=None, ge=0)
+    total_quantity: int | None = Field(default=None, ge=0, le=2147483647)
+    reserved_quantity: int | None = Field(default=None, ge=0, le=2147483647)
 
 
 class InventoryOut(BaseModel):
@@ -40,7 +40,7 @@ class BatchCreate(BaseModel):
     """Batch creation payload on an existing inventory row."""
     inventory_id: int
     batch_number: str = Field(min_length=2, max_length=80)
-    quantity: int = Field(ge=0)
+    quantity: int = Field(ge=0, le=2147483647)
     manufacturing_date: date | None = None
     expiry_date: date
     storage_requirements: str = Field(default="Room Temperature (15-25C)", max_length=120)
@@ -48,7 +48,7 @@ class BatchCreate(BaseModel):
 
 class BatchUpdate(BaseModel):
     """Partial batch update payload."""
-    quantity: int | None = Field(default=None, ge=0)
+    quantity: int | None = Field(default=None, ge=0, le=2147483647)
     expiry_date: date | None = None
     storage_requirements: str | None = Field(default=None, max_length=120)
 
@@ -105,7 +105,7 @@ class ConsumptionCreate(BaseModel):
     facility_id: int
     medicine_id: int
     consumption_date: date
-    quantity_consumed: int = Field(gt=0)
+    quantity_consumed: int = Field(gt=0, le=2147483647)
 
 
 class ConsumptionOut(BaseModel):

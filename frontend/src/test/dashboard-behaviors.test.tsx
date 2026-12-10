@@ -1,8 +1,7 @@
-import { mockApiResponse } from './factories';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { makeUser, mockApiResponse, setSessionUser } from './factories';
+import { renderPage, setNetworkSession } from './testUtils';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthProvider } from '../contexts/AuthContext';
 import { AccessibleChart, Badge } from '../components/UI';
 import { App } from '../App';
 import { DashboardLayout } from '../layouts/DashboardLayout';
@@ -24,36 +23,12 @@ import { TransfersPage } from '../pages/TransfersPage';
 import { UsersPage } from '../pages/UsersPage';
 import { api } from '../services/api';
 
-function setSession() {
-  window.localStorage.setItem(
-    'zeroout_user',
-    JSON.stringify({
-      id: 2,
-      full_name: 'Network Command Lead',
-      email: 'network@zeroout.ai',
-      role: 'Network Administrator',
-      facility_id: null,
-      is_active: true,
-    })
-  );
-}
 
-async function renderPage(page: React.ReactElement) {
-  let utils!: ReturnType<typeof render>;
-  await act(async () => {
-    utils = render(
-      <AuthProvider>
-        <MemoryRouter>{page}</MemoryRouter>
-      </AuthProvider>
-    );
-  });
-  return utils;
-}
 
 
 describe('DashboardPage rich data, filters and failure branches', () => {
   beforeEach(() => {
-    setSession();
+    setNetworkSession();
     vi.restoreAllMocks();
   });
 
@@ -139,7 +114,7 @@ describe('DashboardPage rich data, filters and failure branches', () => {
 
 describe('DashboardLayout navigation interactions', () => {
   beforeEach(() => {
-    setSession();
+    setNetworkSession();
     vi.restoreAllMocks();
   });
 
@@ -160,7 +135,7 @@ describe('DashboardLayout navigation interactions', () => {
 
 describe('Error banner dismiss callbacks across pages', () => {
   beforeEach(() => {
-    setSession();
+    setNetworkSession();
     vi.restoreAllMocks();
   });
 
@@ -187,7 +162,7 @@ describe('Error banner dismiss callbacks across pages', () => {
       );
       utils.unmount();
       vi.restoreAllMocks();
-      setSession();
+      setNetworkSession();
     }
   });
 
@@ -205,17 +180,7 @@ describe('Error banner dismiss callbacks across pages', () => {
   });
 
   it('dismisses the settings reset failure banner', async () => {
-    window.localStorage.setItem(
-      'zeroout_user',
-      JSON.stringify({
-        id: 1,
-        full_name: 'Sys Admin',
-        email: 'sysadmin@zeroout.ai',
-        role: 'System Administrator',
-        facility_id: null,
-        is_active: true,
-      })
-    );
+    setSessionUser(makeUser({ full_name: 'Sys Admin', email: 'sysadmin@zeroout.ai', role: 'System Administrator' }));
     vi.spyOn(api, 'post').mockRejectedValue(new Error('Reset exploded'));
     await renderPage(<SettingsPage />);
     fireEvent.click(screen.getByRole('button', { name: /reset simulated demo data/i }));
@@ -228,7 +193,7 @@ describe('Error banner dismiss callbacks across pages', () => {
 
 describe('AssistantPage form submit and error dismiss', () => {
   beforeEach(() => {
-    setSession();
+    setNetworkSession();
     vi.restoreAllMocks();
   });
 
@@ -302,19 +267,21 @@ describe('AccessibleChart data-table disclosure & badge icons', () => {
   });
 
   it('gates the app behind the forced password change until it succeeds', async () => {
-    window.localStorage.setItem(
-      'zeroout_user',
-      JSON.stringify({
-        id: 9,
-        full_name: 'Gated User',
-        email: 'gated@zeroout.ai',
-        role: 'Facility Manager',
-        facility_id: 1,
-        is_active: true,
-        must_change_password: true,
-      })
-    );
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url.includes('/api/auth/session')) {
+        return mockApiResponse({
+          authenticated: true,
+          user: {
+            id: 9,
+            full_name: 'Gated User',
+            email: 'gated@zeroout.ai',
+            role: 'Facility Manager',
+            facility_id: 1,
+            is_active: true,
+            must_change_password: true,
+          },
+        });
+      }
       if (url.includes('/api/dashboard/summary')) {
         return mockApiResponse({
           total_facilities: 12,

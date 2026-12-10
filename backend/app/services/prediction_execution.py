@@ -5,7 +5,7 @@ each attempt opens a fresh session via the spec's session factory, skips
 work when predictions already exist (unless forced), records outcomes on
 the worker, and notifies completion/failure callbacks. Raw exception
 detail is logged server-side only; tracked job status exposes generic
-error text (CWE-209).
+error text.
 """
 
 from __future__ import annotations

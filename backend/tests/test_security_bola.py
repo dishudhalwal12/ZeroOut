@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from app.algorithms.stockout import IncomingStock, project_stockout_date
 from app.core.config import get_settings
 from app.main import validate_production_secret
-from app.services import intelligence_service
+from app.services import expiry_service
 from app.services.assistant import engine as assistant_engine
 from app.services.prediction_worker import PredictionBackgroundWorker
 
@@ -30,7 +30,9 @@ REF = date(2026, 1, 15)
 
 def login(client, credentials):
     email, password = credentials
-    response = client.post("/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"})
+    response = client.post(
+        "/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"}
+    )
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
@@ -408,9 +410,9 @@ def test_expiry_cache_invalidated_by_po_receive_and_prediction_run(client: TestC
 
     # Re-prime the cache, then a prediction run must drop it (demand inputs changed).
     client.get("/api/expiry/overview?facility_id=2", headers=admin)
-    assert intelligence_service._expiry_overview_cache
+    assert expiry_service._expiry_overview_cache
     _run_predictions(client, admin)
-    assert intelligence_service._expiry_overview_cache == {}
+    assert expiry_service._expiry_overview_cache == {}
 
 
 def test_predictions_get_is_bounded_and_scoped(client: TestClient):

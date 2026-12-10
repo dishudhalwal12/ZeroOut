@@ -33,7 +33,7 @@ limiter = Limiter(
 )
 
 # Precomputed Argon2id hash verified against on unknown-email logins so the
-# response time does not reveal whether an account exists (CWE-208).
+# response time does not reveal whether an account exists.
 DUMMY_PASSWORD_HASH = ph.hash("zeroout-timing-equalization-dummy-password")
 
 

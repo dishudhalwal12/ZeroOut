@@ -1,47 +1,14 @@
 import React, { useCallback, useState } from 'react';
-import { Check, Play, ShoppingCart, XCircle } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
 import { invalidateQueryCache, useQueryResource } from '../hooks/useQueryResource';
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ErrorBanner,
-  LoadingSpinner,
-  SuccessBanner,
-  riskVariant,
-} from '../components/UI';
+import { Button, ErrorBanner, LoadingSpinner, SuccessBanner } from '../components/UI';
+import { ProcurementRecommendationsTable } from '../components/procurement/ProcurementRecommendationsTable';
+import type { ProcRec } from '../components/procurement/ProcurementRecommendationsTable';
+import { PurchaseOrdersTable } from '../components/procurement/PurchaseOrdersTable';
+import type { PurchaseOrder } from '../components/procurement/PurchaseOrdersTable';
 
-interface ProcRec {
-  id: number;
-  facility_id: number;
-  facility_name: string;
-  medicine_id: number;
-  medicine_name: string;
-  medicine_code: string;
-  recommended_quantity: number;
-  required_by_date: string | null;
-  lead_time_days: number;
-  urgency: string;
-  estimated_cost: number | null;
-  explanation: string;
-  status: string;
-  purchase_order_id?: number | null;
-  supplier_id?: number | null;
-}
-
-interface PurchaseOrder {
-  id: number;
-  facility_name: string;
-  supplier_name: string;
-  medicine_name: string;
-  quantity: number;
-  order_date: string;
-  expected_delivery_date: string;
-  status: string;
-}
-
+/** Intelligent procurement planning: recommendations, PO creation, and receipt. */
 export const ProcurementPage: React.FC = () => {
   const [selectedSupplierId, setSelectedSupplierId] = useState<number>(1);
   const [planningDays, setPlanningDays] = useState(30);
@@ -186,140 +153,9 @@ export const ProcurementPage: React.FC = () => {
         <LoadingSpinner label="Loading procurement recommendations..." />
       ) : (
         <>
-          <Card className="overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
-              <ShoppingCart className="w-4 h-4 text-brand-700" />
-              <h2 className="text-sm font-semibold text-slate-800">
-                Procurement Recommendations ({recs.length})
-              </h2>
-            </div>
-            {recs.length === 0 ? (
-              <div className="p-6">
-                <EmptyState
-                  title="No pending procurement recommendations"
-                  description="Click 'Analyze Procurement' to compute order quantities based on forecasted demand."
-                />
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
-                    <tr>
-                      <th scope="col" className="py-3 px-4">Medicine &amp; Facility</th>
-                      <th scope="col" className="py-3 px-4">Recommended Qty</th>
-                      <th scope="col" className="py-3 px-4">Est. Cost</th>
-                      <th scope="col" className="py-3 px-4">Required By / Lead Time</th>
-                      <th scope="col" className="py-3 px-4">Urgency</th>
-                      <th scope="col" className="py-3 px-4">Status</th>
-                      <th scope="col" className="py-3 px-4 text-right">Review</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-sm">
-                    {recs.map((r) => (
-                      <tr key={r.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-4">
-                          <p className="font-semibold text-slate-900">{r.medicine_name}</p>
-                          <p className="text-xs text-slate-600">{r.facility_name}</p>
-                          <p className="text-[11px] text-slate-600 mt-1 max-w-md">{r.explanation}</p>
-                        </td>
-                        <td className="py-3 px-4 font-bold text-brand-800">
-                          {r.recommended_quantity}
-                        </td>
-                        <td className="py-3 px-4 font-mono text-xs">
-                          {r.estimated_cost ? `₹${r.estimated_cost.toLocaleString()}` : 'N/A'}
-                        </td>
-                        <td className="py-3 px-4 text-xs">
-                          <p className="font-medium">{r.required_by_date || 'Immediate'}</p>
-                          <p className="text-slate-600">{r.lead_time_days}d avg lead time</p>
-                        </td>
-                        <td className="py-3 px-4">
-                          <Badge variant={riskVariant(r.urgency)}>{r.urgency}</Badge>
-                        </td>
-                        <td className="py-3 px-4">
-                          <Badge variant={riskVariant(r.status)}>{r.status}</Badge>
-                        </td>
-                        <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
-                          {r.status === 'pending' && (
-                            <>
-                              <Button
-                                size="sm"
-                                onClick={() => handleRecAction(r.id, 'approve')}
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                                Approve
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleRecAction(r.id, 'reject')}
-                              >
-                                <XCircle className="w-3.5 h-3.5" />
-                                Reject
-                              </Button>
-                            </>
-                          )}
-                          {r.status === 'approved' && r.purchase_order_id != null && (
-                            <Badge variant="low">{`PO #${r.purchase_order_id} linked`}</Badge>
-                          )}
-                          {r.status === 'approved' && r.purchase_order_id == null && (
-                            <Button size="sm" onClick={() => handleCreatePO(r)}>
-                              Create PO
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
+          <ProcurementRecommendationsTable recs={recs} onRecAction={(id, action) => void handleRecAction(id, action)} onCreatePO={(r) => void handleCreatePO(r)} />
 
-          <Card className="overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
-              <h2 className="text-sm font-semibold text-slate-800">
-                Active &amp; Confirmed Purchase Orders ({pos.length})
-              </h2>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
-                  <tr>
-                    <th scope="col" className="py-3 px-4">PO #</th>
-                    <th scope="col" className="py-3 px-4">Facility</th>
-                    <th scope="col" className="py-3 px-4">Medicine</th>
-                    <th scope="col" className="py-3 px-4">Supplier</th>
-                    <th scope="col" className="py-3 px-4">Qty</th>
-                    <th scope="col" className="py-3 px-4">Expected Delivery</th>
-                    <th scope="col" className="py-3 px-4">Status</th>
-                    <th scope="col" className="py-3 px-4 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {pos.map((po) => (
-                    <tr key={po.id}>
-                      <td className="py-3 px-4 font-mono text-xs">PO-{po.id}</td>
-                      <td className="py-3 px-4 text-xs">{po.facility_name}</td>
-                      <td className="py-3 px-4 font-medium">{po.medicine_name}</td>
-                      <td className="py-3 px-4 text-xs text-slate-600">{po.supplier_name}</td>
-                      <td className="py-3 px-4 font-semibold">{po.quantity}</td>
-                      <td className="py-3 px-4 text-xs">{po.expected_delivery_date}</td>
-                      <td className="py-3 px-4">
-                        <Badge variant={riskVariant(po.status)}>{po.status}</Badge>
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        {po.status !== 'received' && (
-                          <Button size="sm" variant="outline" onClick={() => handleReceivePO(po.id)}>
-                            Mark Received
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+          <PurchaseOrdersTable pos={pos} onReceivePO={(id) => void handleReceivePO(id)} />
         </>
       )}
     </div>

@@ -6,6 +6,7 @@ import axios, { type AxiosRequestConfig } from 'axios';
  * stored in web storage; `withCredentials` sends the cookies and the
  * 15-minute access cookie is transparently refreshed on 401.
  */
+/** Shared axios instance (cookie credentials, 401 refresh interceptor). */
 export const api = axios.create({
   baseURL: '',
   timeout: 120000,
@@ -50,6 +51,7 @@ api.interceptors.response.use(
   },
 );
 
+/** Normalise axios/FastAPI error shapes into a readable message. */
 export function getErrorMessage(err: unknown): string {
   if (axios.isAxiosError(err)) {
     const detail = err.response?.data?.detail;

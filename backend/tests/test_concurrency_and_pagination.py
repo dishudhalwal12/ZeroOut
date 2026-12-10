@@ -22,7 +22,9 @@ TODAY = date.today()
 
 def login(client, credentials):
     email, password = credentials
-    response = client.post("/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"})
+    response = client.post(
+        "/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"}
+    )
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
@@ -388,14 +390,23 @@ def test_stock_mutation_paths_apply_row_locks_in_deterministic_order():
     for section in (approve, reject, dispatch):
         assert ".with_for_update()" in section
         assert "order_by(Inventory.id.asc())" in section
-    for section in (approve, dispatch, receive):
+    for section in (approve, dispatch):
         assert "order_by(MedicineBatch.id.asc())" in section
         assert ".with_for_update()" in section
+    # Receive locks Transfer first, then Inventory, then MedicineBatch via helpers.
+    lock_inv = _function_section(transfer_src, "_lock_destination_inventory")
+    credit_batch = _function_section(transfer_src, "_credit_destination_batch")
+    assert "order_by(Inventory.id.asc())" in lock_inv
+    assert "order_by(MedicineBatch.id.asc())" in credit_batch
+    assert ".with_for_update()" in lock_inv
+    assert ".with_for_update()" in credit_batch
+    assert receive.index("_lock_destination_inventory(db, transfer)") < receive.index("_credit_destination_batch(")
     # Transfer row is always locked first in every mutation path.
-    for section in (approve, reject, dispatch, receive):
+    for section in (approve, reject, dispatch):
         assert section.index(".with_for_update()") < section.index("order_by(Inventory.id.asc())")
+    assert receive.index(".with_for_update()") < receive.index("_lock_destination_inventory(db, transfer)")
 
-    procurement_src = (root / "app" / "api" / "procurement.py").read_text()
+    procurement_src = (root / "app" / "services" / "procurement_commands.py").read_text()
     po_receive = _function_section(procurement_src, "receive_purchase_order")
     assert "order_by(Inventory.id.asc())" in po_receive
     assert "order_by(MedicineBatch.id.asc())" in po_receive

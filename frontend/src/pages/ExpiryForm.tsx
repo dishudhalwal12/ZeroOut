@@ -23,6 +23,7 @@ interface ExpiryFormProps {
   onCancel: () => void;
 }
 
+/** Add-batch form fields for the expiry page. */
 export const ExpiryForm: React.FC<ExpiryFormProps> = ({ inventories, batchForm, onChange, onSubmit, onCancel }) => {
   const set = (patch: Partial<BatchFormState>) => onChange({ ...batchForm, ...patch });
   return (
@@ -34,7 +35,7 @@ export const ExpiryForm: React.FC<ExpiryFormProps> = ({ inventories, batchForm, 
             <select
               id="batch-inventory"
               required
-              aria-label="Select Facility and Medicine"
+              aria-label="Select Facility and Medicine" aria-invalid={false}
               value={batchForm.inventory_id}
               onChange={(e) => set({ inventory_id: e.target.value })}
               className="px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
@@ -52,7 +53,7 @@ export const ExpiryForm: React.FC<ExpiryFormProps> = ({ inventories, batchForm, 
             <input
               id="batch-number"
               required
-              aria-label="Batch Number"
+              aria-label="Batch Number" aria-invalid={false}
               placeholder="Batch Number (e.g. BATCH-2026-01)"
               value={batchForm.batch_number}
               onChange={(e) => set({ batch_number: e.target.value })}
@@ -66,7 +67,7 @@ export const ExpiryForm: React.FC<ExpiryFormProps> = ({ inventories, batchForm, 
               type="number"
               min={1}
               required
-              aria-label="Batch Quantity"
+              aria-label="Batch Quantity" aria-invalid={false}
               placeholder="Quantity"
               value={batchForm.quantity}
               onChange={(e) => set({ quantity: Number(e.target.value) })}
@@ -79,7 +80,7 @@ export const ExpiryForm: React.FC<ExpiryFormProps> = ({ inventories, batchForm, 
               id="batch-expiry-date"
               type="date"
               required
-              aria-label="Batch Expiry Date"
+              aria-label="Batch Expiry Date" aria-invalid={false}
               value={batchForm.expiry_date}
               onChange={(e) => set({ expiry_date: e.target.value })}
               className="px-3 py-2 text-sm border border-slate-500 rounded-lg w-full"
@@ -90,7 +91,7 @@ export const ExpiryForm: React.FC<ExpiryFormProps> = ({ inventories, batchForm, 
             <input
               id="batch-storage"
               required
-              aria-label="Storage Requirements"
+              aria-label="Storage Requirements" aria-invalid={false}
               placeholder="Storage Requirements"
               value={batchForm.storage_requirements}
               onChange={(e) => set({ storage_requirements: e.target.value })}

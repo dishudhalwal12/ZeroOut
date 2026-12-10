@@ -225,7 +225,7 @@ class PredictionBackgroundWorker:
                 self._is_running = False
                 self._current_spec = None
         job = self.get_job(spec.job_id)
-        if job is None:  # pragma: no cover - defensive: job was just registered
+        if job is None:  # pragma: no cover - job was just registered above
             return PredictionJobStatus(
                 job_id=spec.job_id,
                 status="failed",
@@ -286,7 +286,9 @@ class PredictionBackgroundWorker:
                 job["attempts"] = attempts_value
             if "last_error" in updates:
                 error_value = updates["last_error"]
-                job["last_error"] = error_value if isinstance(error_value, str) or error_value is None else job["last_error"]
+                job["last_error"] = (
+                    error_value if isinstance(error_value, str) or error_value is None else job["last_error"]
+                )
 
     # -- execution -----------------------------------------------------------
     def _thread_main(self, first: _JobSpec) -> None:

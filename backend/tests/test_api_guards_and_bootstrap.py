@@ -23,7 +23,9 @@ SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "TestDemoPassword!26")
 
 def login(client, credentials):
     email, password = credentials
-    response = client.post("/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"})
+    response = client.post(
+        "/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"}
+    )
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
@@ -154,7 +156,8 @@ def test_facility_error_branches(client: TestClient):
     assert duplicate.status_code == 400, duplicate.text
 
     assert client.get("/api/facilities/999999", headers=admin).status_code == 404
-    assert client.put("/api/facilities/999999", headers=admin, json={"facility_name": "Ghost Facility"}).status_code == 404
+    ghost_put = client.put("/api/facilities/999999", headers=admin, json={"facility_name": "Ghost Facility"})
+    assert ghost_put.status_code == 404
     assert client.delete("/api/facilities/999999", headers=admin).status_code == 404
 
 

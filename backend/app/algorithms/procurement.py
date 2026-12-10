@@ -24,6 +24,19 @@ class ProcurementPlan:
     explanation: str
 
 
+def _apply_pack_and_moq(recommended_qty: int, min_order_quantity: int, pack_size: int) -> int:
+    """Round a positive order up to pack multiples and the MOQ floor (0 stays 0)."""
+    if recommended_qty <= 0:
+        return recommended_qty
+    pack = max(1, int(pack_size))
+    if pack > 1:
+        recommended_qty = int(math.ceil(recommended_qty / pack)) * pack
+    moq = max(0, int(min_order_quantity))
+    if recommended_qty < moq:
+        recommended_qty = int(math.ceil(moq / pack)) * pack if pack > 1 else moq
+    return recommended_qty
+
+
 def calculate_procurement(
     usable_stock: int,
     daily_demand: float,
@@ -53,16 +66,7 @@ def calculate_procurement(
         - max(0, confirmed_incoming_qty)
         - max(0, planned_redistribution_in_qty)
     )
-    recommended_qty = max(0, int(round(raw_qty)))
-    # Supplier pack/MOQ sizing: positive orders round up to pack multiples
-    # and at least the minimum-order floor when provided.
-    if recommended_qty > 0:
-        pack = max(1, int(pack_size))
-        if pack > 1:
-            recommended_qty = int(math.ceil(recommended_qty / pack)) * pack
-        moq = max(0, int(min_order_quantity))
-        if recommended_qty < moq:
-            recommended_qty = int(math.ceil(moq / pack)) * pack if pack > 1 else moq
+    recommended_qty = _apply_pack_and_moq(max(0, int(round(raw_qty))), min_order_quantity, pack_size)
 
     if recommended_qty <= 0:
         return ProcurementPlan(
@@ -89,7 +93,8 @@ def calculate_procurement(
     estimated_cost = round(recommended_qty * max(0.0, unit_price), 2)
     explanation = (
         f"Expected {planning_period_days}-day demand is {expected_demand:.0f} units + {safety_stock} safety stock. "
-        f"With {usable_stock} usable, {confirmed_incoming_qty} incoming POs, and {planned_redistribution_in_qty} planned transfers, "
+        f"With {usable_stock} usable, {confirmed_incoming_qty} incoming POs, "
+        f"and {planned_redistribution_in_qty} planned transfers, "
         f"procurement of {recommended_qty} units is needed (lead time {lead_time_days}d)."
     )
 

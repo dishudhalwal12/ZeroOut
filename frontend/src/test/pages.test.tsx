@@ -1,8 +1,7 @@
 import { mockApiResponse } from './factories';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { renderPage, setNetworkSession } from './testUtils';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
-import { AuthProvider } from '../contexts/AuthContext';
 import { FacilitiesPage } from '../pages/FacilitiesPage';
 import { InventoryPage } from '../pages/InventoryPage';
 import { AlertsPage } from '../pages/AlertsPage';
@@ -13,39 +12,15 @@ import { SettingsPage } from '../pages/SettingsPage';
 import { UsersPage } from '../pages/UsersPage';
 import { api } from '../services/api';
 
-function setSession() {
-  window.localStorage.setItem(
-    'zeroout_user',
-    JSON.stringify({
-      id: 1,
-      full_name: 'Network Command Lead',
-      email: 'network@zeroout.ai',
-      role: 'Network Administrator',
-      facility_id: null,
-      is_active: true,
-    })
-  );
-}
 
 function mockEmptyApi() {
   vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse([]));
 }
 
-async function renderPage(page: React.ReactElement) {
-  let utils!: ReturnType<typeof render>;
-  await act(async () => {
-    utils = render(
-      <AuthProvider>
-        <MemoryRouter>{page}</MemoryRouter>
-      </AuthProvider>
-    );
-  });
-  return utils;
-}
 
 describe('Page smoke tests', () => {
   beforeEach(() => {
-    setSession();
+    setNetworkSession();
     vi.restoreAllMocks();
   });
 

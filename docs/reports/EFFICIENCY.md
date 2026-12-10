@@ -52,15 +52,15 @@ Forest, Gradient Boosting) using a chronological 80/20 holdout. Measured cost pe
 facility-medicine pair with 60 days of history:
 
 ```
-60-day series, RF(16 trees, n_jobs=1)/GB(20) cold, cache cleared   →   8.78 ms / pair (3124.4 ms / 356 pairs, measured final smoke run)
-extrapolated worst case for the seeded 356 pairs          →   ≈ 3.12 s (background worker)
+60-day series, RF(16 trees, n_jobs=1)/GB(20) cold, cache cleared   →   7.20 ms / pair (2563.2 ms / 356 pairs, measured final smoke run)
+extrapolated worst case for the seeded 356 pairs          →   ≈ 2.56 s (background worker)
 repeat with unchanged history (SHA-256 cache hit)          →   ~0 ms (no retraining)
 ```
 
 Forecasts are cached by a SHA-256 hash of `(facility_id, medicine_id, consumption_series)`
 (`ml/forecasting.py::forecast_cache_key`), so unchanged histories never redundantly
 retrain RF+GB. `POST /api/predictions/run` dispatches asynchronously (202 + `job_id`,
-polled via `GET /api/predictions/status` against the DB-persisted `prediction_jobs` row (200 inline-completed on Vercel, 202 queued locally). Serverless latency, measured: app import 1.2 s → 0.34 s after lazy-loading numpy/scikit-learn/OR-Tools (local fresh processes); in-process smoke (`scripts/smoke_bench.py`) `/health` 1.7 ms warm and cold-cache full-network refresh 3124.4 ms for 356 pairs; warm production API calls measured 0.24–0.41 s during deployment verification. No keep-warm ping is used — job status is DB-persisted, so a cold instance simply wakes on the next request (first-hit cost is the import + DB wake, not lost work).
+polled via `GET /api/predictions/status` against the DB-persisted `prediction_jobs` row (200 inline-completed on Vercel, 202 queued locally). Serverless latency, measured: app import 1.2 s → 0.34 s after lazy-loading numpy/scikit-learn/OR-Tools (local fresh processes); in-process smoke (`scripts/smoke_bench.py`) `/health` 2.2 ms warm and cold-cache full-network refresh 2563.2 ms for 356 pairs; warm production API calls measured 0.24–0.41 s during deployment verification. No keep-warm ping is used — job status is DB-persisted, so a cold instance simply wakes on the next request (first-hit cost is the import + DB wake, not lost work).
 
 Forecasting runs in a bounded background worker at startup
 (`services/prediction_worker.py`) so the first HTTP request is never blocked by model
@@ -115,7 +115,7 @@ initial shell ships only the layout, auth context, UI primitives and login page.
 | `icons` (lucide, tree-shaken) | 13.66 kB | 4.84 kB |
 | `index` CSS | 29.77 kB | 6.07 kB |
 | per-page chunks (14 lazy pages + icons) | 2.16 – 14.48 kB | 0.94 – 4.23 kB |
-| **Total JS (20 chunks)** | | **300,304 bytes gzip** (measured with `gzip -c dist/assets/*.js | wc -c` on the final build) |
+| **Total JS (20 chunks)** | | **301,942 bytes gzip** (measured with `gzip -c dist/assets/*.js | wc -c` on the final build) |
 
 Recharts is isolated in its own chunk and is only downloaded by the three pages that
 render charts (Dashboard, Reports, Facilities).
@@ -125,14 +125,14 @@ render charts (Dashboard, Reports, Facilities).
 - Predictions, Alerts, Reports and Users pages load through `useQueryResource` (TanStack Query): AbortController signals on every fetch, request deduplication by query key, and explicit cache invalidation on mutations.
 - `useCallback` memoises the loader so filter changes do not re-create handlers.
 - Tables render from already-derived arrays; no per-row API calls.
-- Production build on the final verification run: **Vite phase 1.04 s; full `npm run build` (`tsc && vite build`) wall 2.09 s; 0 bytes of stderr**.
+- Production build on the final verification run: **Vite phase 1.12 s; full `npm run build` (`tsc && vite build`) wall 2.26 s; 0 bytes of stderr**.
 - `index.html` is served `Cache-Control: no-cache, no-store, must-revalidate` while hashed `/assets/*` chunks are `immutable` for 1 year (`main.py::add_cache_headers`), so a redeploy can never strand a cached shell on vanished chunks; the `ErrorBoundary` is the second line of defence.
 
 ## 4. Resource Footprint
 
 | Resource | Value |
 |---|---|
-| Repository (incl. `.git`) | **< 5 MB** (3.88 MB measured pre-commit for this change set: 1,896,334 tracked-file bytes + `.git`; CI hygiene job enforces < 10 MB on a fresh clone) |
-| Frontend JS shipped (gzip, all 20 chunks) | 300,304 bytes (measured `gzip -c dist/assets/*.js | wc -c` on the final build) |
+| Repository (incl. `.git`) | **< 5 MB** (3.72 MB measured pre-commit for this change set: 1,871,767 tracked-file bytes + `.git`; CI hygiene job enforces < 10 MB on a fresh clone) |
+| Frontend JS shipped (gzip, all 20 chunks) | 301,942 bytes (measured `gzip -c dist/assets/*.js | wc -c` on the final build) |
 | Backend runtime deps | FastAPI, SQLAlchemy, OR-Tools, scikit-learn, NumPy |
 | Background threads | exactly one bounded warmup worker, joined on shutdown (`prediction_worker.shutdown(timeout=2.0)`) |

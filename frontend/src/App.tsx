@@ -31,6 +31,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   return <>{children}</>;
 };
 
+/** Root app: auth provider, protected routes, lazy page chunks. */
 export const App: React.FC = () => {
   return (
     <AuthProvider>

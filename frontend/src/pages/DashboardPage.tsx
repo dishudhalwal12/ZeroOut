@@ -17,8 +17,9 @@ import type {
   RecentAlert,
   RecentAuditLog,
   RiskDistributionPoint,
-} from '../components/dashboard/types';
+} from '../components/dashboard/DashboardCharts';
 
+/** Central command dashboard: network KPIs and risk overview. */
 export const DashboardPage: React.FC = () => {
   const [selectedFacility, setSelectedFacility] = useState<string>('');
   const [daysFilter, setDaysFilter] = useState<number>(30);

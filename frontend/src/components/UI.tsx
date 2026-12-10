@@ -3,6 +3,7 @@ import { AlertCircle, AlertOctagon, AlertTriangle, CheckCircle2, Clock, Loader2,
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 
 /** Bespoke brand monogram: geometric slashed-zero (Ø) precision mark on a dark rounded tile with a teal corner notch. Decorative — adjacent wordmark text carries the name. */
+/** ZeroOut brand mark (inline SVG logo). */
 export const ZeroOutMark: React.FC<{ className?: string }> = ({ className = 'h-8 w-8' }) => (
   <svg
     viewBox="0 0 32 32"
@@ -18,6 +19,7 @@ export const ZeroOutMark: React.FC<{ className?: string }> = ({ className = 'h-8
   </svg>
 );
 
+/** Surface card container used by every page panel. */
 export const Card: React.FC<{
   children: React.ReactNode;
   className?: string;
@@ -27,6 +29,7 @@ export const Card: React.FC<{
   </div>
 );
 
+/** Status/risk badge with semantic colour variants. */
 export const Badge: React.FC<{
   variant?: 'critical' | 'high' | 'medium' | 'low' | 'neutral' | 'navy';
   children: React.ReactNode;
@@ -59,6 +62,7 @@ export const Badge: React.FC<{
   );
 };
 
+/** Map a risk/status label to a Badge variant. */
 export function riskVariant(risk: string): 'critical' | 'high' | 'medium' | 'low' | 'neutral' {
   const r = risk.toLowerCase();
   if (r === 'critical' || r === 'expired') return 'critical';
@@ -68,6 +72,7 @@ export function riskVariant(risk: string): 'critical' | 'high' | 'medium' | 'low
   return 'neutral';
 }
 
+/** Primary/outline/danger button with shared focus rings. */
 export const Button: React.FC<
   React.ButtonHTMLAttributes<HTMLButtonElement> & {
     variant?: 'primary' | 'secondary' | 'danger' | 'outline';
@@ -96,6 +101,7 @@ export const Button: React.FC<
   );
 };
 
+/** Dashboard KPI stat card with icon and accent tone. */
 export const StatCard: React.FC<{
   title: string;
   value: string | number;
@@ -128,6 +134,7 @@ export const StatCard: React.FC<{
   );
 };
 
+/** Polite loading announcement (role=status). */
 export const LoadingSpinner: React.FC<{ label?: string }> = ({ label = 'Loading data...' }) => (
   <div
     role="status"
@@ -139,11 +146,14 @@ export const LoadingSpinner: React.FC<{ label?: string }> = ({ label = 'Loading 
   </div>
 );
 
-export const ErrorBanner: React.FC<{ message: string; onDismiss?: () => void }> = ({
+/** Dismissible error alert banner (role=alert). */
+export const ErrorBanner: React.FC<{ message: string; onDismiss?: () => void; id?: string }> = ({
   message,
   onDismiss,
+  id,
 }) => (
   <div
+    id={id}
     role="alert"
     className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm shadow-sm"
   >
@@ -159,6 +169,7 @@ export const ErrorBanner: React.FC<{ message: string; onDismiss?: () => void }> 
   </div>
 );
 
+/** Dismissible success announcement (role=status). */
 export const SuccessBanner: React.FC<{ message: string; onDismiss?: () => void }> = ({
   message,
   onDismiss,
@@ -180,6 +191,7 @@ export const SuccessBanner: React.FC<{ message: string; onDismiss?: () => void }
   </div>
 );
 
+/** Empty-results placeholder with icon, title, and hint. */
 export const EmptyState: React.FC<{ title: string; description: string }> = ({
   title,
   description,
@@ -190,6 +202,7 @@ export const EmptyState: React.FC<{ title: string; description: string }> = ({
   </div>
 );
 
+/** Accessible confirm dialog: focus trap, Escape, busy guard. */
 export const ConfirmDialog: React.FC<{
   open: boolean;
   title: string;
@@ -260,6 +273,7 @@ export const ConfirmDialog: React.FC<{
  * and pairs it with an `.sr-only` data table so screen-reader users receive the
  * same key figures as sighted users (WCAG 2.2 AA, 1.1.1 + 1.3.1).
  */
+/** Chart wrapper pairing the visual with a screen-reader data table. */
 export const AccessibleChart: React.FC<{
   label: string;
   summary: { label: string; value: string | number }[];
@@ -288,7 +302,7 @@ export const AccessibleChart: React.FC<{
         aria-expanded={tableOpen}
         aria-controls={panelId}
         onClick={() => setTableOpen((open) => !open)}
-        className="mt-2 inline-flex items-center rounded-lg border border-brand-700 px-2.5 py-1 text-xs font-semibold text-brand-800 bg-white hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+        className="mt-2 inline-flex min-h-[32px] items-center rounded-lg border border-brand-700 px-2.5 py-1 text-xs font-semibold text-brand-800 bg-white hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
       >
         {tableOpen ? 'Hide data table' : 'View data table'}
       </button>

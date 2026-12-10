@@ -1,25 +1,15 @@
-import { mockApiResponse } from './factories';
+import { makeUser, mockApiResponse } from './factories';
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { App } from '../App';
 import { api } from '../services/api';
 
-function setSession() {
-  window.localStorage.setItem(
-    'zeroout_user',
-    JSON.stringify({
-      id: 1,
-      full_name: 'Network Command Lead',
-      email: 'network@zeroout.ai',
-      role: 'Network Administrator',
-      facility_id: null,
-      is_active: true,
-    })
-  );
-}
 
 function mockDashboardApi() {
   vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    if (url.includes('/api/auth/session')) {
+      return mockApiResponse({ authenticated: true, demo_enabled: false, demo_roles: [], user: makeUser() });
+    }
     if (url.includes('/api/dashboard/summary')) {
       return mockApiResponse({
           total_facilities: 12,
@@ -73,14 +63,12 @@ describe('App routing (real App tree with lazy routes)', () => {
   });
 
   it('renders the lazy-loaded dashboard for authenticated users at /', async () => {
-    setSession();
     mockDashboardApi();
     render(<App />);
     await waitFor(() => expect(screen.getByText('Central Command Dashboard')).toBeInTheDocument());
   });
 
   it('lazy-loads the predictions route for authenticated users', async () => {
-    setSession();
     mockDashboardApi();
     window.history.pushState({}, '', '/predictions');
     render(<App />);
@@ -90,7 +78,6 @@ describe('App routing (real App tree with lazy routes)', () => {
   });
 
   it('redirects unknown paths back to the dashboard', async () => {
-    setSession();
     mockDashboardApi();
     window.history.pushState({}, '', '/definitely-not-a-route');
     render(<App />);

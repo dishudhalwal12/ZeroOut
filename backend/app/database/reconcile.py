@@ -37,11 +37,13 @@ def reconcile_vercel_schema(engine_to_reconcile: Engine) -> None:
         for col in table.columns:
             if col.name in existing_cols:
                 continue
-            ddl = f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col.type.compile(dialect=engine_to_reconcile.dialect)}'
+            compiled_type = col.type.compile(dialect=engine_to_reconcile.dialect)
+            ddl = f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {compiled_type}'
             if not col.nullable and col.default is not None and col.default.is_scalar:
                 default: object = getattr(col.default, "arg", None)
                 if isinstance(default, bool):
-                    literal = ("true" if default else "false") if engine_to_reconcile.dialect.name == "postgresql" else ("1" if default else "0")
+                    is_pg = engine_to_reconcile.dialect.name == "postgresql"
+                    literal = ("true" if default else "false") if is_pg else ("1" if default else "0")
                     ddl += f" DEFAULT {literal}"
                 elif isinstance(default, (int, float)):
                     ddl += f" DEFAULT {default}"

@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react';
  * triggering element on close. The close callback is held in a ref so parent
  * re-renders never re-run the effect or re-steal focus.
  */
+/** Focus trap + Escape + focus restoration for dialogs/drawers. */
 export function useAccessibleDialog(
   dialogRef: React.RefObject<HTMLElement | null>,
   active: boolean,

@@ -180,6 +180,13 @@ test('full supply-chain operator workflow', async ({ page }) => {
 });
 
 test('axe audit in real Chromium (color-contrast enabled)', async ({ page }) => {
+  // CSP regression guard: the tightened style-src policy must never reject
+  // legitimate inline style attributes (Recharts/dynamic bars).
+  const cspErrors: string[] = [];
+  page.on('console', (msg) => {
+    const text = msg.text();
+    if (text.includes('Content Security Policy') || text.includes('Refused to')) cspErrors.push(text);
+  });
   const seriousFor = async (label: string) => {
     const results = await new AxeBuilder({ page }).analyze();
     const serious = results.violations.filter(
@@ -205,6 +212,7 @@ test('axe audit in real Chromium (color-contrast enabled)', async ({ page }) => 
     await page.waitForTimeout(1500);
     await seriousFor(route);
   }
+  expect(cspErrors, `no CSP violations: ${cspErrors.join(' | ')}`).toEqual([]);
 });
 
 test('forced password-change gate blocks then unlocks the app', async ({ page }) => {

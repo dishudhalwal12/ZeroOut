@@ -13,7 +13,7 @@ import {
 import { api, getErrorMessage } from '../services/api';
 import { useQueryResource } from '../hooks/useQueryResource';
 import { AccessibleChart, Button, Card, ErrorBanner, LoadingSpinner, StatCard } from '../components/UI';
-import { EXPIRY_COLORS, RISK_COLORS } from '../constants/charts';
+import { CHART_ACCENT_TEAL, EXPIRY_COLORS, RISK_COLORS } from '../constants/charts';
 interface ReportSummary {
   risk_counts: Record<string, number>;
   expiry_counts: Record<string, number>;
@@ -24,6 +24,7 @@ interface ReportSummary {
   estimated_total_procurement_cost: number;
 }
 
+/** Executive reports: summary, accessible charts, CSV export. */
 export const ReportsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
@@ -152,7 +153,7 @@ export const ReportsPage: React.FC = () => {
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 12 }} />
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Bar dataKey="units" fill="#0f766e" radius={[6, 6, 0, 0]}>
+                    <Bar dataKey="units" fill={CHART_ACCENT_TEAL} radius={[6, 6, 0, 0]}>
                       {expiryChart.map((entry) => (
                         <Cell key={entry.name} fill={EXPIRY_COLORS[entry.name] || '#18181b'} />
                       ))}

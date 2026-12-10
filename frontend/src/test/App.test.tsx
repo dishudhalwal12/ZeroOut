@@ -12,6 +12,7 @@ import { SimulationPage } from '../pages/SimulationPage';
 import { TransfersPage } from '../pages/TransfersPage';
 import { Badge, ConfirmDialog, ErrorBanner, StatCard } from '../components/UI';
 import { api } from '../services/api';
+import { makeUser } from './factories';
 
 describe('ZeroOut Frontend', () => {
   it('renders production-scoped demo role buttons when demo mode is enabled', async () => {
@@ -115,20 +116,8 @@ describe('ZeroOut Frontend', () => {
   });
 
   it('renders DashboardLayout with Back button and sidebar navigation', () => {
-    window.localStorage.setItem(
-      'zeroout_user',
-      JSON.stringify({
-        id: 1,
-        full_name: 'Network Command Lead',
-        email: 'network@zeroout.ai',
-        role: 'Network Administrator',
-        facility_id: null,
-        is_active: true,
-      })
-    );
-
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={makeUser()}>
         <MemoryRouter initialEntries={['/predictions']}>
           <DashboardLayout />
         </MemoryRouter>
@@ -224,18 +213,6 @@ describe('ZeroOut Frontend', () => {
   });
 
   it('renders TransfersPage and ProcurementPage with mocked API data', async () => {
-    window.localStorage.setItem(
-      'zeroout_user',
-      JSON.stringify({
-        id: 1,
-        full_name: 'Network Command Lead',
-        email: 'network@zeroout.ai',
-        role: 'Network Administrator',
-        facility_id: null,
-        is_active: true,
-      })
-    );
-
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url.includes('/api/transfers')) {
         return {
@@ -267,7 +244,7 @@ describe('ZeroOut Frontend', () => {
     });
 
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={makeUser()}>
         <MemoryRouter>
           <TransfersPage />
           <ProcurementPage />

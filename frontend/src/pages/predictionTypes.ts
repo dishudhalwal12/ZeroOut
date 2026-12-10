@@ -51,12 +51,6 @@ export function topDrivers(importances: Record<string, number> | undefined, limi
     .slice(0, limit);
 }
 
-export const DOS_BAR_COLORS: Record<string, string> = {
-  Critical: '#dc2626',
-  High: '#0f766e',
-  Medium: '#b45309',
-  Low: '#18181b',
-};
 
 export function dosUrgencyPct(days: number | null): number {
   if (days == null) return 0;

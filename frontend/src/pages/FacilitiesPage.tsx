@@ -1,21 +1,9 @@
 import React, { useCallback, useState } from 'react';
-import { Building2, MapPin, Plus, Search, Trash2 } from 'lucide-react';
-import {
-  CartesianGrid,
-  ResponsiveContainer,
-  Scatter,
-  ScatterChart,
-  Tooltip,
-  XAxis,
-  YAxis,
-  ZAxis,
-} from 'recharts';
+import { Plus, Search } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
 import { invalidateQueryCache, useQueryResource } from '../hooks/useQueryResource';
 import { useAuth } from '../contexts/AuthContext';
 import {
-  AccessibleChart,
-  Badge,
   Button,
   Card,
   ConfirmDialog,
@@ -23,19 +11,13 @@ import {
   LoadingSpinner,
   SuccessBanner,
 } from '../components/UI';
+import { FacilityCards } from '../components/facilities/FacilityCards';
+import { FacilityGeoChart } from '../components/facilities/FacilityGeoChart';
+import type { Facility } from '../components/facilities/FacilityCards';
+import { FacilityFormCard } from '../components/facilities/FacilityFormCard';
+import type { FacilityFormData } from '../components/facilities/FacilityFormCard';
 
-interface Facility {
-  id: number;
-  facility_name: string;
-  facility_code: string;
-  facility_type: string;
-  address: string;
-  latitude: number;
-  longitude: number;
-  minimum_storage_capacity: number;
-  is_active: boolean;
-}
-
+/** Healthcare facilities network: registry cards, geospatial chart, create/delete. */
 export const FacilitiesPage: React.FC = () => {
   const { user } = useAuth();
   const [search, setSearch] = useState('');
@@ -46,7 +28,7 @@ export const FacilitiesPage: React.FC = () => {
   const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<FacilityFormData>({
     facility_name: '',
     facility_code: '',
     facility_type: 'Community Hospital',
@@ -140,78 +122,12 @@ export const FacilitiesPage: React.FC = () => {
       {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
 
       {showForm && (
-        <Card className="p-5">
-          <h2 className="text-sm font-semibold text-slate-800 mb-4">Register New Facility</h2>
-          <form onSubmit={handleCreate} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <input
-              required
-              aria-label="Facility Name"
-              placeholder="Facility Name"
-              value={form.facility_name}
-              onChange={(e) => setForm({ ...form, facility_name: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
-            />
-            <input
-              required
-              aria-label="Facility Code"
-              placeholder="Code (e.g. FAC-M)"
-              value={form.facility_code}
-              onChange={(e) => setForm({ ...form, facility_code: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
-            />
-            <input
-              required
-              aria-label="Facility Type"
-              placeholder="Type (e.g. District Hospital)"
-              value={form.facility_type}
-              onChange={(e) => setForm({ ...form, facility_type: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
-            />
-            <input
-              required
-              aria-label="Facility Address"
-              placeholder="Address"
-              value={form.address}
-              onChange={(e) => setForm({ ...form, address: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg sm:col-span-2"
-            />
-            <input
-              type="number"
-              step="0.0001"
-              required
-              aria-label="Latitude"
-              placeholder="Latitude"
-              value={form.latitude}
-              onChange={(e) => setForm({ ...form, latitude: Number(e.target.value) })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
-            />
-            <input
-              type="number"
-              step="0.0001"
-              required
-              aria-label="Longitude"
-              placeholder="Longitude"
-              value={form.longitude}
-              onChange={(e) => setForm({ ...form, longitude: Number(e.target.value) })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
-            />
-            <input
-              type="number"
-              required
-              aria-label="Minimum Storage Capacity"
-              placeholder="Storage Capacity"
-              value={form.minimum_storage_capacity}
-              onChange={(e) => setForm({ ...form, minimum_storage_capacity: Number(e.target.value) })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
-            />
-            <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
-              <Button type="submit">Save Facility</Button>
-              <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        </Card>
+        <FacilityFormCard
+          form={form}
+          onFormChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+          onSubmit={(e) => void handleCreate(e)}
+          onCancel={() => setShowForm(false)}
+        />
       )}
 
       <Card className="p-4">
@@ -227,82 +143,16 @@ export const FacilitiesPage: React.FC = () => {
         </div>
       </Card>
 
-      {!loading && filtered.length > 0 && (
-        <Card className="p-5">
-          <div className="flex items-center gap-2 mb-3">
-            <MapPin className="w-4 h-4 text-brand-700" />
-            <h2 className="text-sm font-semibold text-slate-800">
-              Regional Facility Geospatial Distribution (Lat / Lon Coordinates)
-            </h2>
-          </div>
-          <AccessibleChart
-                label={'Regional facility distribution by latitude and longitude'}
-                heightClass="h-56"
-                summary={filtered.map((f) => ({ label: f.facility_name, value: `${f.latitude}, ${f.longitude}` }))}
-              >
-                <ResponsiveContainer width="100%" height="100%">
-              <ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e4e4e7" />
-                <XAxis type="number" dataKey="longitude" name="Longitude" domain={['auto', 'auto']} tick={{ fontSize: 11 }} />
-                <YAxis type="number" dataKey="latitude" name="Latitude" domain={['auto', 'auto']} tick={{ fontSize: 11 }} />
-                <ZAxis type="number" dataKey="minimum_storage_capacity" range={[80, 320]} name="Storage Capacity" />
-                <Tooltip
-                  contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }}
-                  cursor={{ strokeDasharray: '3 3' }}
-                  formatter={(value: number | string, name: string) => [value, name]}
-                  labelFormatter={(_, payload) => payload?.[0]?.payload?.facility_name || ''}
-                />
-                <Scatter name="Facilities" data={filtered} fill="#18181b" />
-              </ScatterChart>
-            </ResponsiveContainer>
-              </AccessibleChart>
-        </Card>
-      )}
+      {!loading && filtered.length > 0 && <FacilityGeoChart facilities={filtered} />}
 
       {loading ? (
         <LoadingSpinner label="Loading facilities..." />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((f) => (
-            <Card key={f.id} className="p-5 flex flex-col justify-between">
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-brand-700 shrink-0" />
-                    <code className="text-xs font-bold text-brand-800 bg-brand-50 px-2 py-0.5 rounded tabular-nums">
-                      {f.facility_code}
-                    </code>
-                  </div>
-                  <Badge variant={f.is_active ? 'low' : 'neutral'}>
-                    {f.is_active ? 'Active' : 'Inactive'}
-                  </Badge>
-                </div>
-                <h3 className="mt-3 font-semibold text-slate-900">{f.facility_name}</h3>
-                <p className="text-xs text-slate-600 mt-1">{f.facility_type}</p>
-                <p className="text-xs text-slate-600 mt-2">{f.address}</p>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-                <span>
-                  Capacity: <strong>{f.minimum_storage_capacity.toLocaleString()}</strong>
-                </span>
-                <span>
-                  {f.latitude.toFixed(2)}, {f.longitude.toFixed(2)}
-                </span>
-                {user?.role === 'System Administrator' && (
-                  <button
-                    onClick={() => setDeleteTarget(f)}
-                    className="rounded text-red-600 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
-                    title="Delete facility"
-                    aria-label={`Delete facility ${f.facility_name}`}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </Card>
-          ))}
-        </div>
+        <FacilityCards
+          facilities={filtered}
+          canDelete={user?.role === 'System Administrator'}
+          onDeleteRequest={setDeleteTarget}
+        />
       )}
 
       <ConfirmDialog

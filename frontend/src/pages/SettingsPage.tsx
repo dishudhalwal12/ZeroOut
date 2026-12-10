@@ -4,6 +4,7 @@ import { api, getErrorMessage } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { Button, Card, ConfirmDialog, ErrorBanner, SuccessBanner } from '../components/UI';
 
+/** Workspace settings: demo dataset reset (System Administrator). */
 export const SettingsPage: React.FC = () => {
   const { user } = useAuth();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -65,7 +66,7 @@ export const SettingsPage: React.FC = () => {
       <ConfirmDialog
         open={confirmOpen}
         title="Reset Simulated Dataset"
-        message="This will wipe current demo changes and re-seed the deterministic hackathon dataset. Continue?"
+        message="This will wipe current demo changes and re-seed the simulated healthcare network dataset. Continue?"
         confirmLabel="Reset Demo Data"
         danger
         busy={actionBusy}

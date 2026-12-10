@@ -12,8 +12,9 @@ import {
   ShoppingCart,
 } from 'lucide-react';
 import { StatCard } from '../UI';
-import type { DashboardSummary } from './types';
+import type { DashboardSummary } from './DashboardCharts';
 
+/** Dashboard hero strip surfacing headline network KPIs. */
 export const NetworkPulseHero: React.FC<{ summary: DashboardSummary }> = ({ summary }) => {
   const navigate = useNavigate();
   return (

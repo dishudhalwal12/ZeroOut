@@ -1,4 +1,5 @@
 import { mockApiResponse } from './factories';
+import { peekSessionUser, sessionUserForRole, setSession } from './testUtils';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,19 +10,6 @@ import { AuthProvider } from '../contexts/AuthContext';
 import { RedistributionPage } from '../pages/RedistributionPage';
 import { api } from '../services/api';
 
-function setSession(role = 'System Administrator') {
-  window.localStorage.setItem(
-    'zeroout_user',
-    JSON.stringify({
-      id: 1,
-      full_name: 'Test Admin',
-      email: 'admin@zeroout.ai',
-      role,
-      facility_id: null,
-      is_active: true,
-    }),
-  );
-}
 
 const PROPOSAL = {
   id: 7,
@@ -79,7 +67,7 @@ function mockRedistributionGet(proposals: unknown[], critical: unknown[]) {
 function renderRedistribution() {
   return act(async () =>
     render(
-      <AuthProvider>
+      <AuthProvider initialUser={peekSessionUser() ?? sessionUserForRole()}>
         <MemoryRouter initialEntries={['/redistribution']}>
           <Routes>
             <Route path="/redistribution" element={<RedistributionPage />} />

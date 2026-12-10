@@ -22,7 +22,7 @@ class UserCreate(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     email: EmailStr
     password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=128)
-    role: str
+    role: str = Field(max_length=50)
     facility_id: int | None = None
 
     @model_validator(mode="after")
@@ -39,7 +39,7 @@ class UserUpdate(BaseModel):
     """Partial user update payload (role/facility/password/active)."""
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     password: str | None = Field(default=None, min_length=PASSWORD_MIN_LENGTH, max_length=128)
-    role: str | None = None
+    role: str | None = Field(default=None, max_length=50)
     facility_id: int | None = None
     is_active: bool | None = None
 
@@ -88,7 +88,7 @@ class TokenResponse(BaseModel):
 
 class RefreshRequest(BaseModel):
     """Optional refresh-token payload (cookie transport is the norm)."""
-    refresh_token: str | None = None
+    refresh_token: str | None = Field(default=None, max_length=4096)
 
 
 class SessionInfo(BaseModel):

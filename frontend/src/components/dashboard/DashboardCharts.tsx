@@ -15,14 +15,59 @@ import {
   YAxis,
 } from 'recharts';
 import { AccessibleChart, Card } from '../UI';
-import { EXPIRY_COLORS, RISK_COLORS } from '../../constants/charts';
-import type {
-  ConsumptionTrendPoint,
-  ExpiryChartPoint,
-  FacilityComparisonPoint,
-  RiskDistributionPoint,
-} from './types';
+import { CHART_ACCENT_TEAL, CHART_FALLBACK_COLOR, EXPIRY_COLORS, RISK_COLORS } from '../../constants/charts';
+export interface DashboardSummary {
+  total_facilities: number;
+  total_medicines: number;
+  total_inventory_units: number;
+  critical_stockout_risks: number;
+  approaching_expiry_batches: number;
+  facilities_with_surplus: number;
+  pending_redistribution_proposals: number;
+  pending_procurement_recommendations: number;
+  estimated_shortages_preventable: number;
+  expiry_breakdown: Record<string, number>;
+  predictions_warmup_status?: string;
+}
 
+export interface RecentAlert {
+  id: number;
+  severity: string;
+  title: string;
+  message: string;
+  is_resolved: boolean;
+}
+
+export interface RecentAuditLog {
+  id: number;
+  action: string;
+  entity_type: string;
+  description: string;
+  timestamp: string;
+}
+
+export interface RiskDistributionPoint {
+  risk_level: string;
+  count: number;
+}
+
+export interface ConsumptionTrendPoint {
+  date: string;
+  quantity_consumed: number;
+}
+
+export interface FacilityComparisonPoint {
+  facility_code: string;
+  total_units: number;
+}
+
+export interface ExpiryChartPoint {
+  name: string;
+  value: number;
+}
+
+
+/** Risk-distribution donut/pie plus 30-day consumption trend. */
 export const RiskTrendCharts: React.FC<{
   riskDist: RiskDistributionPoint[];
   trends: ConsumptionTrendPoint[];
@@ -59,7 +104,7 @@ export const RiskTrendCharts: React.FC<{
                       {riskDist.map((entry) => (
                         <Cell
                           key={entry.risk_level}
-                          fill={RISK_COLORS[entry.risk_level] || '#64748b'}
+                          fill={RISK_COLORS[entry.risk_level] || CHART_FALLBACK_COLOR}
                         />
                       ))}
                     </Pie>
@@ -77,7 +122,7 @@ export const RiskTrendCharts: React.FC<{
                   <div key={r.risk_level} className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs">
                     <span
                       className="w-2.5 h-2.5 rounded-full"
-                      style={{ backgroundColor: RISK_COLORS[r.risk_level] || '#64748b' }}
+                      style={{ backgroundColor: RISK_COLORS[r.risk_level] || CHART_FALLBACK_COLOR }}
                     />
                     <span className="flex-1 text-slate-600 tabular-nums">
                       {r.risk_level}: <strong>{r.count}</strong>
@@ -104,7 +149,7 @@ export const RiskTrendCharts: React.FC<{
                     <YAxis width={44} tick={{ fontSize: 11 }} />
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
                     <Bar dataKey="quantity_consumed" fill="#e4e4e7" barSize={10} radius={[3, 3, 0, 0]} name="Daily Units" />
-                    <Line type="monotone" dataKey="quantity_consumed" stroke="#18181b" strokeWidth={2.25} dot={false} activeDot={{ r: 4, fill: '#0f766e', stroke: '#ffffff', strokeWidth: 2 }} name="Trend" />
+                    <Line type="monotone" dataKey="quantity_consumed" stroke="#18181b" strokeWidth={2.25} dot={false} activeDot={{ r: 4, fill: CHART_ACCENT_TEAL, stroke: '#ffffff', strokeWidth: 2 }} name="Trend" />
                   </ComposedChart>
                 </ResponsiveContainer>
               </AccessibleChart>
@@ -112,6 +157,7 @@ export const RiskTrendCharts: React.FC<{
   );
 };
 
+/** Expiry-bucket bar chart. */
 export const ExpiryChart: React.FC<{ expiryChartData: ExpiryChartPoint[] }> = ({ expiryChartData }) => (
             <Card className="p-5 lg:col-span-6">
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
@@ -128,7 +174,7 @@ export const ExpiryChart: React.FC<{ expiryChartData: ExpiryChartPoint[] }> = ({
                     <XAxis type="number" tick={{ fontSize: 11 }} />
                     <YAxis dataKey="name" type="category" width={118} tick={{ fontSize: 12, fill: '#475569' }} />
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Bar dataKey="value" fill="#0f766e" radius={[0, 6, 6, 0]} name="Batches" barSize={22} background={{ fill: '#f4f4f5' }}>
+                    <Bar dataKey="value" fill={CHART_ACCENT_TEAL} radius={[0, 6, 6, 0]} name="Batches" barSize={22} background={{ fill: '#f4f4f5' }}>
                       {expiryChartData.map((entry) => (
                         <Cell key={entry.name} fill={EXPIRY_COLORS[entry.name] || '#18181b'} />
                       ))}
@@ -140,6 +186,7 @@ export const ExpiryChart: React.FC<{ expiryChartData: ExpiryChartPoint[] }> = ({
             </Card>
 );
 
+/** Facility stock comparison bar chart. */
 export const FacilityComparisonChart: React.FC<{ facComp: FacilityComparisonPoint[] }> = ({ facComp }) => (
             <Card className="p-5 lg:col-span-7">
               <h2 className="text-sm font-semibold text-slate-800 mb-4">

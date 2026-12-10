@@ -12,6 +12,7 @@ interface UserRow {
   is_active: boolean;
 }
 
+/** User administration: create/list accounts (System Administrator). */
 export const UsersPage: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +86,7 @@ export const UsersPage: React.FC = () => {
               <input
                 id="new-user-full-name"
                 required
-                aria-label="Full Name"
+                aria-label="Full Name" aria-invalid={false}
                 placeholder="Full Name"
                 value={form.full_name}
                 onChange={(e) => setForm({ ...form, full_name: e.target.value })}
@@ -101,7 +102,7 @@ export const UsersPage: React.FC = () => {
                 required
                 type="email"
                 autoComplete="email"
-                aria-label="Email Address"
+                aria-label="Email Address" aria-invalid={false}
                 placeholder="Email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -118,7 +119,7 @@ export const UsersPage: React.FC = () => {
                 type="password"
                 autoComplete="new-password"
                 minLength={minPasswordLength}
-                aria-label="Password"
+                aria-label="Password" aria-invalid={false}
                 placeholder={`Password (min ${minPasswordLength} chars)`}
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -131,7 +132,7 @@ export const UsersPage: React.FC = () => {
               </label>
               <select
                 id="new-user-role"
-                aria-label="User Role"
+                aria-label="User Role" aria-invalid={false}
                 value={form.role}
                 onChange={(e) => setForm({ ...form, role: e.target.value })}
                 className="px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white w-full"
@@ -157,6 +158,7 @@ export const UsersPage: React.FC = () => {
       ) : (
         <Card className="overflow-hidden">
           <table className="w-full text-left border-collapse">
+              <caption className="sr-only">Registered users</caption>
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
               <tr>
                 <th scope="col" className="py-3 px-4">Name</th>

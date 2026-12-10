@@ -25,6 +25,7 @@ interface AlertsData {
   logs: AuditLogItem[];
 }
 
+/** Unresolved stockout alerts with resolve actions. */
 export const AlertsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -111,6 +112,7 @@ export const AlertsPage: React.FC = () => {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
+              <caption className="sr-only">System audit logs</caption>
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
               <tr>
                 <th scope="col" className="py-2.5 px-4">Timestamp</th>

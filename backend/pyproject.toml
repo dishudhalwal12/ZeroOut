@@ -4,9 +4,9 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "S", "UP", "W"]
-# Documented idiom exceptions only: E501 line-length (120 target, long
-# audit/log strings) and B008 FastAPI Depends/Query defaults in API routers.
-ignore = ["E501"]
+# Documented idiom exception: B008 FastAPI Depends/Query defaults in API
+# routers. E501 (line length 120) is enforced for app, tests, and scripts.
+ignore = []
 
 [tool.ruff.lint.per-file-ignores]
 # conftest sets DATABASE_URL before importing the app on purpose (bootstrap isolation).

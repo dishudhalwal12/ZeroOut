@@ -367,7 +367,8 @@ def test_assistant_filter_shortages_branches():
 
 def test_assistant_expiry_answer_entity_filtering_and_typed_numbers():
     from app.schemas.assistant import AssistantContext, ExpiringBatchInfo
-    from app.services.assistant.engine import _collect_typed_numbers, _deterministic_answer
+    from app.services.assistant.engine import _deterministic_answer
+    from app.services.assistant.grounding import _collect_typed_numbers
     from app.services.assistant.entities import AssistantEntities
     from app.services.assistant.intent import Intent
 
@@ -525,7 +526,8 @@ def test_transfer_approve_guards(client):
         over = Transfer(source_facility_id=fac_id, destination_facility_id=_other_fac(db, fac_id), medicine_id=med.id,
                         batch_id=batch.id, quantity=50, transportation_time_days=1.0,
                         status="proposed", proposed_by=1)
-        med_missing = Transfer(source_facility_id=fac_id, destination_facility_id=_other_fac(db, fac_id), medicine_id=9999,
+        med_missing = Transfer(
+            source_facility_id=fac_id, destination_facility_id=_other_fac(db, fac_id), medicine_id=9999,
                                batch_id=batch.id, quantity=1, transportation_time_days=1.0,
                                status="proposed", proposed_by=1)
         db.add_all([over, med_missing])
@@ -616,7 +618,8 @@ def test_transfer_dispatch_and_receive_guards(client):
         fac_id, med = _fresh_pair(db, room_only=True)
         inv = _inventory(db, fac_id, med.id, 2)
         batch = _batch(db, inv.id, "COV-DISP-1", 50, 200)
-        approved = Transfer(source_facility_id=fac_id, destination_facility_id=_other_fac(db, fac_id), medicine_id=med.id,
+        approved = Transfer(
+            source_facility_id=fac_id, destination_facility_id=_other_fac(db, fac_id), medicine_id=med.id,
                             batch_id=batch.id, quantity=10, transportation_time_days=1.0,
                             status="approved", proposed_by=1)
         db.add(approved)

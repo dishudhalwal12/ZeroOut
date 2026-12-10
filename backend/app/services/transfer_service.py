@@ -13,10 +13,10 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.permissions import verify_facility_access
-from app.models import Facility, Inventory, Medicine, MedicineBatch, Transfer, User
+from app.models import Inventory, Medicine, MedicineBatch, Transfer, User
 from app.services._common import get_usable_stock
 from app.services.expiry_service import invalidate_expiry_cache
-from app.services.transfer_validation import _validate_batch_transferable
+from app.services.transfer_validation import _validate_batch_transferable, _validate_new_proposal
 from app.utils.audit import log_audit
 
 
@@ -37,57 +37,9 @@ def create_transfer_proposal(
     quantity, and expiry > transit + 7d before inserting status=proposed.
     Direct proposals skip the optimizer but never its safety rules.
     """
-    if source_facility_id == destination_facility_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Source and destination facilities must be different",
-        )
-    if quantity <= 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Transfer quantity must be greater than zero",
-        )
-
-    if not db.query(Facility).filter(Facility.id == destination_facility_id).first():
-        raise HTTPException(status_code=422, detail="Destination facility does not exist")
-
-    batch = db.query(MedicineBatch).filter(MedicineBatch.id == batch_id).first()
-    if not batch:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Source batch not found")
-
-    source_inv = batch.inventory
-    if source_inv.facility_id != source_facility_id or source_inv.medicine_id != medicine_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Batch does not belong to the specified source facility and medicine",
-        )
-
-    ref_date = date.today()
-    if batch.expiry_date <= ref_date:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot propose transfer for an expired batch",
-        )
-    if batch.quantity < quantity:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Insufficient batch quantity ({batch.quantity} available, {quantity} requested)",
-        )
-
-    med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
-    if med is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicine not found")
-    _validate_batch_transferable(batch, med, transportation_time_days, ref_date)
-    usable = get_usable_stock(db, source_inv, ref_date)
-    if usable - quantity < med.minimum_safety_stock:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                f"Transfer violates donor safety stock: remaining usable ({usable - quantity}) "
-                f"would fall below safety stock ({med.minimum_safety_stock})"
-            ),
-        )
-
+    _validate_new_proposal(
+        db, source_facility_id, destination_facility_id, medicine_id, batch_id, quantity, transportation_time_days
+    )
     transfer = Transfer(
         source_facility_id=source_facility_id,
         destination_facility_id=destination_facility_id,
@@ -106,7 +58,10 @@ def create_transfer_proposal(
         action="TRANSFER_PROPOSED",
         entity_type="transfer",
         entity_id=transfer.id,
-        description=f"Proposed transfer of {quantity} units of medicine {medicine_id} from facility {source_facility_id} to {destination_facility_id}.",
+        description=(
+            f"Proposed transfer of {quantity} units of medicine {medicine_id} "
+            f"from facility {source_facility_id} to {destination_facility_id}."
+        ),
     )
     db.commit()
     db.refresh(transfer)
@@ -275,7 +230,10 @@ def dispatch_transfer(db: Session, transfer_id: int, user_id: int, actor: User |
         action="TRANSFER_DISPATCHED",
         entity_type="transfer",
         entity_id=transfer.id,
-        description=f"Dispatched transfer #{transfer.id} ({transfer.quantity} units deducted from facility {source_inv.facility_id}).",
+        description=(
+            f"Dispatched transfer #{transfer.id} ({transfer.quantity} units "
+            f"deducted from facility {source_inv.facility_id})."
+        ),
     )
     db.commit()
     db.refresh(transfer)
@@ -283,26 +241,8 @@ def dispatch_transfer(db: Session, transfer_id: int, user_id: int, actor: User |
     return transfer
 
 
-def receive_transfer(db: Session, transfer_id: int, user_id: int, actor: User | None = None) -> Transfer:
-    """
-    Transition in_transit -> completed under row locks and atomically move
-    quantity between source/destination inventory + batches (destination
-    batch created by FEFO when absent); 409 on stale state.
-    """
-    transfer = db.query(Transfer).filter(Transfer.id == transfer_id).with_for_update().first()
-    if not transfer:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transfer not found")
-    if actor is not None:
-        verify_facility_access(actor, transfer.destination_facility_id)
-    if transfer.status != "in_transit":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only in-transit transfers can be received",
-        )
-
-    source_batch = db.query(MedicineBatch).filter(MedicineBatch.id == transfer.batch_id).first()
-    # Lock in deterministic order (Transfer -> Inventory -> MedicineBatch)
-    # before crediting destination stock.
+def _lock_destination_inventory(db: Session, transfer: Transfer) -> Inventory:
+    """Lock (creating if absent) the destination inventory row for a receipt."""
     dest_inv = (
         db.query(Inventory)
         .filter(
@@ -322,9 +262,14 @@ def receive_transfer(db: Session, transfer_id: int, user_id: int, actor: User | 
         )
         db.add(dest_inv)
         db.flush()
+    return dest_inv
 
+
+def _credit_destination_batch(
+    db: Session, dest_inv: Inventory, source_batch: MedicineBatch | None, transfer: Transfer
+) -> None:
+    """Merge into the same-number/same-expiry destination batch, else create it (FEFO)."""
     dest_inv.total_quantity += transfer.quantity
-
     batch_num = source_batch.batch_number if source_batch else f"TRF-{transfer.id}"
     # Merge only into a batch with the same number AND expiry date; a same-name
     # batch expiring on a different date must stay a separate FEFO batch.
@@ -354,6 +299,30 @@ def receive_transfer(db: Session, transfer_id: int, user_id: int, actor: User | 
         )
         db.add(dest_batch)
 
+
+def receive_transfer(db: Session, transfer_id: int, user_id: int, actor: User | None = None) -> Transfer:
+    """
+    Transition in_transit -> completed under row locks and atomically move
+    quantity between source/destination inventory + batches (destination
+    batch created by FEFO when absent); 409 on stale state.
+    """
+    transfer = db.query(Transfer).filter(Transfer.id == transfer_id).with_for_update().first()
+    if not transfer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transfer not found")
+    if actor is not None:
+        verify_facility_access(actor, transfer.destination_facility_id)
+    if transfer.status != "in_transit":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only in-transit transfers can be received",
+        )
+
+    source_batch = db.query(MedicineBatch).filter(MedicineBatch.id == transfer.batch_id).first()
+    # Lock in deterministic order (Transfer -> Inventory -> MedicineBatch)
+    # before crediting destination stock.
+    dest_inv = _lock_destination_inventory(db, transfer)
+    _credit_destination_batch(db, dest_inv, source_batch, transfer)
+
     transfer.status = "completed"
     log_audit(
         db,
@@ -361,9 +330,14 @@ def receive_transfer(db: Session, transfer_id: int, user_id: int, actor: User | 
         action="TRANSFER_COMPLETED",
         entity_type="transfer",
         entity_id=transfer.id,
-        description=f"Received transfer #{transfer.id} ({transfer.quantity} units added to facility {dest_inv.facility_id}).",
+        description=(
+            f"Received transfer #{transfer.id} ({transfer.quantity} units "
+            f"added to facility {dest_inv.facility_id})."
+        ),
     )
     db.commit()
     db.refresh(transfer)
     invalidate_expiry_cache()
     return transfer
+
+

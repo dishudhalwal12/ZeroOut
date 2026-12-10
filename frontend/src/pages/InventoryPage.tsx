@@ -19,6 +19,7 @@ interface InventoryRow {
   available_quantity: number;
 }
 
+/** Network inventory ledger with inline quantity editing. */
 export const InventoryPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -92,6 +93,7 @@ export const InventoryPage: React.FC = () => {
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
+            <caption className="sr-only">Network inventory by facility and medicine</caption>
               <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
                 <tr>
                   <th scope="col" className="py-3 px-4">Facility</th>
@@ -118,7 +120,7 @@ export const InventoryPage: React.FC = () => {
                       </td>
                       <td className="py-3 px-4 font-mono text-xs">
                         {editingId === r.id ? (
-                          <input aria-label="Edit total quantity"
+                          <input aria-label="Edit total quantity" aria-invalid={false}
                             type="number"
                             min={0}
                             value={editTotal}

@@ -11,7 +11,7 @@ class TransferCreate(BaseModel):
     destination_facility_id: int
     medicine_id: int
     batch_id: int
-    quantity: int = Field(gt=0)
+    quantity: int = Field(gt=0, le=2147483647)
     transportation_time_days: float = Field(gt=0.0, le=30.0, default=1.0)
 
 

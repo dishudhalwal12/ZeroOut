@@ -24,7 +24,9 @@ TODAY = date.today()
 
 def login(client, credentials):
     email, password = credentials
-    response = client.post("/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"})
+    response = client.post(
+        "/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"}
+    )
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 

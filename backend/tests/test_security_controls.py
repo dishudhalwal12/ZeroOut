@@ -1,7 +1,7 @@
 """Security-control regression tests.
 
 Covers the hardening added in this release: security headers, CSP, SPA path
-traversal, facility-scoped transfer authorization, CWE-209 safe errors, rate
+traversal, facility-scoped transfer authorization, safe error responses, rate
 limiting, grounded assistant evidence, and expiry action exposure.
 """
 
@@ -21,7 +21,9 @@ SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "TestDemoPassword!26")
 
 def login(client, credentials):
     email, password = credentials
-    response = client.post("/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"})
+    response = client.post(
+        "/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"}
+    )
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
@@ -253,3 +255,21 @@ def test_repository_ships_no_secrets_or_databases():
     forbidden = {".env", "zeroout.db", "zeroout.db-wal", "zeroout.db-shm"}
     present = {child.name for child in repo_root.iterdir() if child.name in forbidden}
     assert present == set(), f"forbidden files present in repo root: {present}"
+
+
+def test_oversized_request_body_rejected_with_413(client: TestClient):
+    response = client.post(
+        "/api/auth/login",
+        content=b"x" * 1_100_000,
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 413
+    assert response.json()["detail"] == "Request body too large"
+
+
+def test_small_request_body_passes_size_guard(client: TestClient):
+    response = client.post(
+        "/api/auth/login",
+        json={"email": "nobody@zeroout.ai", "password": "whatever-password"},
+    )
+    assert response.status_code == 401

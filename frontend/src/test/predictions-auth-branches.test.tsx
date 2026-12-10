@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from '../contexts/AuthContext';
 import { PredictionsPage } from '../pages/PredictionsPage';
 import { api } from '../services/api';
-import { makeUser, mockApiResponse, setSessionUser } from './factories';
+import { makeUser, mockApiResponse } from './factories';
 
 const PRED = {
   id: 5,
@@ -28,9 +28,8 @@ const PRED = {
 };
 
 async function renderPredictions() {
-  setSessionUser(makeUser());
   return render(
-    <AuthProvider>
+    <AuthProvider initialUser={makeUser()}>
       <MemoryRouter>
         <PredictionsPage />
       </MemoryRouter>

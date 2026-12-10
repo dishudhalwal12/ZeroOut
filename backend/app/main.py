@@ -42,6 +42,7 @@ from app.api import (
     simulation,
     transfers,
 )
+from app.core.body_guard import RequestSizeLimitMiddleware
 from app.core.config import get_settings, validate_production_secret
 from app.core.security import limiter
 from app.database.base import Base
@@ -184,6 +185,7 @@ app.add_middleware(
 )
 if settings.ENVIRONMENT == "production":
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts_list)
+app.add_middleware(RequestSizeLimitMiddleware)
 
 # Register API routers
 for router_module in [
@@ -216,12 +218,12 @@ app.openapi()
 
 @app.get("/health", response_model=None)
 def health_check(db: Session = Depends(get_db)) -> dict[str, str] | JSONResponse:
-    """GET /health: constant-shape liveness/readiness probe (503 with a generic payload on DB failure, CWE-209)."""
+    """GET /health: constant-shape liveness/readiness probe (503 with a generic payload on DB failure)."""
     try:
         db.execute(text("SELECT 1"))
         return {"status": "healthy", "database": "connected", "app": settings.APP_NAME}
     except Exception:
-        # CWE-209: never echo driver/DSN details to the client.
+        # Never echo driver/DSN details to the client.
         logger.exception("Health check database probe failed")
         return JSONResponse(
             status_code=503,
@@ -232,7 +234,7 @@ def health_check(db: Session = Depends(get_db)) -> dict[str, str] | JSONResponse
 _CONTENT_SECURITY_POLICY = (
     "default-src 'self'; "
     "script-src 'self'; "
-    "style-src 'self' 'unsafe-inline'; "
+    "style-src 'self'; style-src-attr 'unsafe-inline'; "
     "img-src 'self' data:; "
     "font-src 'self' data:; "
     "connect-src 'self'; "
@@ -326,7 +328,7 @@ async def serve_root() -> Response:
 def resolve_static_candidate(full_path: str) -> Path | None:
     """Return a resolved file inside the built frontend, or None.
 
-    Guards the SPA catch-all against path traversal (CWE-22): any path that
+    Guards the SPA catch-all against path traversal: any path that
     escapes ``frontend/dist`` is rejected before it can be served.
     """
     dist_root = FRONTEND_DIST.resolve()

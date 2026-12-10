@@ -95,10 +95,9 @@ class _Pywraplp(Protocol):
 
 # Lazy OR-Tools: the solver library is imported on first use inside
 # _load_pywraplp(), not at module import, so importing the FastAPI app on a
-# serverless cold start does not pay the ortools import cost. Setting
-# ORTOOLS_AVAILABLE=False forces the deterministic FEFO fallback without
-# ever importing ortools (used by tests).
-ORTOOLS_AVAILABLE = True
+# serverless cold start does not pay the ortools import cost. Whether the
+# solver runs at all is the caller's decision (optimization.py owns the
+# ORTOOLS_AVAILABLE kill-switch and passes it per call).
 _pywraplp: _Pywraplp | None = None
 
 
@@ -119,39 +118,21 @@ def _load_pywraplp() -> _Pywraplp | None:
 # deterministic FEFO allocator; the CBC solver itself is time-limited.
 MAX_SOLVER_EDGES = 2000
 SOLVER_TIME_LIMIT_MS = 5000
+# Batches expiring within this window get the maximum expiry-urgency bonus.
+EXPIRY_URGENCY_WINDOW_DAYS = 60.0
 
 
-def _ortools_allocate(
+def _build_mip_model(
+    solver: _Solver,
     donors: list[DonorBatchOption],
     receivers: list[ReceiverNeed],
     edges: list[EdgeTuple],
     weight_transport_cost: float,
     weight_unmet_demand: float,
     weight_expiry_saving: float,
-    ortools_available: bool = True,
-) -> tuple[list[AllocationTuple], bool]:
-    """Solve the redistribution MIP with CBC.
-
-    Returns ``(allocations, failed)``. ``failed`` is True whenever the engine is
-    unavailable or the solver returns a non-optimal/non-feasible status, so the
-    caller can fall back to the deterministic FEFO plan instead of silently
-    returning an empty proposal list.
-    """
-    if not ortools_available:
-        return [], True
-    if len(edges) > MAX_SOLVER_EDGES:
-        return [], True
-
-    pywraplp = _load_pywraplp()
-    if pywraplp is None:
-        return [], True
-
-    solver = pywraplp.Solver.CreateSolver("CBC")
-    if solver is None:
-        return [], True
-    solver.SetTimeLimit(SOLVER_TIME_LIMIT_MS)
-
-    x = {}
+) -> dict[tuple[int, int], _LinearExpression]:
+    """Create allocation/unmet variables, constraints, and the minimized objective."""
+    x: dict[tuple[int, int], _LinearExpression] = {}
     for d_idx, r_idx, _dist, _transport, _days in edges:
         ub = min(
             donors[d_idx].eligible_surplus,
@@ -177,7 +158,6 @@ def _ortools_allocate(
     facility_batches: dict[int, list[int]] = {}
     for d_idx, d in enumerate(donors):
         facility_batches.setdefault(d.facility_id, []).append(d_idx)
-
     for _fac_id, d_indices in facility_batches.items():
         fac_surplus = min(donors[di].eligible_surplus for di in d_indices)
         vars_for_fac = [
@@ -203,25 +183,64 @@ def _ortools_allocate(
     objective = solver.Objective()
     for r_idx in range(len(receivers)):
         objective.SetCoefficient(unmet[r_idx], weight_unmet_demand)
-
     for d_idx, r_idx, dist_km, _, days_to_expiry in edges:
         dist_norm = dist_km / 100.0
-        # Higher urgency bonus if the batch expires sooner (within 60 days)
-        expiry_urgency = max(0.0, (60.0 - min(60, days_to_expiry)) / 60.0)
+        # Higher urgency bonus if the batch expires sooner (within the window)
+        expiry_urgency = max(
+            0.0,
+            (EXPIRY_URGENCY_WINDOW_DAYS - min(EXPIRY_URGENCY_WINDOW_DAYS, days_to_expiry))
+            / EXPIRY_URGENCY_WINDOW_DAYS,
+        )
         cost_coeff = (weight_transport_cost * dist_norm) - (weight_expiry_saving * expiry_urgency)
         objective.SetCoefficient(x[(d_idx, r_idx)], cost_coeff)
-
     objective.SetMinimization()
-    status = solver.Solve()
+    return x
 
-    if status not in (pywraplp.Solver.OPTIMAL, pywraplp.Solver.FEASIBLE):
-        # INFEASIBLE / UNBOUNDED / ABNORMAL / NOT_SOLVED -> deterministic fallback
-        return [], True
 
+def _extract_solver_allocations(
+    x: dict[tuple[int, int], _LinearExpression], edges: list[EdgeTuple]
+) -> list[AllocationTuple]:
+    """Positive allocation variables from a successful solve, in edge order."""
     allocations: list[AllocationTuple] = []
     for d_idx, r_idx, dist_km, transport_days, _ in edges:
         qty = int(round(x[(d_idx, r_idx)].solution_value()))
         if qty > 0:
             allocations.append((d_idx, r_idx, qty, dist_km, transport_days))
-    return allocations, False
+    return allocations
 
+
+def _ortools_allocate(
+    donors: list[DonorBatchOption],
+    receivers: list[ReceiverNeed],
+    edges: list[EdgeTuple],
+    weight_transport_cost: float,
+    weight_unmet_demand: float,
+    weight_expiry_saving: float,
+    ortools_available: bool = True,
+) -> tuple[list[AllocationTuple], bool]:
+    """Solve the redistribution MIP with CBC.
+
+    Returns ``(allocations, failed)``. ``failed`` is True whenever the engine is
+    unavailable or the solver returns a non-optimal/non-feasible status, so the
+    caller can fall back to the deterministic FEFO plan instead of silently
+    returning an empty proposal list.
+    """
+    if not ortools_available:
+        return [], True
+    if len(edges) > MAX_SOLVER_EDGES:
+        return [], True
+    pywraplp = _load_pywraplp()
+    if pywraplp is None:
+        return [], True
+    solver = pywraplp.Solver.CreateSolver("CBC")
+    if solver is None:
+        return [], True
+    solver.SetTimeLimit(SOLVER_TIME_LIMIT_MS)
+    x = _build_mip_model(
+        solver, donors, receivers, edges, weight_transport_cost, weight_unmet_demand, weight_expiry_saving
+    )
+    status = solver.Solve()
+    if status not in (pywraplp.Solver.OPTIMAL, pywraplp.Solver.FEASIBLE):
+        # INFEASIBLE / UNBOUNDED / ABNORMAL / NOT_SOLVED -> deterministic fallback
+        return [], True
+    return _extract_solver_allocations(x, edges), False

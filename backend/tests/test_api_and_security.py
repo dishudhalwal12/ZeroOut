@@ -42,7 +42,9 @@ def client():
 
 
 def _login(client: TestClient, email: str, password: str) -> dict:
-    resp = client.post("/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"})
+    resp = client.post(
+        "/api/auth/login", json={"email": email, "password": password}, headers={"X-Token-Response": "bearer"}
+    )
     assert resp.status_code == 200
     token = resp.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
@@ -53,11 +55,19 @@ def test_security_auth_and_rbac(client: TestClient):
     assert client.get("/api/dashboard/summary").status_code == 401
 
     # Invalid credentials rejected
-    bad = client.post("/api/auth/login", json={"email": "network@zeroout.ai", "password": "WrongPassword"}, headers={"X-Token-Response": "bearer"})
+    bad = client.post(
+        "/api/auth/login",
+        json={"email": "network@zeroout.ai", "password": "WrongPassword"},
+        headers={"X-Token-Response": "bearer"},
+    )
     assert bad.status_code == 401
 
     # SQL injection attempt in email rejected safely
-    sqli = client.post("/api/auth/login", json={"email": "admin@x.com' OR 1=1--", "password": "x"}, headers={"X-Token-Response": "bearer"})
+    sqli = client.post(
+        "/api/auth/login",
+        json={"email": "admin@x.com' OR 1=1--", "password": "x"},
+        headers={"X-Token-Response": "bearer"},
+    )
     assert sqli.status_code == 422  # Pydantic EmailStr validation
 
     # Facility Manager (Facility A) cannot access Facility B directly
@@ -93,7 +103,10 @@ def test_end_to_end_redistribution_and_procurement_workflow(client: TestClient, 
     redist_resp = client.post("/api/redistribution/analyze", json={}, headers=net_headers)
     assert redist_resp.status_code == 200
     proposals = redist_resp.json()
-    med_x_props = [p for p in proposals if p["medicine_id"] == med_x_fac_a[0]["medicine_id"] and p["destination_facility_id"] == 1]
+    med_x_props = [
+        p for p in proposals
+        if p["medicine_id"] == med_x_fac_a[0]["medicine_id"] and p["destination_facility_id"] == 1
+    ]
     assert len(med_x_props) >= 1
     prop = med_x_props[0]
     assert prop["donor_stock_after"] >= prop["donor_safety_stock"]

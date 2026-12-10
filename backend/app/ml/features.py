@@ -13,6 +13,9 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
+DAYS_PER_WEEK = 7.0
+DAYS_PER_YEAR = 365.0
+
 if TYPE_CHECKING:
     import numpy as np
 
@@ -93,15 +96,38 @@ def _feature_row(y: np.ndarray, idx: int, dates: list[date]) -> np.ndarray:
             wstd(idx, 14),
             momentum_7,
             roll7 - wmean(idx, 28),
-            np.sin(2 * np.pi * dow / 7.0),
-            np.cos(2 * np.pi * dow / 7.0),
-            np.sin(2 * np.pi * doy / 365.0),
-            np.cos(2 * np.pi * doy / 365.0),
+            np.sin(2 * np.pi * dow / DAYS_PER_WEEK),
+            np.cos(2 * np.pi * dow / DAYS_PER_WEEK),
+            np.sin(2 * np.pi * doy / DAYS_PER_YEAR),
+            np.cos(2 * np.pi * doy / DAYS_PER_YEAR),
             outbreak_accel,
             float(idx),
         ],
         dtype=float,
     )
+
+
+def _rolling_mean(csum: np.ndarray, n: int, size: int) -> np.ndarray:
+    """Rolling mean ending at each index via cumulative sums (partial windows at the head)."""
+    import numpy as np
+
+    out = np.zeros(n, dtype=float)
+    if n >= size:
+        out[size:] = (csum[size:n] - csum[: n - size]) / size
+        out[:size] = csum[1 : size + 1] / np.arange(1, size + 1)
+    return out
+
+
+def _rolling_std(csq: np.ndarray, n: int, size: int, means: np.ndarray) -> np.ndarray:
+    """Rolling population std from cumulative sums of squares around the rolling mean."""
+    import numpy as np
+
+    out = np.zeros(n, dtype=float)
+    idx = np.arange(size, n)
+    if len(idx):
+        window_sq = (csq[idx] - csq[idx - size]) / size
+        out[size:] = np.sqrt(np.maximum(0.0, window_sq - means[size:] ** 2))
+    return out
 
 
 def _build_lag_features(
@@ -120,28 +146,9 @@ def _build_lag_features(
 
     csum = np.concatenate(([0.0], np.cumsum(y)))
     csq = np.concatenate(([0.0], np.cumsum(y * y)))
-
-    def roll_mean(size: int) -> np.ndarray:
-        """Rolling mean ending at each index via cumulative sums (partial windows at the head)."""
-        out = np.zeros(n, dtype=float)
-        if n >= size:
-            out[size:] = (csum[size:n] - csum[: n - size]) / size
-            out[:size] = csum[1 : size + 1] / np.arange(1, size + 1)
-        return out
-
-    def roll_std(size: int) -> np.ndarray:
-        """Rolling population std from cumulative sums of squares around roll_mean."""
-        means = roll_mean(size)
-        out = np.zeros(n, dtype=float)
-        idx = np.arange(size, n)
-        if len(idx):
-            window_sq = (csq[idx] - csq[idx - size]) / size
-            out[size:] = np.sqrt(np.maximum(0.0, window_sq - means[size:] ** 2))
-        return out
-
-    roll7 = roll_mean(7)
-    roll14 = roll_mean(14)
-    roll28 = roll_mean(28)
+    roll7 = _rolling_mean(csum, n, 7)
+    roll14 = _rolling_mean(csum, n, 14)
+    roll28 = _rolling_mean(csum, n, 28)
     momentum_7 = np.zeros(n, dtype=float)
     momentum_7[7:] = roll7[7:] - roll7[:-7]
     accel = np.zeros(n, dtype=float)
@@ -161,14 +168,14 @@ def _build_lag_features(
             roll7[idx],
             roll14[idx],
             roll28[idx],
-            roll_std(7)[idx],
-            roll_std(14)[idx],
+            _rolling_std(csq, n, 7, roll7)[idx],
+            _rolling_std(csq, n, 14, roll14)[idx],
             momentum_7[idx],
             roll7[idx] - roll28[idx],
-            np.sin(2 * np.pi * dow[idx] / 7.0),
-            np.cos(2 * np.pi * dow[idx] / 7.0),
-            np.sin(2 * np.pi * doy[idx] / 365.0),
-            np.cos(2 * np.pi * doy[idx] / 365.0),
+            np.sin(2 * np.pi * dow[idx] / DAYS_PER_WEEK),
+            np.cos(2 * np.pi * dow[idx] / DAYS_PER_WEEK),
+            np.sin(2 * np.pi * doy[idx] / DAYS_PER_YEAR),
+            np.cos(2 * np.pi * doy[idx] / DAYS_PER_YEAR),
             accel[idx],
             idx.astype(float),
         )
