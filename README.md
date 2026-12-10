@@ -12,6 +12,7 @@ Built for the PromptWars × Technical Community University challenge:
 | | |
 |---|---|
 | **Stack** | React 18 + TypeScript + Vite + Tailwind · FastAPI + SQLAlchemy 2 + Pydantic v2 · PostgreSQL / SQLite · scikit-learn · Google OR-Tools |
+| **Live demo** | **https://zeroout-promptwars.vercel.app** (Vercel CDN + FastAPI serverless function + Neon PostgreSQL) — sign in as Network Administrator (`network@zeroout.ai`) |
 | **Tests** | **375 automated tests passing** (252 backend pytest · 123 frontend vitest) + 2 Playwright E2E · 2 PostgreSQL-gated (pass with `TEST_DATABASE_URL`) |
 | **Coverage** | **96.58 %** backend statements (3,949 stmts, 135 missed) / **86.33 %** backend branches (`coverage.xml` branch-rate, 846/980) · **98.87 %** frontend statements (90.88 % branches, 77.77 % funcs) |
 | **Repo size** | **< 3 MB including `.git`** (2.98 MB measured for this change set pre-commit; CI enforces < 10 MB) · single branch `main` on `origin` |
@@ -397,6 +398,9 @@ free web + free PostgreSQL, generated `SECRET_KEY`) whose only prompted value is
 `TRUSTED_HOSTS` — type the exact hostname shown in the Blueprint setup screen
 and judges can log in with the demo accounts on first boot. For a locked-down
 deploy set `ALLOW_DEMO_SEED=false` and add `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+The shipped `vercel.json` deploys the same app to Vercel at
+https://zeroout-promptwars.vercel.app (Vite CDN + FastAPI Python Function +
+Neon PostgreSQL, `TRUSTED_HOSTS=zeroout-promptwars.vercel.app`).
 
 ### 9.2 Demo credentials (simulated network)
 
