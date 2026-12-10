@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
@@ -79,6 +79,24 @@ class TokenResponse(BaseModel):
 
 class RefreshRequest(BaseModel):
     refresh_token: Optional[str] = None
+
+
+class SessionInfo(BaseModel):
+    """Session probe response: always HTTP 200; ``demo_enabled`` reports
+    whether server-gated demo sandbox login is available (ALLOW_DEMO_SEED)."""
+
+    authenticated: bool
+    user: Optional[UserOut] = None
+    demo_enabled: bool = False
+
+
+class DemoLoginRequest(BaseModel):
+    role: Literal["network_admin", "system_admin", "facility_manager", "procurement_officer"]
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=128)
 
 
 class LogoutResponse(BaseModel):

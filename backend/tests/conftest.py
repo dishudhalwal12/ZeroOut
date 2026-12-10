@@ -19,6 +19,11 @@ os.environ.setdefault(
 os.environ.setdefault(
     "SECRET_KEY", "zeroout-test-only-secret-key-0123456789abcdef-XYZ!"
 )
+# Test-only demo-seed password fixture: seed.py reads DEMO_SEED_PASSWORD for
+# its sandbox users (random per boot in real deployments; the browser uses
+# server-gated demo-login instead). Defined here only, before app import.
+TEST_DEMO_PASSWORD = "TestDemoPassword!26"
+os.environ.setdefault("DEMO_SEED_PASSWORD", TEST_DEMO_PASSWORD)
 
 import pytest
 from fastapi.testclient import TestClient
@@ -31,10 +36,10 @@ from app.database.session import get_db
 from app.main import app
 from app.utils.seed import seed_database
 
-FACILITY_MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")
-NETWORK_ADMIN = ("network@zeroout.ai", "ZeroOutNetwork!26")
-SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
-PROCUREMENT_OFFICER = ("procurement@zeroout.ai", "ZeroOutProcure!26")
+FACILITY_MANAGER = ("manager.a@zeroout.ai", TEST_DEMO_PASSWORD)
+NETWORK_ADMIN = ("network@zeroout.ai", TEST_DEMO_PASSWORD)
+SYSTEM_ADMIN = ("sysadmin@zeroout.ai", TEST_DEMO_PASSWORD)
+PROCUREMENT_OFFICER = ("procurement@zeroout.ai", TEST_DEMO_PASSWORD)
 
 
 @pytest.fixture(scope="module")

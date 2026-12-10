@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 import logging
 import os
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Optional, cast
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -86,6 +86,54 @@ def validate_production_secret(cfg: Settings) -> None:
         )
 
 
+def _reconcile_vercel_schema() -> None:
+    """Additive-only schema reconciliation for Vercel deployments.
+
+    Vercel functions have no release-phase migration step, and databases
+    first provisioned via create_all have no alembic_version stamp. After
+    create_all (new tables), this adds any missing columns to pre-existing
+    tables (idempotent) and stamps alembic head so future schema state is
+    tracked. Alembic remains the canonical migration path on Render/Docker.
+    """
+    inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
+    statements: list[str] = []
+    for table in Base.metadata.sorted_tables:
+        if table.name not in existing_tables:
+            continue
+        existing_cols = {c["name"] for c in inspector.get_columns(table.name)}
+        for col in table.columns:
+            if col.name in existing_cols:
+                continue
+            ddl = f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col.type.compile(dialect=engine.dialect)}'
+            if not col.nullable and col.default is not None and col.default.is_scalar:
+                default: object = getattr(col.default, "arg", None)
+                if isinstance(default, bool):
+                    literal = ("true" if default else "false") if engine.dialect.name == "postgresql" else ("1" if default else "0")
+                    ddl += f" DEFAULT {literal}"
+                elif isinstance(default, (int, float)):
+                    ddl += f" DEFAULT {default}"
+                elif isinstance(default, str):
+                    ddl += " DEFAULT '" + default.replace("'", "''") + "'"
+            statements.append(ddl)
+    if statements:
+        with engine.begin() as conn:
+            for ddl in statements:
+                conn.execute(text(ddl))
+    if "alembic_version" not in existing_tables:
+        try:
+            from alembic import command
+            from alembic.config import Config
+
+            backend_dir = Path(__file__).resolve().parents[1]
+            cfg = Config(str(backend_dir / "alembic.ini"))
+            cfg.set_main_option("path_separator", "os")
+            cfg.set_main_option("script_location", str(backend_dir / "alembic"))
+            command.stamp(cfg, "head")
+        except Exception:
+            logger.exception("Could not stamp alembic head during Vercel schema reconcile")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     # Production schema comes exclusively from Alembic (never create_all)
@@ -107,6 +155,8 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     try:
         if settings.ENVIRONMENT != "production" or is_vercel:
             Base.metadata.create_all(bind=engine)
+            if is_vercel:
+                _reconcile_vercel_schema()
         db = SessionLocal()
         try:
             had_users = db.query(User).count() == 0
@@ -166,7 +216,18 @@ app = FastAPI(
 )
 
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
+
+
+async def _rate_limit_exceeded(request: Request, exc: Exception) -> Response:
+    """Adapt slowapi's synchronous 429 handler to Starlette's async handler.
+
+    (slowapi's handler is sync; add_exception_handler expects a coroutine
+    handler, so we wrap it instead of ignoring the type.)
+    """
+    return _rate_limit_exceeded_handler(request, cast(RateLimitExceeded, exc))
+
+
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded)
 
 
 @app.exception_handler(IntegrityError)

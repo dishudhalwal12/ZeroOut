@@ -402,7 +402,7 @@ describe('UsersPage, AlertsPage and SettingsPage interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: /add user/i }));
     fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'New Person' } });
     fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'new@zeroout.ai' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'ZeroOutFacility!26' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'TestPassword!26' } });
     fireEvent.click(screen.getByRole('button', { name: /create user/i }));
     await waitFor(() => expect(screen.getByText(/Created user new@zeroout\.ai\./i)).toBeInTheDocument());
     expect(postSpy).toHaveBeenCalledWith('/api/auth/register', expect.objectContaining({ email: 'new@zeroout.ai' }));
@@ -529,9 +529,8 @@ describe('AuthContext session bootstrap', () => {
     vi.restoreAllMocks();
   });
 
-  it('loads the current user from the session cookie when no profile is cached', async () => {
-    document.cookie = 'zeroout_session=1';
-    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ id: 3, full_name: 'Fetched User', email: 'fetched@zeroout.ai', role: 'Network Administrator', facility_id: null, is_active: true }));
+  it('loads the current user from the session probe when no profile is cached', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ authenticated: true, demo_enabled: false, user: { id: 3, full_name: 'Fetched User', email: 'fetched@zeroout.ai', role: 'Network Administrator', facility_id: null, is_active: true } }));
     render(
       <AuthProvider>
         <Probe />

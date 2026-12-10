@@ -13,8 +13,8 @@ Built for the PromptWars × Technical Community University challenge:
 |---|---|
 | **Stack** | React 18 + TypeScript + Vite + Tailwind · FastAPI + SQLAlchemy 2 + Pydantic v2 · PostgreSQL / SQLite · scikit-learn · Google OR-Tools |
 | **Live demo** | **https://zeroout-promptwars.vercel.app** (Vercel CDN + FastAPI serverless function + Neon PostgreSQL) — sign in as Network Administrator (`network@zeroout.ai`) |
-| **Tests** | **377 automated tests passing** (254 backend pytest · 123 frontend vitest) + 2 Playwright E2E · 2 PostgreSQL-gated (pass with `TEST_DATABASE_URL`) |
-| **Coverage** | **96.57 %** backend statements (3,961 stmts, 136 missed) / **86.28 %** backend branches (`coverage.xml` branch-rate, 849/984) · **98.87 %** frontend statements (90.88 % branches, 77.77 % funcs) |
+| **Tests** | **404 automated tests passing** (278 backend pytest · 126 frontend vitest) + 2 Playwright E2E · 2 PostgreSQL-gated (pass with `TEST_DATABASE_URL`) |
+| **Coverage** | **95.79 %** backend statements (4,464 stmts, 188 missed) / **84.91 %** backend branches (`coverage.xml` branch-rate, 934/1100) · **98.67 %** frontend statements (90.82 % branches, 78.42 % funcs) |
 | **Repo size** | **< 3 MB including `.git`** (2.98 MB measured for this change set pre-commit; CI enforces < 10 MB) · single branch `main` on `origin` |
 | **Data** | 100 % simulated (`seed=42`) — no patient or hospital data |
 
@@ -182,27 +182,35 @@ for primary pairs, 45-day for others). No patient or hospital operational data i
 
 | Item | Detail |
 |---|---|
-| Features | `lag_1`, `lag_3`, `lag_7`, `rolling_7d_mean`, `rolling_14d_mean`, `trend_index` |
+| Features (19) | lags `1/2/3/7/14/21`, rolling mean/std `7d/14d/28d`, momentum `7d-vs-14d`/`7d-vs-28d`, outbreak acceleration, cyclical `sin/cos` day-of-week + day-of-year, `trend_index`; stockout-censored target days are excluded from training rows |
 | Random Forest | `n_estimators=50, max_depth=4, min_samples_leaf=2, random_state=42, n_jobs=1` |
 | Gradient Boosting | `n_estimators=50, max_depth=3, learning_rate=0.1, subsample=0.9, random_state=42` |
-| Moving Average fallback | Explicit lag weights: `rolling_7d_mean = 1.0`, all other features `0.0` (< 21 observations) |
+| Moving Average fallback | Explicit lag weights: `roll7_mean = 1.0`, all other features `0.0` (< 35 observations) |
 | Selection | Lowest RMSE on a chronological 80/20 holdout (no shuffling) |
 | Uncertainty | 80% empirical residual interval (10th/90th percentile of holdout residuals) around the point forecast, floored at >= 0 |
-| Cache | SHA-256 of `(facility_id, medicine_id, consumption_series)` — unchanged histories never retrain |
+| Cache | SHA-256 of `(facility_id, medicine_id, end_date, censored_flags, consumption_series)` — unchanged histories never retrain |
 
-Chronological backtest over the seeded dataset (356 facility–medicine pairs with >= 21 days
-of history; per-pair holdout MAE/RMSE averaged across pairs; reproduced identically on re-run):
+Chronological backtest gate (`backend/scripts/backtest_gate.py`, wired into CI and
+reproduced identically on re-run): one-step-ahead origins at 70%/80%/90% of each
+series across the seeded network (352 pairs evaluated, 713 origins, 59
+stockout-censored targets skipped). Internal 80/20 holdout aggregates over 707
+forecasts per model, plus the external one-step gate:
 
-| Model | Mean MAE | Mean RMSE | Pairs won (of 356) |
-|---|---:|---:|---:|
-| Moving Average (Baseline) | 0.907 | 1.073 | 165 |
-| Random Forest Regressor | 0.908 | 1.077 | 126 |
-| Gradient Boosting Regressor | 1.003 | 1.202 | 65 |
+| Model | Internal MAE | Internal RMSE |
+|---|---:|---:|
+| Moving Average (Baseline) | 1.0213 | 1.1746 |
+| Random Forest Regressor | 1.0083 | 1.1441 |
+| Gradient Boosting Regressor | 1.0247 | 1.1771 |
 
-On the smooth simulated series the transparent moving-average baseline is genuinely
-competitive — the platform says so per-row via `model_name`, and ML only wins where the
-holdout proves it. Measured cold cost on a 60-day series is 18.58 ms/pair (≈6.61 s worst
-case for all 356 pairs in the bounded background worker; cache hits are ~0 ms).
+| External one-step strategy | MAE | RMSE |
+|---|---:|---:|
+| Selected strategy (internal selection) | 0.9658 | **1.5106** |
+| 7-day Moving Average baseline | 0.9970 | 1.5920 |
+
+Selected strategy wins on 153/352 pairs and beats the 7-day moving average on
+aggregate holdout RMSE (1.5106 < 1.5920) — `backtest_gate.py` fails CI otherwise.
+Measured cold-cache full-network refresh is 6767.8 ms for all 356 pairs
+(`backend/scripts/smoke_bench.py`); cache hits are ~0 ms.
 
 ## 3. How It Works
 
@@ -212,7 +220,7 @@ case for all 356 pairs in the bounded background worker; cache hits are ~0 ms).
 1  Seed / ingest        12 facilities, 32 medicines, batch inventory, 180-day history for primary pairs (45-day for others)
                         └─ utils/seed.py (deterministic, idempotent)
 
-2  Predict              POST /api/predictions/run  (async: 202 + job_id, UI polls /status; ?sync=true for legacy)
+2  Predict              POST /api/predictions/run  (DB-persisted job: 202 + job id locally, 200 completed inline on Vercel; UI polls /status)
                         forecasting → demand ± 80% band; stockout → DOS range, ROP, risk, date range
                         └─ persists Prediction + raises Alert for Critical/High
 
@@ -262,7 +270,7 @@ case for all 356 pairs in the bounded background worker; cache hits are ~0 ms).
 
 | View | What It Demonstrates | Screenshot |
 | :--- | :--- | :---: |
-| **1. Role-Based Access & Login** | Split editorial showcase paired with `httpOnly` cookie authentication, rotating refresh tokens, and one-click local demo role quick-fills (`Network Admin`, `System Admin`, `Facility A Manager`, `Procurement Officer`). | <img src="docs/screenshots/01-login.webp" alt="ZeroOut role-based login screen" width="420" /> |
+| **1. Role-Based Access & Login** | Split editorial showcase paired with `httpOnly` cookie authentication, rotating refresh tokens, and server-gated demo-role sign-in buttons (`Network Admin`, `System Admin`, `Facility A Manager`, `Procurement Officer`) — no passwords in the frontend. | <img src="docs/screenshots/01-login.webp" alt="ZeroOut role-based login screen" width="420" /> |
 | **2. Command Dashboard & Network Pulse** | Live network KPIs (`12` facilities, `32` essential medicines, `356` monitored pairs), risk distribution donut, 30-day consumption ComposedChart, FEFO expiry watchlist, and facility inventory comparison. | <img src="docs/screenshots/02-dashboard.webp" alt="ZeroOut command dashboard" width="420" /> |
 | **3. Demand & Stockout Forecast** | Chronological ML model selection (`Moving Average`, `Random Forest`, `Gradient Boosting`), DOS/ROP urgency bars, empirical demand uncertainty bands, and per-prediction ML feature drivers. | <img src="docs/screenshots/03-predictions.webp" alt="ZeroOut stockout predictions" width="420" /> |
 | **4. Expiry Radar (FEFO)** | Batch-level First-Expiry-First-Out consumption projection, wastage-at-risk detection across Expired / Critical (`<=15d`) / Approaching (`16-45d`) / Safe windows, and quarantined disposal workflow. | <img src="docs/screenshots/04-expiry-fefo.webp" alt="ZeroOut FEFO expiry radar" width="420" /> |
@@ -335,18 +343,18 @@ Measured in this repository at this commit.
 
 | Suite | Tests | Passed | Failed | Coverage |
 |---|---:|---:|---:|---|
-| Backend — `cd backend && pytest -v --cov=app --cov-branch` | 256 | **254** (+2 PostgreSQL-gated skip locally; both pass against local PostgreSQL 16) | 0 | **96.57 %** statements (3,961 stmts, 136 missed; `coverage.xml` line-rate 0.9657, 3,825/3,961) / **86.28 %** branches (`coverage.xml` branch-rate 0.8628, 849/984); combined 95 % |
-| Frontend — `cd frontend && npm run test:coverage` | 123 | **123** | 0 | **98.87 %** statements / **90.88 %** branches / **77.77 %** funcs (zero stderr warnings) |
+| Backend — `cd backend && pytest -v --cov=app --cov-branch` | 280 | **278** (+2 PostgreSQL-gated skip locally; both pass against local PostgreSQL 16) | 0 | **95.79 %** statements (4,464 stmts, 188 missed; `coverage.xml` line-rate 0.9579, 4,276/4,464) / **84.91 %** branches (`coverage.xml` branch-rate 0.8491, 934/1100); combined 94 % |
+| Frontend — `cd frontend && npm run test:coverage` | 126 | **126** | 0 | **98.67 %** statements / **90.82 %** branches / **78.42 %** funcs (zero stderr warnings) |
 | Backend types — `mypy app` (strict: `disallow_untyped_defs`) | — | ✅ 0 errors (64 files) | 0 | — |
 | Playwright E2E — `npx playwright test` | 2 | **2** | 0 | Chromium workflow with API-verified stock increases + real-browser axe (color-contrast enabled) |
 | PostgreSQL CI — `alembic upgrade head` + `alembic check` + PG suite | 2 | **2 passed** against local PostgreSQL 16 (Docker) with `TEST_DATABASE_URL`; CI job (`postgres:16-alpine`) runs the same suite | 0 | — |
 | TypeScript — `npx tsc --noEmit` (strict + noUnusedLocals/Parameters) | — | ✅ 0 errors | 0 | — |
 | Lint — `ruff check app tests` · `npm run lint` (oxlint) | — | ✅ 0 errors, 0 warnings | 0 | — |
-| Production build — `npm run build` | — | ✅ Vite phase 1.05 s; full `tsc && vite build` wall 2.08 s (final measured run; 19 JS chunks, 298,929 bytes gzip via `gzip -c dist/assets/*.js | wc -c`) | 0 | — |
-| **Total** | **379** | **377** locally (+2 PG-gated, passing with `TEST_DATABASE_URL`) | **0** | |
+| Production build — `npm run build` | — | ✅ Vite phase 1.14 s (final measured run; 20 JS chunks, 300,066 bytes gzip via `gzip -c dist/assets/*.js | wc -c`) | 0 | — |
+| **Total** | **406** | **404** locally (+2 PG-gated, passing with `TEST_DATABASE_URL`) | **0** | |
 
-Backend coverage highlights (per-module combined cover): `app/algorithms/expiry.py`, `app/algorithms/procurement.py`, `app/api/assistant.py`, `app/api/dashboard.py`, `app/api/facilities.py`, `app/api/medicines.py`, `app/api/simulation.py`, `app/api/transfers.py`, `app/core/config.py`, `app/database/base.py`, `app/models/models.py`, `app/schemas/assistant.py`, `app/schemas/facilities.py`, `app/schemas/inventory.py`, `app/schemas/medicines.py`, `app/schemas/predictions.py`, `app/schemas/procurement.py`, `app/schemas/reports.py`, `app/schemas/simulation.py`, `app/schemas/transfers.py`, `app/services/assistant/context.py`, `app/services/assistant/entities.py`, `app/services/assistant_service.py`, `app/services/expiry_service.py`, `app/services/intelligence_service.py`, `app/utils/audit.py`, `app/utils/queries.py` at 100 %;
-`app/algorithms/optimization.py` 95 %, `app/algorithms/stockout.py` 99 %, `app/api/auth.py` 88 %, `app/api/batches.py` 98 %, `app/api/inventory.py` 97 %, `app/api/predictions.py` 94 %, `app/api/procurement.py` 94 %, `app/api/redistribution.py` 91 %, `app/api/reports.py` 98 %, `app/core/permissions.py` 89 %, `app/core/security.py` 98 %, `app/database/session.py` 90 %, `app/main.py` 86 %, `app/ml/forecasting.py` 95 %, `app/schemas/auth.py` 96 %, `app/schemas/redistribution.py` 97 %, `app/services/_common.py` 95 %, `app/services/assistant/engine.py` 88 %, `app/services/assistant/intent.py` 95 %, `app/services/prediction_worker.py` 90 %, `app/services/predictions_service.py` 97 %, `app/services/procurement_service.py` 87 %, `app/services/redistribution_service.py` 89 %, `app/services/simulation_service.py` 93 %, `app/services/transfer_service.py` 86 %, `app/utils/seed.py` 99 %.
+Backend coverage highlights (per-module combined cover): `app/algorithms/expiry.py`, `app/api/assistant.py`, `app/api/dashboard.py`, `app/api/facilities.py`, `app/api/medicines.py`, `app/api/simulation.py`, `app/api/transfers.py`, `app/core/config.py`, `app/database/base.py`, `app/models/models.py`, `app/schemas/assistant.py`, `app/schemas/facilities.py`, `app/schemas/inventory.py`, `app/schemas/medicines.py`, `app/schemas/predictions.py`, `app/schemas/procurement.py`, `app/schemas/reports.py`, `app/schemas/simulation.py`, `app/schemas/transfers.py`, `app/services/assistant/context.py`, `app/services/assistant/entities.py`, `app/services/assistant_service.py`, `app/services/expiry_service.py`, `app/services/intelligence_service.py`, `app/utils/audit.py`, `app/utils/queries.py` at 100 %;
+`app/algorithms/optimization.py` 95 %, `app/algorithms/procurement.py` 98 %, `app/algorithms/stockout.py` 99 %, `app/api/auth.py` 89 %, `app/api/batches.py` 98 %, `app/api/inventory.py` 97 %, `app/api/predictions.py` 86 %, `app/api/procurement.py` 91 %, `app/api/redistribution.py` 91 %, `app/api/reports.py` 98 %, `app/core/permissions.py` 90 %, `app/core/security.py` 98 %, `app/database/session.py` 91 %, `app/main.py` 78 %, `app/ml/forecasting.py` 93 %, `app/schemas/auth.py` 97 %, `app/schemas/redistribution.py` 97 %, `app/services/_common.py` 95 %, `app/services/assistant/engine.py` 88 %, `app/services/assistant/intent.py` 98 %, `app/services/prediction_worker.py` 89 %, `app/services/predictions_service.py` 97 %, `app/services/procurement_service.py` 87 %, `app/services/redistribution_service.py` 89 %, `app/services/simulation_service.py` 91 %, `app/services/transfer_service.py` 86 %, `app/utils/seed.py` 98 %, `app/utils/seed_catalog.py` 99 %.
 Frontend highlights: `PredictionsPage.tsx` 99.03 % statements / 97.43 % branches and `AuthContext.tsx` 99.08 % statements / 97.82 % branches after targeted branch tests; lowest statement coverage is `api.ts` at 93.87 %. Full per-file table: [`TESTING.md`](TESTING.md).
 
 Per-suite breakdown and the exact commands: [`TESTING.md`](TESTING.md).
@@ -406,15 +414,20 @@ Neon PostgreSQL, `TRUSTED_HOSTS=zeroout-promptwars.vercel.app`).
 
 **Local Development / Demo Seed Only (disabled in production)** — these accounts are created
 only by the demo seed, which never runs when `ENVIRONMENT=production` unless
-`ALLOW_DEMO_SEED=true`. In production, set `ADMIN_EMAIL` / `ADMIN_PASSWORD` (min 12 chars)
-instead; see [`SECURITY.md`](SECURITY.md).
+`ALLOW_DEMO_SEED=true`. No demo passwords are published anywhere: seeded demo
+users get a password from the `DEMO_SEED_PASSWORD` environment variable, or a
+strong random password generated per boot when it is unset. In the browser,
+demo sign-in uses the server-gated `POST /api/auth/demo-login` role buttons
+(shown only when the backend reports demo mode via `GET /api/auth/session`);
+no password ever reaches the frontend. In production, set `ADMIN_EMAIL` /
+`ADMIN_PASSWORD` (min 12 chars) instead; see [`SECURITY.md`](SECURITY.md).
 
-| Role | Email | Password |
+| Role | Email | Demo sign-in |
 |---|---|---|
-| System Administrator | `sysadmin@zeroout.ai` | `ZeroOutAdmin!26` |
-| Network Administrator | `network@zeroout.ai` | `ZeroOutNetwork!26` |
-| Facility A Manager | `manager.a@zeroout.ai` | `ZeroOutFacility!26` |
-| Procurement Officer | `procurement@zeroout.ai` | `ZeroOutProcure!26` |
+| System Administrator | `sysadmin@zeroout.ai` | Demo-login role button (server-gated) |
+| Network Administrator | `network@zeroout.ai` | Demo-login role button (server-gated) |
+| Facility A Manager | `manager.a@zeroout.ai` | Demo-login role button (server-gated) |
+| Procurement Officer | `procurement@zeroout.ai` | Demo-login role button (server-gated) |
 
 ### 9.3 Six-minute judge walkthrough
 
@@ -446,7 +459,7 @@ ZeroOut/
 │   │   ├── utils/               # audit, query helpers, deterministic seed
 │   │   └── main.py              # app assembly, security headers, SPA hosting
 │   ├── alembic/                 # migration environment + initial + security/uncertainty schemas
-│   ├── tests/                   # 256 collected pytest tests (254 passed + 2 PostgreSQL-gated; incl. auth-security, intent, uncertainty, hardening, Vercel suites)
+│   ├── tests/                   # 280 collected pytest tests (278 passed + 2 PostgreSQL-gated; incl. auth-security, intent, uncertainty, hardening, Vercel suites)
 │   ├── requirements.txt
 │   ├── pyproject.toml         # ruff configuration
 │   └── pytest.ini
@@ -484,17 +497,6 @@ ZeroOut/
 ├── ACCESSIBILITY.md
 └── metadata.json
 ```
-
----
-
-### Android Mobile App (`.apk`)
-
-A native Android build of ZeroOut is published via GitHub Releases:
-
-- **Download:** [`ZeroOut-v1.0.0-arm64.apk`](https://github.com/dishudhalwal12/ZeroOut/releases/download/v1.0.0/ZeroOut-v1.0.0-arm64.apk) (3.25 MB) · [Release page](https://github.com/dishudhalwal12/ZeroOut/releases/tag/v1.0.0)
-- **Specs:** built with **Tauri v2** (`arm64-v8a`, Android 7.0+ / API 24+, release-signed), mobile bottom-tab navigation (Overview / Forecast / Expiry / Copilot / More), edge-to-edge safe-area UI with Android Back-button history navigation, and HTTPS Bearer-token sync with the FastAPI backend (`X-Token-Response: bearer`, auto-refresh on 401).
-- **Repo hygiene:** the native wrapper and binary are published via GitHub Releases to keep this evaluation repository lightweight and under 10 MB — no Tauri sources, keystores, or `.apk` binaries are stored in the git tree.
-- **Live-backend note:** point the APK at a deployed backend by adding `https://tauri.localhost,http://tauri.localhost` to `CORS_ORIGINS` on Render and rebuilding with `VITE_API_URL` set to the live HTTPS origin.
 
 ---
 

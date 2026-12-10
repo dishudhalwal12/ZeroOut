@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../contexts/AuthContext';
-import { ConfirmDialog } from '../components/UI';
+import { AccessibleChart, Badge, ConfirmDialog } from '../components/UI';
+import { App } from '../App';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { AlertsPage } from '../pages/AlertsPage';
 import { AssistantPage } from '../pages/AssistantPage';
@@ -117,7 +118,7 @@ describe('LoginPage landmark and successful sign-in', () => {
       target: { value: 'network@zeroout.ai' },
     });
     fireEvent.change(screen.getByLabelText(/password/i), {
-      target: { value: 'ZeroOutNetwork!26' },
+      target: { value: 'TestPassword!26' },
     });
     fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
 
@@ -498,3 +499,121 @@ describe('AssistantPage form submit and error dismiss', () => {
   });
 });
 
+
+describe('AccessibleChart data-table disclosure & badge icons', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('toggles a visible keyboard-focusable data table from the chart card', async () => {
+    render(
+      <AccessibleChart
+        label="Stockout risk distribution by risk level"
+        summary={[
+          { label: 'Critical', value: 3 },
+          { label: 'Low', value: 7 },
+        ]}
+      >
+        <div>chart</div>
+      </AccessibleChart>
+    );
+    const toggle = screen.getByRole('button', { name: /view data table/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByText('Critical').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('3').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: /hide data table/i }));
+    expect(screen.getByRole('button', { name: /view data table/i })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+
+  it('pairs risk/expiry badges with aria-hidden semantic icons (never color-only)', () => {
+    const { container } = render(
+      <div>
+        <Badge variant="critical">Critical</Badge>
+        <Badge variant="high">High</Badge>
+        <Badge variant="medium">Medium</Badge>
+        <Badge variant="low">Low</Badge>
+      </div>
+    );
+    expect(screen.getByText('Critical')).toBeInTheDocument();
+    const icons = container.querySelectorAll('svg[aria-hidden="true"]');
+    expect(icons.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('gates the app behind the forced password change until it succeeds', async () => {
+    window.localStorage.setItem(
+      'zeroout_user',
+      JSON.stringify({
+        id: 9,
+        full_name: 'Gated User',
+        email: 'gated@zeroout.ai',
+        role: 'Facility Manager',
+        facility_id: 1,
+        is_active: true,
+        must_change_password: true,
+      })
+    );
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url.includes('/api/dashboard/summary')) {
+        return mockApiResponse({
+          total_facilities: 12,
+          total_medicines: 32,
+          total_inventory_units: 100,
+          critical_stockout_risks: 1,
+          approaching_expiry_batches: 0,
+          facilities_with_surplus: 1,
+          pending_redistribution_proposals: 0,
+          pending_procurement_recommendations: 0,
+          transfers_completed: 0,
+          estimated_shortages_preventable: 0,
+          expiry_breakdown: { Safe: 1 },
+          predictions_warmup_status: 'completed',
+        });
+      }
+      return mockApiResponse([]);
+    });
+    const postSpy = vi.spyOn(api, 'post').mockImplementation(async (url: string) => {
+      if (url.includes('/api/auth/change-password')) {
+        return mockApiResponse({
+          id: 9,
+          full_name: 'Gated User',
+          email: 'gated@zeroout.ai',
+          role: 'Facility Manager',
+          facility_id: 1,
+          is_active: true,
+          must_change_password: false,
+        });
+      }
+      return mockApiResponse({});
+    });
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    expect(await screen.findByText('Change your password')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/current password/i), {
+      target: { value: 'InitialPass!26' },
+    });
+    fireEvent.change(screen.getByLabelText(/^new password$/i), {
+      target: { value: 'BrandNewPass!26' },
+    });
+    fireEvent.change(screen.getByLabelText(/confirm new password/i), {
+      target: { value: 'BrandNewPass!26' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /update password/i }));
+
+    await waitFor(() =>
+      expect(postSpy).toHaveBeenCalledWith('/api/auth/change-password', {
+        current_password: 'InitialPass!26',
+        new_password: 'BrandNewPass!26',
+      })
+    );
+    await waitFor(() =>
+      expect(screen.queryByText('Change your password')).not.toBeInTheDocument()
+    );
+  });
+});

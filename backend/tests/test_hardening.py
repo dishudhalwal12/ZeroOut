@@ -6,9 +6,9 @@ from fastapi.testclient import TestClient
 from app.api.reports import escape_csv_cell
 from app.core.config import get_settings
 
-SYSADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
-PROCUREMENT = ("procurement@zeroout.ai", "ZeroOutProcure!26")
-FACILITY_MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")
+SYSADMIN = ("sysadmin@zeroout.ai", "TestDemoPassword!26")
+PROCUREMENT = ("procurement@zeroout.ai", "TestDemoPassword!26")
+FACILITY_MANAGER = ("manager.a@zeroout.ai", "TestDemoPassword!26")
 
 
 def _bearer(client: TestClient, credentials) -> dict:
@@ -93,7 +93,7 @@ def _medicine_id(client: TestClient, headers: dict, code: str) -> int:
 
 
 def test_simulation_donor_rule_uses_real_constraints(client: TestClient):
-    headers = _bearer(client, ("network@zeroout.ai", "ZeroOutNetwork!26"))
+    headers = _bearer(client, ("network@zeroout.ai", "TestDemoPassword!26"))
     med_x = _medicine_id(client, headers, "MED-X")
     med_y = _medicine_id(client, headers, "MED-Y")
     facilities = client.get("/api/facilities?limit=1000", headers=headers).json()
@@ -120,7 +120,8 @@ def test_simulation_donor_rule_uses_real_constraints(client: TestClient):
     assert "Facility B" in (simulated["suggested_donor_facility"] or "")
 
 
-def test_zero_demand_prediction_dos_is_none(client: TestClient):
+def test_zero_demand_prediction_dos_is_none(client: TestClient, monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
     import uuid as _uuid
 
     headers = _bearer(client, SYSADMIN)
@@ -152,12 +153,15 @@ def test_zero_demand_prediction_dos_is_none(client: TestClient):
     assert inv.status_code == 201, inv.text
 
     run = client.post(
-        "/api/predictions/run?sync=true",
+        "/api/predictions/run",
         headers=headers,
         json={"facility_id": fac_id, "medicine_id": med_id},
     )
     assert run.status_code == 200, run.text
-    rows = [r for r in run.json() if r["medicine_id"] == med_id]
+    assert run.json()["predictions_count"] >= 1
+    rows = client.get(
+        f"/api/predictions?facility_id={fac_id}&medicine_id={med_id}", headers=headers
+    ).json()
     assert rows
     assert rows[0]["days_of_stock"] is None
     assert rows[0]["predicted_daily_demand"] == 0.0

@@ -9,6 +9,7 @@ from app.core.permissions import (
     ALL_ROLES,
     ROLE_SYSTEM_ADMIN,
     get_current_user,
+    get_current_user_optional,
     require_roles,
 )
 from app.core.security import (
@@ -23,14 +24,18 @@ from app.core.security import (
 from app.database.session import get_db
 from app.models import Facility, RefreshToken, RevokedToken, User
 from app.schemas import (
+    ChangePasswordRequest,
+    DemoLoginRequest,
     LoginRequest,
     LogoutResponse,
     RefreshRequest,
+    SessionInfo,
     TokenResponse,
     UserCreate,
     UserOut,
     UserUpdate,
 )
+from app.schemas.auth import ADMIN_PASSWORD_MIN_LENGTH
 from app.utils.audit import log_audit
 
 router = APIRouter(tags=["Authentication & Users"])
@@ -43,17 +48,8 @@ REFRESH_COOKIE = "refresh_token"
 
 def _set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
     settings = get_settings()
-    # Non-credential hint cookie (JS-readable) so the SPA knows a session
-    # may exist and should probe /api/auth/me; carries no auth authority.
-    response.set_cookie(
-        "zeroout_session",
-        "1",
-        httponly=False,
-        samesite="lax",
-        secure=settings.cookie_secure,
-        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
-        path="/",
-    )
+    # Only httpOnly credential cookies exist: no JS-readable session hint.
+    # The SPA discovers the session via GET /api/auth/session (always 200).
     response.set_cookie(
         ACCESS_COOKIE,
         access_token,
@@ -76,7 +72,6 @@ def _set_auth_cookies(response: Response, access_token: str, refresh_token: str)
 
 def _clear_auth_cookies(response: Response) -> None:
     settings = get_settings()
-    response.delete_cookie("zeroout_session", path="/", secure=settings.cookie_secure, samesite="lax")
     response.delete_cookie(ACCESS_COOKIE, path="/", secure=settings.cookie_secure, httponly=True, samesite="lax")
     response.delete_cookie(
         REFRESH_COOKIE, path="/api/auth", secure=settings.cookie_secure, httponly=True, samesite="lax"
@@ -307,7 +302,7 @@ def register_user(
         role=payload.role,
         facility_id=payload.facility_id,
         is_active=True,
-        must_change_password=False,
+        must_change_password=True,
     )
     db.add(user)
     db.flush()
@@ -319,6 +314,79 @@ def register_user(
 
 @router.get("/api/auth/me", response_model=UserOut)
 def get_me(current_user: User = Depends(get_current_user)) -> User:
+    return current_user
+
+
+@router.get("/api/auth/session", response_model=SessionInfo)
+@limiter.limit("60/minute")
+def get_session(request: Request, user: User | None = Depends(get_current_user_optional)) -> SessionInfo:
+    """Session probe for the SPA: always HTTP 200 (never a noisy 401 on
+    /login), derives identity solely from the httpOnly cookie server-side.
+    ``demo_enabled`` gates the demo sandbox quick-entry buttons."""
+    settings = get_settings()
+    if user is None:
+        return SessionInfo(authenticated=False, user=None, demo_enabled=settings.allow_demo_seed)
+    return SessionInfo(
+        authenticated=True,
+        user=UserOut.model_validate(user),
+        demo_enabled=settings.allow_demo_seed,
+    )
+
+
+_DEMO_LOGIN_EMAILS = {
+    "network_admin": "network@zeroout.ai",
+    "system_admin": "sysadmin@zeroout.ai",
+    "facility_manager": "manager.a@zeroout.ai",
+    "procurement_officer": "procurement@zeroout.ai",
+}
+
+
+@router.post("/api/auth/demo-login", response_model=TokenResponse, response_model_exclude_none=True)
+@limiter.limit("15/minute")
+def demo_login(
+    request: Request,
+    payload: DemoLoginRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    """Server-gated demo sandbox sign-in: issues the standard httpOnly
+    cookie pair for a seeded demo role with no password ever reaching the
+    browser. Enabled only when ALLOW_DEMO_SEED is true; otherwise 404."""
+    settings = get_settings()
+    if not settings.allow_demo_seed:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    email = _DEMO_LOGIN_EMAILS[payload.role]
+    user = db.query(User).filter(User.email == email).first()
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    result, _refresh_jti = _issue_tokens(db, user, response, include_bearer=_want_bearer(request))
+    log_audit(db, user.id, "DEMO_LOGIN", "user", user.id, f"Demo sandbox sign-in as {user.email}.")
+    db.commit()
+    return result
+
+
+@router.post("/api/auth/change-password", response_model=UserOut)
+def change_password(
+    payload: ChangePasswordRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Change own password (also the forced-change gate exit): verifies the
+    current password, clears must_change_password on success."""
+    if current_user.role == ROLE_SYSTEM_ADMIN and len(payload.new_password) < ADMIN_PASSWORD_MIN_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="System Administrator password must be at least 12 characters",
+        )
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Current password is incorrect")
+    current_user.password_hash = hash_password(payload.new_password)
+    current_user.must_change_password = False
+    current_user.failed_login_count = 0
+    current_user.locked_until = None
+    log_audit(db, current_user.id, "PASSWORD_CHANGED", "user", current_user.id, "Password changed.")
+    db.commit()
+    db.refresh(current_user)
     return current_user
 
 

@@ -57,11 +57,15 @@ def run_predictions(
 
     usable_map = get_usable_stock_map(db, inventories, ref_date)
 
-    # Bulk-load consumption history
+    # Bulk-load consumption history (quantities + dates + censoring flags so
+    # calendar features anchor on real dates and censored targets are
+    # excluded from ML training rows)
     cons_q = db.query(
         ConsumptionHistory.facility_id,
         ConsumptionHistory.medicine_id,
         ConsumptionHistory.quantity_consumed,
+        ConsumptionHistory.consumption_date,
+        ConsumptionHistory.stockout_censored,
     )
     if facility_id is not None:
         cons_q = cons_q.filter(ConsumptionHistory.facility_id == facility_id)
@@ -69,8 +73,12 @@ def run_predictions(
         cons_q = cons_q.filter(ConsumptionHistory.medicine_id == medicine_id)
     cons_rows = cons_q.order_by(ConsumptionHistory.consumption_date.asc()).limit(MAX_CONSUMPTION_ROWS).all()
     series_map: Dict[Tuple[int, int], List[int]] = {}
-    for fid, mid, qty in cons_rows:
+    dates_map: Dict[Tuple[int, int], List[date]] = {}
+    censored_map: Dict[Tuple[int, int], List[bool]] = {}
+    for fid, mid, qty, cdate, censored_flag in cons_rows:
         series_map.setdefault((fid, mid), []).append(qty)
+        dates_map.setdefault((fid, mid), []).append(cdate)
+        censored_map.setdefault((fid, mid), []).append(bool(censored_flag))
 
     # Bulk-load incoming confirmed/approved POs
     po_q = db.query(PurchaseOrder).filter(
@@ -111,7 +119,14 @@ def run_predictions(
     for inv in inventories:
         key = (inv.facility_id, inv.medicine_id)
         series = series_map.get(key, [])
-        forecast = forecast_daily_demand(series, medicine_id=inv.medicine_id, facility_id=inv.facility_id)
+        pair_dates = dates_map.get(key, [])
+        forecast = forecast_daily_demand(
+            series,
+            medicine_id=inv.medicine_id,
+            facility_id=inv.facility_id,
+            end_date=pair_dates[-1] if pair_dates else None,
+            censored=censored_map.get(key),
+        )
         usable = usable_map.get(inv.id, 0)
         incoming = incoming_map.get(key, [])
 

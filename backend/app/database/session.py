@@ -1,11 +1,17 @@
 import os
-from typing import Any, Generator
+from typing import Generator, Protocol
 
 from sqlalchemy import create_engine, event
+from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
+
+
+class _PoolConnectionRecord(Protocol):
+    """SQLAlchemy pool connection-record object passed to connect events."""
+
 
 settings = get_settings()
 db_url = settings.normalized_database_url
@@ -18,7 +24,7 @@ connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else 
 # pool_pre_ping=True additionally validates it before use, so Neon /
 # Supabase serverless Postgres never fails on a dead socket. Local /
 # Render / Docker keep SQLAlchemy's default QueuePool untouched.
-engine_kwargs: dict[str, Any] = {}
+engine_kwargs: dict[str, type[NullPool]] = {}
 if os.getenv("VERCEL") == "1":
     engine_kwargs["poolclass"] = NullPool
 
@@ -31,7 +37,7 @@ engine = create_engine(
 
 if db_url.startswith("sqlite"):
     @event.listens_for(engine, "connect")
-    def _set_sqlite_pragma(dbapi_connection: Any, _connection_record: Any) -> None:
+    def _set_sqlite_pragma(dbapi_connection: DBAPIConnection, _connection_record: _PoolConnectionRecord) -> None:
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute("PRAGMA journal_mode=WAL")

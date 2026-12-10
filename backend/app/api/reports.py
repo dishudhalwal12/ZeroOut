@@ -1,6 +1,6 @@
 import csv
 import io
-from typing import Any, Dict, List
+from typing import List
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
@@ -20,7 +20,7 @@ from app.core.config import get_settings
 from app.core.security import limiter
 from app.database.session import get_db
 from app.models import Alert, AuditLog, Prediction, Recommendation, Transfer, User
-from app.schemas import AlertOut, AuditLogOut
+from app.schemas import AlertOut, AuditLogOut, DemoResetOut, ReportsSummaryOut
 from app.services.intelligence_service import (
     get_expiry_overview,
     invalidate_expiry_cache,
@@ -44,11 +44,11 @@ def escape_csv_cell(value: object) -> object:
     return value
 
 
-@router.get("/api/reports/summary")
+@router.get("/api/reports/summary", response_model=ReportsSummaryOut)
 def reports_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> Dict[str, Any]:
+) -> ReportsSummaryOut:
     facility_id = resolve_facility_scope(current_user, None)
     pred_q = db.query(Prediction)
     if facility_id is not None:
@@ -77,16 +77,16 @@ def reports_summary(
     proc_recs = proc_q.all()
     total_est_proc_cost = round(sum(r.estimated_cost or 0.0 for r in proc_recs), 2)
 
-    return {
-        "risk_counts": risk_counts,
-        "expiry_counts": expiry["counts"],
-        "expiry_units": expiry["units"],
-        "transfers_completed": transfers_completed,
-        "transfers_pending": transfers_pending,
-        "procurement_recommendations_count": len(proc_recs),
-        "estimated_total_procurement_cost": total_est_proc_cost,
-        "is_simulated_data": True,
-    }
+    return ReportsSummaryOut(
+        risk_counts=risk_counts,
+        expiry_counts=expiry["counts"],
+        expiry_units=expiry["units"],
+        transfers_completed=transfers_completed,
+        transfers_pending=transfers_pending,
+        procurement_recommendations_count=len(proc_recs),
+        estimated_total_procurement_cost=total_est_proc_cost,
+        is_simulated_data=True,
+    )
 
 
 @router.get("/api/reports/export")
@@ -179,13 +179,13 @@ def list_audit_logs(
     return db.query(AuditLog).order_by(AuditLog.timestamp.desc()).limit(100).all()
 
 
-@router.post("/api/admin/reset-demo")
+@router.post("/api/admin/reset-demo", response_model=DemoResetOut)
 @limiter.limit("3/minute")
 def reset_demo_data(
     request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
-) -> Dict[str, Any]:
+) -> DemoResetOut:
     settings = get_settings()
     if settings.ENVIRONMENT == "production" and not settings.allow_demo_seed:
         raise HTTPException(status_code=403, detail="Forbidden")
@@ -198,4 +198,4 @@ def reset_demo_data(
     except Exception:
         db.rollback()
         raise
-    return {"message": "Simulated demo dataset reset successfully", "stats": stats}
+    return DemoResetOut(message="Simulated demo dataset reset successfully", stats=stats)

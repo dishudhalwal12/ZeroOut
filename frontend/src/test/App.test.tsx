@@ -14,7 +14,24 @@ import { Badge, ConfirmDialog, ErrorBanner, StatCard } from '../components/UI';
 import { api } from '../services/api';
 
 describe('ZeroOut Frontend', () => {
-  it('renders login page with demo role quick-fill buttons', () => {
+  it('renders login page with demo role buttons when demo mode is enabled', async () => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { authenticated: false, user: null, demo_enabled: true },
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({
+      data: {
+        user: {
+          id: 2,
+          full_name: 'Network Command Lead',
+          email: 'network@zeroout.ai',
+          role: 'Network Administrator',
+          facility_id: null,
+          is_active: true,
+        },
+      },
+    });
     render(
       <AuthProvider>
         <MemoryRouter>
@@ -24,15 +41,21 @@ describe('ZeroOut Frontend', () => {
     );
 
     expect(screen.getByText('ZeroOut')).toBeInTheDocument();
-    expect(screen.getByText('Network Admin')).toBeInTheDocument();
+    expect(await screen.findByText('Network Admin')).toBeInTheDocument();
     expect(screen.getByText('Facility A Manager')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Network Admin'));
-    const emailInput = screen.getByLabelText(/email address/i) as HTMLInputElement;
-    expect(emailInput.value).toBe('network@zeroout.ai');
+    await waitFor(() =>
+      expect(postSpy).toHaveBeenCalledWith('/api/auth/demo-login', { role: 'network_admin' }),
+    );
   });
 
   it('displays API error banner when login fails', async () => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { authenticated: false, user: null, demo_enabled: false },
+    });
     vi.spyOn(api, 'post').mockRejectedValueOnce(new Error('Invalid email or password'));
     render(
       <AuthProvider>
@@ -42,7 +65,12 @@ describe('ZeroOut Frontend', () => {
       </AuthProvider>
     );
 
-    fireEvent.click(screen.getByText('Network Admin'));
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'network@zeroout.ai' },
+    });
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'TestPassword!26' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
 
     await waitFor(() => {

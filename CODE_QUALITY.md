@@ -29,12 +29,12 @@ backend/app/
 │   ├── _common.py                # usable-stock maps, lead time, incoming orders
 │   ├── intelligence_service.py   # thin facade re-exporting the domain services (back-compat)
 │   ├── assistant/               # intent.py (Intent classifier), entities.py, context.py, engine.py (grounding + Gemini)
-│   ├── assistant_service.py      # tiny facade preserving historical imports
+│   ├── assistant/ engine.py      # answer engine (direct imports; no facade module)
 │   ├── transfer_service.py       # transfer state machine + stock reconciliation
 │   └── prediction_worker.py      # bounded background warmup thread
 ├── core/                   # settings, security primitives, RBAC
 ├── database/               # engine/session/base
-└── utils/                  # audit trail, query helpers, deterministic seed
+└── utils/                  # audit trail, query helpers, deterministic seed (+ seed_catalog.py data/builders)
 ```
 
 **Why this matters:** the four decision algorithms import **zero** database or web
@@ -45,8 +45,8 @@ routers contain no business math; the services contain no SQL string building.
 
 | Layer | Mechanism | Status |
 |---|---|---|
-| Backend request/response | Pydantic v2 with `Field(min_length=…, ge=…, le=…)` constraints on quantity/length/range fields; typed `AssistantContext`/`PredictionOut` (uncertainty + feature-importance fields, no `Dict[str, Any]` public contracts) | Domain modules under `backend/app/schemas/` re-exported by `schemas/__init__.py` |
-| Backend static types | `mypy` (`check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `strict_equality`) | `mypy app` -> *Success: no issues found in 64 source files* (strict `disallow_untyped_defs`; config in `backend/pyproject.toml`, CI gate) |
+| Backend request/response | Pydantic v2 with `Field(min_length=…, ge=…, le=…)` constraints on quantity/length/range fields; typed `AssistantContext`/`PredictionOut` (uncertainty + feature-importance fields, zero `Any` anywhere in `backend/app` (explicit `response_model` schemas for every endpoint; grep `\bAny\b` = 0 hits)) | Domain modules under `backend/app/schemas/` re-exported by `schemas/__init__.py` |
+| Backend static types | `mypy` (`check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `strict_equality`) | `mypy app` -> *Success: no issues found in 65 source files* (strict `disallow_untyped_defs`; config in `backend/pyproject.toml`, CI gate) |
 | Backend ORM | SQLAlchemy 2.x typed models with explicit columns and relationships | `backend/app/models/models.py` |
 | Frontend | TypeScript `strict: true`, **`noUnusedLocals: true`**, **`noUnusedParameters: true`** | `frontend/tsconfig.json`; `tsc --noEmit` exits 0 |
 | Frontend state | Typed interfaces per page (e.g. `AtRiskBatch`, `SupportingData`, `ShortageEvidence`) | `frontend/src/pages/*.tsx` |
@@ -66,7 +66,6 @@ The audit found 12 unused Python imports; all were removed in this release:
 | `api/reports.py` | `Facility`, `Medicine` |
 | `api/transfers.py` | `Facility`, `Medicine` |
 | `schemas/*` (former monolith) | `List` |
-| `services/assistant_service.py` | `Inventory` |
 | former god service (now split into domain services) | `classify_expiry_category` |
 | `services/prediction_worker.py` | `time` |
 | `utils/seed.py` | `datetime`, `timezone` |
@@ -81,7 +80,13 @@ unused frontend dependencies `clsx` / `tailwind-merge` (`frontend/package.json`)
 `backend/app/api/predictions.py` previously carried two serializers. There is now a
 single `_serialize_predictions(db, preds)` bulk loader (one facility map, one medicine
 map, one usable-stock map); the single-object path delegates to it, so field parity is
-guaranteed by construction.
+guaranteed by construction. The test-coupled `services/assistant_service.py` facade is
+deleted — routers and tests import `app.services.assistant.engine`/`intent`/`context`
+directly. `frontend/src/pages/DashboardPage.tsx` (477 lines) is split into
+`components/dashboard/NetworkPulseHero.tsx`, `DashboardCharts.tsx`, and
+`ActivityFeeds.tsx` (page now 230 lines), shared chart colors live in
+`frontend/src/constants/charts.ts`, and `backend/app/utils/seed.py` (554 lines) is
+split with static catalogs/scenario builders in `seed_catalog.py` (seed.py now 216 lines).
 
 ## 5. Error Handling Contract
 
@@ -108,8 +113,8 @@ guaranteed by construction.
 |---|---|
 | `.editorconfig` | ✅ root: LF, UTF-8, 4-space Python / 2-space TS |
 | `LICENSE` | ✅ MIT |
-| Alembic migrations | ✅ `b6cf3a220292_initial_schema.py` + `c7d9e2f4a1b8_security_sessions_and_uncertainty.py` (refresh/revoked token tables, lockout columns, prediction uncertainty columns) + `d8a3f1c6b902_procurement_link_shelf_life_dos_nullable.py` (PO->recommendation link, shelf life, nullable DOS); `alembic check` reports zero drift on SQLite and PostgreSQL; production lifespan never calls `create_all()` |
-| Deterministic seed | ✅ `random.seed(42)`, idempotent (`force_reset` flag) |
+| Alembic migrations | ✅ `b6cf3a220292_initial_schema.py` + `c7d9e2f4a1b8_security_sessions_and_uncertainty.py` (refresh/revoked token tables, lockout columns, prediction uncertainty columns) + `d8a3f1c6b902_procurement_link_shelf_life_dos_nullable.py` (PO->recommendation link, shelf life, nullable DOS) + `a7c9e2f4b108_prediction_jobs_table.py` (DB-persisted prediction jobs) + `b8d3c5a6e902_supplier_criteria_and_censoring.py` (supplier price/reliability/MOQ + consumption `stockout_censored`); `alembic upgrade head && alembic check` clean on fresh SQLite (PostgreSQL verified by the CI postgres job); Render/Docker production lifespan never calls `create_all()` (Vercel lifespan reconciles additively — new tables via `create_all`, missing columns via idempotent ALTER, then stamps head — because serverless functions have no migration phase) |
+| Deterministic seed | ✅ `random.Random(42)`, idempotent (`force_reset` flag); day-of-week/seasonal/outbreak/holiday demand dynamics with stockout-censored observations flagged in `stockout_censored` (seed_catalog.py) |
 | Stale self-evaluation reports | ✅ removed (`evaluation/` deleted) |
 | CI enforcement | ✅ `.github/workflows/ci.yml` jobs: backend (`ruff` + `mypy app` + pytest coverage), `postgres` (`postgres:16-alpine` service, `alembic upgrade head`, PG integration test), frontend (oxlint + `tsc` + vitest/axe coverage + build), `e2e` (Playwright Chromium workflow), `repo-hygiene` (fresh-clone < 10 MB incl. `.git`, no tracked secrets/databases/build artifacts) — all at zero errors locally where runnable |
 | Dependency pinning | ✅ Backend direct dependencies exact-pinned cross-platform in `backend/requirements.txt` (verified with a fresh Python 3.12 venv install without a `pandas` pin — pandas is only pulled transitively by OR-Tools and is never imported by `backend/app`); frontend installs use `npm ci` in CI, Docker, Render and `build.sh`; production `npm audit --omit=dev` = 0 (full audit: 2 moderate vitest version-range entries with patched `@vitest/mocker`/`tinypool`/`glob`/`minimatch` overrides — see `SECURITY.md` A06) |

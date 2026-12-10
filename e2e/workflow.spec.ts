@@ -55,11 +55,14 @@ async function inventoryTotalByIds(page: Page, facilityId: number, medicineId: n
   return row ? (row.total_quantity as number) : 0;
 }
 
-test('full supply-chain operator workflow', async ({ page }) => {
-  // 1. Login via the demo quick-fill (Network Administrator).
+async function signInDemo(page: Page, roleName: RegExp) {
   await page.goto('/login');
-  await page.getByRole('button', { name: /network admin/i }).click();
-  await page.getByRole('button', { name: /^sign in$/i }).click();
+  await page.getByRole('button', { name: roleName }).click();
+}
+
+test('full supply-chain operator workflow', async ({ page }) => {
+  // 1. Login via the server-gated demo sandbox (Network Administrator).
+  await signInDemo(page, /network admin/i);
   await expect(page.getByText('Central Command Dashboard')).toBeVisible({ timeout: 60_000 });
 
   // 2. Run stockout predictions (async job, polled by the UI).
@@ -147,9 +150,7 @@ test('full supply-chain operator workflow', async ({ page }) => {
 });
 
 test('axe audit in real Chromium (color-contrast enabled)', async ({ page }) => {
-  await page.goto('/login');
-  await page.getByRole('button', { name: /network admin/i }).click();
-  await page.getByRole('button', { name: /^sign in$/i }).click();
+  await signInDemo(page, /network admin/i);
   await expect(page.getByText('Central Command Dashboard')).toBeVisible({ timeout: 60_000 });
 
   const results = await new AxeBuilder({ page }).analyze();
@@ -160,4 +161,59 @@ test('axe audit in real Chromium (color-contrast enabled)', async ({ page }) => 
     serious.map((v) => `${v.id}: ${v.help}`),
     'no serious/critical axe violations on the dashboard (incl. color-contrast)',
   ).toEqual([]);
+});
+
+test('forced password-change gate blocks then unlocks the app', async ({ page }) => {
+  // System Admin (demo sandbox) provisions a gated user via the real API.
+  await signInDemo(page, /system admin/i);
+  await expect(page.getByText('Central Command Dashboard')).toBeVisible({ timeout: 60_000 });
+
+  const created = await page.request.post('/api/auth/register', {
+    data: {
+      full_name: 'Gate E2E User',
+      email: 'gate.e2e@zeroout.ai',
+      password: 'GateE2EInitial!26',
+      role: 'Facility Manager',
+      facility_id: 1,
+    },
+  });
+  expect(created.status(), 'register gated user').toBe(201);
+  const createdBody = await created.json();
+  expect(createdBody.must_change_password).toBe(true);
+
+  // Sign out through the UI, then sign in with the initial password.
+  await page.getByRole('button', { name: /sign out/i }).click();
+  await expect(page.getByRole('button', { name: /^sign in$/i })).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel(/email address/i).fill('gate.e2e@zeroout.ai');
+  await page.getByLabel(/^password$/i).fill('GateE2EInitial!26');
+  await page.getByRole('button', { name: /^sign in$/i }).click();
+
+  // The gate intercepts: no dashboard, and the API itself returns 403.
+  await expect(page.getByText('Change your password')).toBeVisible({ timeout: 60_000 });
+  const blocked = await page.request.get('/api/dashboard/summary');
+  expect(blocked.status()).toBe(403);
+
+  await page.getByLabel(/current password/i).fill('GateE2EInitial!26');
+  await page.getByLabel(/^new password$/i).fill('GateE2EChanged!26');
+  await page.getByLabel(/confirm new password/i).fill('GateE2EChanged!26');
+  await page.getByRole('button', { name: /update password/i }).click();
+
+  await expect(page.getByText('Central Command Dashboard')).toBeVisible({ timeout: 60_000 });
+  const unlocked = await page.request.get('/api/dashboard/summary');
+  expect(unlocked.status()).toBe(200);
+});
+
+test('expiry FEFO view and copilot grounded evidence', async ({ page }) => {
+  await signInDemo(page, /network admin/i);
+  await expect(page.getByText('Central Command Dashboard')).toBeVisible({ timeout: 60_000 });
+
+  await page.goto('/expiry');
+  await expect(page.getByText(/Batch & Expiry Intelligence \(FEFO\)/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/FEFO Consumed \/ At Risk/)).toBeVisible();
+
+  await page.goto('/assistant');
+  await page.getByText('Which medicines may run out in the next seven days?').click();
+  await expect(page.getByText(/Decision Evidence|Medicine X|Critical/i).first()).toBeVisible({
+    timeout: 60_000,
+  });
 });

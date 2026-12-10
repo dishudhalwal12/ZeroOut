@@ -36,6 +36,11 @@ jobs:
           SECRET_KEY: ci-only-random-secret-key-0123456789abcdef-XYZ!
         run: pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml
 
+      - name: ML backtest gate (selected strategy must beat 7-day MA on holdout RMSE)
+        env:
+          SECRET_KEY: ci-only-random-secret-key-0123456789abcdef-XYZ!
+        run: python scripts/backtest_gate.py
+
   postgres:
     name: PostgreSQL (alembic head + migration/transaction suite)
     runs-on: ubuntu-latest

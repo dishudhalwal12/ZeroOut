@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Lock, Mail } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { getErrorMessage } from '../services/api';
+import { api, getErrorMessage } from '../services/api';
 import { Button, Card, ErrorBanner, ZeroOutMark } from '../components/UI';
 
 const loginSchema = z.object({
@@ -15,22 +15,40 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
-const DEMO_ACCOUNTS = [
-  { label: 'Network Admin', email: 'network@zeroout.ai', pwd: 'ZeroOutNetwork!26' },
-  { label: 'System Admin', email: 'sysadmin@zeroout.ai', pwd: 'ZeroOutAdmin!26' },
-  { label: 'Facility A Manager', email: 'manager.a@zeroout.ai', pwd: 'ZeroOutFacility!26' },
-  { label: 'Procurement Officer', email: 'procurement@zeroout.ai', pwd: 'ZeroOutProcure!26' },
+// Server-gated demo sandbox roles: sign-in goes through
+// POST /api/auth/demo-login (enabled only with ALLOW_DEMO_SEED); no
+// passwords exist in the frontend.
+const DEMO_ROLES = [
+  { key: 'network_admin', label: 'Network Admin', email: 'network@zeroout.ai' },
+  { key: 'system_admin', label: 'System Admin', email: 'sysadmin@zeroout.ai' },
+  { key: 'facility_manager', label: 'Facility A Manager', email: 'manager.a@zeroout.ai' },
+  { key: 'procurement_officer', label: 'Procurement Officer', email: 'procurement@zeroout.ai' },
 ];
 
 export const LoginPage: React.FC = () => {
-  const { login } = useAuth();
+  const { login, demoLogin } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  const [demoEnabled, setDemoEnabled] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get('/api/auth/session')
+      .then((res) => {
+        if (!cancelled) setDemoEnabled(res.data?.demo_enabled === true);
+      })
+      .catch(() => {
+        if (!cancelled) setDemoEnabled(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
@@ -46,9 +64,14 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const fillDemo = (email: string, pwd: string) => {
-    setValue('email', email);
-    setValue('password', pwd);
+  const enterDemoRole = async (role: string) => {
+    setError(null);
+    try {
+      await demoLogin(role);
+      navigate('/');
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
   };
 
   return (
@@ -195,27 +218,29 @@ export const LoginPage: React.FC = () => {
           </Button>
         </form>
 
+        {demoEnabled && (
         <div className="mt-6 pt-5 border-t border-slate-200">
           <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2.5">
-            Demo Role Quick-Fill (Simulated Network)
+            Demo Role Sign-In (Simulated Network)
           </p>
           <p className="text-[11px] text-slate-600 mb-2.5">
             Local Development / Demo Seed Only (disabled in production)
           </p>
           <div className="grid grid-cols-2 gap-2">
-            {DEMO_ACCOUNTS.map((acc) => (
+            {DEMO_ROLES.map((role) => (
               <button
-                key={acc.email}
+                key={role.key}
                 type="button"
-                onClick={() => fillDemo(acc.email, acc.pwd)}
+                onClick={() => void enterDemoRole(role.key)}
                 className="text-left px-2.5 py-2 rounded-xl border border-slate-200 bg-white/70 hover:border-brand-700 hover:bg-brand-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
               >
-                <span className="block text-xs font-semibold text-slate-800">{acc.label}</span>
-                <span className="block text-[10px] text-slate-600 truncate">{acc.email}</span>
+                <span className="block text-xs font-semibold text-slate-800">{role.label}</span>
+                <span className="block text-[10px] text-slate-600 truncate">{role.email}</span>
               </button>
             ))}
           </div>
         </div>
+        )}
         </Card>
       </main>
       </div>

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Dict, Optional, Union
 
 from pydantic import BaseModel, ConfigDict
 
@@ -26,3 +26,19 @@ class AuditLogOut(BaseModel):
     entity_id: Optional[int] = None
     description: str
     timestamp: datetime
+
+
+class ReportsSummaryOut(BaseModel):
+    risk_counts: Dict[str, int]
+    expiry_counts: Dict[str, int]
+    expiry_units: Dict[str, int]
+    transfers_completed: int
+    transfers_pending: int
+    procurement_recommendations_count: int
+    estimated_total_procurement_cost: float
+    is_simulated_data: bool
+
+
+class DemoResetOut(BaseModel):
+    message: str
+    stats: Dict[str, Union[int, str]]

@@ -147,6 +147,9 @@ class ConsumptionHistory(Base):
     )
     consumption_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     quantity_consumed: Mapped[int] = mapped_column(Integer, nullable=False)
+    # True when dispensed units were capped by zero stock that day, so the
+    # observation understates true demand (censored, not low demand).
+    stockout_censored: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
 
 class Supplier(Base):
@@ -156,6 +159,10 @@ class Supplier(Base):
     supplier_name: Mapped[str] = mapped_column(String(150), nullable=False, unique=True)
     contact_information: Mapped[str] = mapped_column(String(255), nullable=False)
     average_lead_time_days: Mapped[int] = mapped_column(Integer, nullable=False, default=7)
+    # Multi-criteria selection factors (see algorithms.procurement scoring):
+    price_factor: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
+    reliability_score: Mapped[int] = mapped_column(Integer, default=80, nullable=False)
+    min_order_quantity: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
@@ -256,6 +263,33 @@ class Prediction(Base):
     # kept separate from rule-based contributing_factors text.
     model_feature_importances: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class PredictionJob(Base):
+    """DB-persisted prediction run job (serverless/multi-worker safe status).
+
+    Status lifecycle: queued -> running -> completed | failed.
+    ``facility_id``/``medicine_id`` None means network-wide scope.
+    """
+
+    __tablename__ = "prediction_jobs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    status: Mapped[str] = mapped_column(String(30), default="queued", nullable=False, index=True)
+    facility_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("facilities.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    medicine_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("medicines.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    requested_by_user_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    predictions_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Recommendation(Base):

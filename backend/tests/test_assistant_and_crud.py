@@ -5,10 +5,10 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from app.services.assistant_service import _deterministic_answer
+from app.services.assistant.engine import _deterministic_answer
 
-NETWORK = ("network@zeroout.ai", "ZeroOutNetwork!26")
-ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
+NETWORK = ("network@zeroout.ai", "TestDemoPassword!26")
+ADMIN = ("sysadmin@zeroout.ai", "TestDemoPassword!26")
 
 
 def login(client: TestClient, credentials) -> dict:

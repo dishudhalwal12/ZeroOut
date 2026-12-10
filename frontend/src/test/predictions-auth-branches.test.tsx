@@ -245,7 +245,7 @@ const Probe: React.FC = () => {
   return (
     <div>
       <p>{user ? user.email : 'anonymous'}</p>
-      <button type="button" onClick={() => void login('network@zeroout.ai', 'ZeroOutNetwork!26')}>
+      <button type="button" onClick={() => void login('network@zeroout.ai', 'TestPassword!26')}>
         Login probe
       </button>
       <button type="button" onClick={() => void logout()}>
@@ -267,7 +267,6 @@ describe('AuthContext branch coverage', () => {
   beforeEach(() => {
     window.localStorage.clear();
     vi.restoreAllMocks();
-    document.cookie = 'zeroout_session=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
   });
 
   afterEach(() => {
@@ -286,16 +285,14 @@ describe('AuthContext branch coverage', () => {
     expect(await screen.findByText('anonymous')).toBeInTheDocument();
   });
 
-  it('restores session via /me when the hint cookie is present', async () => {
-    document.cookie = 'zeroout_session=1; path=/';
-    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse(makeUser({ email: 'restored@zeroout.ai' })));
+  it('restores session via the session probe when no profile is cached', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ authenticated: true, demo_enabled: false, user: makeUser({ email: 'restored@zeroout.ai' }) }));
     renderProbe();
     expect(await screen.findByText('restored@zeroout.ai')).toBeInTheDocument();
   });
 
   it('survives storage failure while caching the restored profile', async () => {
-    document.cookie = 'zeroout_session=1; path=/';
-    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse(makeUser({ email: 'restored@zeroout.ai' })));
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ authenticated: true, demo_enabled: false, user: makeUser({ email: 'restored@zeroout.ai' }) }));
     const original = window.localStorage.setItem;
     window.localStorage.setItem = () => {
       throw new Error('storage unavailable');
@@ -308,23 +305,20 @@ describe('AuthContext branch coverage', () => {
     }
   });
 
-  it('handles a string rejection from /me without a response object', async () => {
-    document.cookie = 'zeroout_session=1; path=/';
+  it('handles a string rejection from the session probe without a response object', async () => {
     vi.spyOn(api, 'get').mockRejectedValue('boom-string');
     renderProbe();
     expect(await screen.findByText('anonymous')).toBeInTheDocument();
   });
 
   it('clears the profile when /me rejects with a 401 response', async () => {
-    document.cookie = 'zeroout_session=1; path=/';
     vi.spyOn(api, 'get').mockRejectedValue({ response: { status: 401 } });
     renderProbe();
     expect(await screen.findByText('anonymous')).toBeInTheDocument();
     expect(window.localStorage.getItem('zeroout_user')).toBeNull();
   });
 
-  it('ignores a late /me resolution after unmount (cancelled)', async () => {
-    document.cookie = 'zeroout_session=1; path=/';
+  it('ignores a late session-probe resolution after unmount (cancelled)', async () => {
     let resolveMe: (v: unknown) => void = () => undefined;
     vi.spyOn(api, 'get').mockImplementation(() => new Promise((res) => { resolveMe = res; }));
     const { unmount } = renderProbe();
@@ -334,8 +328,7 @@ describe('AuthContext branch coverage', () => {
     });
   });
 
-  it('ignores a late /me rejection after unmount (cancelled)', async () => {
-    document.cookie = 'zeroout_session=1; path=/';
+  it('ignores a late session-probe rejection after unmount (cancelled)', async () => {
     let rejectMe: (e: unknown) => void = () => undefined;
     vi.spyOn(api, 'get').mockImplementation(() => new Promise((_res, rej) => { rejectMe = rej; }));
     const { unmount } = renderProbe();

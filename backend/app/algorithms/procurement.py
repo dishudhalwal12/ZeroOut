@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Optional
+from typing import List, Optional, Protocol, Sequence, Tuple
 
 
 @dataclass
@@ -76,4 +76,97 @@ def calculate_procurement(
         urgency=urgency,
         estimated_cost=estimated_cost,
         explanation=explanation,
+    )
+
+
+class SupplierCriteria(Protocol):
+    """Fields supplier scoring needs (the Supplier ORM model satisfies it)."""
+
+    id: int
+    supplier_name: str
+    average_lead_time_days: int
+    price_factor: float
+    reliability_score: int
+    min_order_quantity: int
+    is_active: bool
+
+
+@dataclass
+class SupplierScore:
+    supplier_id: int
+    supplier_name: str
+    score: float
+    lead_time_days: int
+    price_factor: float
+    reliability_score: int
+    min_order_quantity: int
+    lead_component: float
+    price_component: float
+    reliability_component: float
+    moq_fit: float
+
+
+# Transparent multi-criteria weights: lead time, price, reliability/MOQ fit.
+DEFAULT_SUPPLIER_WEIGHTS: Tuple[float, float, float] = (0.45, 0.30, 0.25)
+
+
+def score_suppliers(
+    suppliers: Sequence[SupplierCriteria],
+    quantity: int,
+    weights: Tuple[float, float, float] = DEFAULT_SUPPLIER_WEIGHTS,
+) -> List[SupplierScore]:
+    """Rank active suppliers by a transparent weighted score (descending).
+
+    Lead time and price factor are min-max normalized across the candidate
+    set (lower is better -> component 1.0); reliability is score/100; MOQ
+    fit is min(1, quantity/MOQ). The reliability/MOQ component averages
+    reliability and MOQ fit. Weights are normalized to sum to 1, so any
+    non-negative sensitivity weights can be passed. Ties break by id ASC.
+    """
+    candidates = [s for s in suppliers if s.is_active]
+    if not candidates:
+        return []
+    total_weight = sum(weights)
+    if total_weight <= 0:
+        raise ValueError("supplier scoring weights must sum to a positive value")
+    w_lead, w_price, w_rel = (w / total_weight for w in weights)
+    leads = [s.average_lead_time_days for s in candidates]
+    prices = [s.price_factor for s in candidates]
+    lead_span = max(leads) - min(leads)
+    price_span = max(prices) - min(prices)
+    scores: List[SupplierScore] = []
+    for s in candidates:
+        lead_component = 1.0 if lead_span == 0 else 1.0 - (s.average_lead_time_days - min(leads)) / lead_span
+        price_component = 1.0 if price_span == 0 else 1.0 - (s.price_factor - min(prices)) / price_span
+        reliability_component = max(0.0, min(1.0, s.reliability_score / 100.0))
+        moq_fit = 1.0 if s.min_order_quantity <= 0 else min(1.0, max(0, quantity) / s.min_order_quantity)
+        rel_moq_component = 0.5 * reliability_component + 0.5 * moq_fit
+        score = w_lead * lead_component + w_price * price_component + w_rel * rel_moq_component
+        scores.append(
+            SupplierScore(
+                supplier_id=s.id,
+                supplier_name=s.supplier_name,
+                score=round(score, 6),
+                lead_time_days=s.average_lead_time_days,
+                price_factor=s.price_factor,
+                reliability_score=s.reliability_score,
+                min_order_quantity=s.min_order_quantity,
+                lead_component=round(lead_component, 6),
+                price_component=round(price_component, 6),
+                reliability_component=round(rel_moq_component, 6),
+                moq_fit=round(moq_fit, 6),
+            )
+        )
+    scores.sort(key=lambda sc: (-sc.score, sc.supplier_id))
+    return scores
+
+
+def supplier_rationale(score: SupplierScore) -> str:
+    """One-line human-readable rationale stored/returned with the selection."""
+    return (
+        f"[supplier: {score.supplier_name} score={score.score:.3f} "
+        f"(lead {score.lead_time_days}d component={score.lead_component:.2f}, "
+        f"price factor={score.price_factor:.2f} component={score.price_component:.2f}, "
+        f"reliability={score.reliability_score}/100, MOQ={score.min_order_quantity} "
+        f"fit={score.moq_fit:.2f})]"
     )

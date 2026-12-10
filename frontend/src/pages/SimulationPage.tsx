@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Play, RotateCcw, Sliders } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
 import { useQueryResource } from '../hooks/useQueryResource';
@@ -58,16 +58,21 @@ export const SimulationPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const seededDefaultsRef = useRef(false);
   useEffect(() => {
-    if (facilities.length && facilityId === 1 && facilities[0].id !== 1) {
-      setFacilityId(facilities[0].id);
+    // Seed default selections once, from the first loaded options snapshot;
+    // the ref guard makes later selection changes no-ops (full deps listed).
+    if (seededDefaultsRef.current) return;
+    if (facilities.length && medicines.length) {
+      seededDefaultsRef.current = true;
+      if (facilityId === 1 && facilities[0].id !== 1) {
+        setFacilityId(facilities[0].id);
+      }
+      if (medicineId === 1 && medicines[0].id !== 1) {
+        setMedicineId(medicines[0].id);
+      }
     }
-    if (medicines.length && medicineId === 1 && medicines[0].id !== 1) {
-      setMedicineId(medicines[0].id);
-    }
-    // Only seed defaults from the first loaded options snapshot.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [optionsQuery.data]);
+  }, [facilities, medicines, facilityId, medicineId]);
 
   const runSimulation = async () => {
     setLoading(true);

@@ -8,6 +8,9 @@ class SupplierCreate(BaseModel):
     supplier_name: str = Field(min_length=2, max_length=150)
     contact_information: str = Field(min_length=2, max_length=255)
     average_lead_time_days: int = Field(ge=1, le=180, default=7)
+    price_factor: float = Field(ge=0.1, le=10.0, default=1.0)
+    reliability_score: int = Field(ge=0, le=100, default=80)
+    min_order_quantity: int = Field(ge=1, default=1)
     is_active: bool = True
 
 
@@ -41,3 +44,8 @@ class PurchaseOrderOut(BaseModel):
     recommendation_id: Optional[int] = None
     estimated_cost: Optional[float] = None
     created_at: datetime
+
+
+class PurchaseOrderReceiveOut(BaseModel):
+    status: str
+    purchase_order_id: int

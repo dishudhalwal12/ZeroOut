@@ -189,17 +189,17 @@ def test_async_run_returns_202_and_persists_rows(client):
 
     login_resp = client.post(
         "/api/auth/login",
-        json={"email": "network@zeroout.ai", "password": "ZeroOutNetwork!26"},
+        json={"email": "network@zeroout.ai", "password": "TestDemoPassword!26"},
         headers={"X-Token-Response": "bearer"},
     )
     headers = {"Authorization": f"Bearer {login_resp.json()['access_token']}"}
 
     resp = client.post("/api/predictions/run", headers=headers, json={})
     assert resp.status_code == 202, resp.text
-    job_id = resp.json()["job_id"]
+    job_id = str(resp.json()["id"])
     assert job_id
 
-    deadline = _time.time() + 120
+    deadline = _time.time() + 300  # full-network refresh may queue behind the startup warmup job
     status = None
     while _time.time() < deadline:
         status_resp = client.get(f"/api/predictions/status?job_id={job_id}", headers=headers)
@@ -220,24 +220,24 @@ def test_scoped_status_job_from_other_scope_is_forbidden(client):
 
     net = client.post(
         "/api/auth/login",
-        json={"email": "network@zeroout.ai", "password": "ZeroOutNetwork!26"},
+        json={"email": "network@zeroout.ai", "password": "TestDemoPassword!26"},
         headers={"X-Token-Response": "bearer"},
     )
     net_headers = {"Authorization": f"Bearer {net.json()['access_token']}"}
     job_resp = client.post("/api/predictions/run", headers=net_headers, json={})
     assert job_resp.status_code == 202, job_resp.text
-    job_id = job_resp.json()["job_id"]
+    job_id = str(job_resp.json()["id"])
 
     mgr_resp = client.post(
         "/api/auth/login",
-        json={"email": "manager.a@zeroout.ai", "password": "ZeroOutFacility!26"},
+        json={"email": "manager.a@zeroout.ai", "password": "TestDemoPassword!26"},
         headers={"X-Token-Response": "bearer"},
     )
     mgr_headers = {"Authorization": f"Bearer {mgr_resp.json()['access_token']}"}
     scoped = client.get(f"/api/predictions/status?job_id={job_id}", headers=mgr_headers)
     assert scoped.status_code == 403
 
-    deadline = _time.time() + 120
+    deadline = _time.time() + 300  # full-network refresh may queue behind the startup warmup job
     while _time.time() < deadline:
         st = client.get(f"/api/predictions/status?job_id={job_id}", headers=net_headers).json()
         if st.get("status") == "completed":

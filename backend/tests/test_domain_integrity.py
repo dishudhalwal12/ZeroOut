@@ -11,12 +11,13 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app.services.assistant_service import _deterministic_answer, supply_chain_action
+from app.services.assistant.context import supply_chain_action
+from app.services.assistant.engine import _deterministic_answer
 
-FACILITY_MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")  # Facility A (id=1)
-NETWORK_ADMIN = ("network@zeroout.ai", "ZeroOutNetwork!26")
-SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
-PROCUREMENT_OFFICER = ("procurement@zeroout.ai", "ZeroOutProcure!26")
+FACILITY_MANAGER = ("manager.a@zeroout.ai", "TestDemoPassword!26")  # Facility A (id=1)
+NETWORK_ADMIN = ("network@zeroout.ai", "TestDemoPassword!26")
+SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "TestDemoPassword!26")
+PROCUREMENT_OFFICER = ("procurement@zeroout.ai", "TestDemoPassword!26")
 
 TODAY = date.today()
 
@@ -38,9 +39,10 @@ def _find_missing_pair(client, headers):
     pytest.skip("seed now covers every facility/medicine pair")
 
 
-def test_procurement_reject_and_missing_recommendation(client: TestClient):
+def test_procurement_reject_and_missing_recommendation(client: TestClient, monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
     admin = login(client, NETWORK_ADMIN)
-    client.post("/api/predictions/run?sync=true", headers=admin, json={})
+    client.post("/api/predictions/run", headers=admin, json={})
     analyzed = client.post(
         "/api/procurement/analyze", headers=admin, json={"planning_period_days": 30}
     )
@@ -267,7 +269,7 @@ def test_user_register_update_and_duplicate_guards(client: TestClient):
     payload = {
         "full_name": "Coverage User",
         "email": "coverage-user@zeroout.ai",
-        "password": "ZeroOutFacility!26",
+        "password": "TestDemoPassword!26",
         "role": "Facility Manager",
         "facility_id": 1,
     }

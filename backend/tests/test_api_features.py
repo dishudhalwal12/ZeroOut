@@ -8,9 +8,9 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-NETWORK = ("network@zeroout.ai", "ZeroOutNetwork!26")
-ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
-MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")
+NETWORK = ("network@zeroout.ai", "TestDemoPassword!26")
+ADMIN = ("sysadmin@zeroout.ai", "TestDemoPassword!26")
+MANAGER = ("manager.a@zeroout.ai", "TestDemoPassword!26")
 
 
 def login(client: TestClient, credentials) -> dict:
@@ -57,10 +57,12 @@ def test_dashboard_supporting_endpoints(client, headers):
     assert "recent_alerts" in activity.json()
 
 
-def test_prediction_run_returns_ml_and_risk_fields(client, headers):
-    response = client.post("/api/predictions/run?sync=true", headers=headers, json={})
+def test_prediction_run_returns_ml_and_risk_fields(client, headers, monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    response = client.post("/api/predictions/run", headers=headers, json={})
     assert response.status_code == 200
-    rows = response.json()
+    assert response.json()["status"] == "completed"
+    rows = client.get("/api/predictions?limit=1000", headers=headers).json()
     assert len(rows) >= 300
     sample = rows[0]
     assert sample["risk_level"] in {"Critical", "High", "Medium", "Low"}

@@ -6,7 +6,7 @@ from app.core.security import limiter
 from app.database.session import get_db
 from app.models import User
 from app.schemas import AssistantChatRequest, AssistantChatResponse
-from app.services.assistant_service import answer_assistant_query
+from app.services.assistant.engine import answer_assistant_query
 from app.utils.queries import resolve_facility_scope
 
 router = APIRouter(prefix="/api/assistant", tags=["AI Assistant"])

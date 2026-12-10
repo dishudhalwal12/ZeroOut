@@ -6,6 +6,7 @@ stock credit, expiry-safe transfer batch merging, expiry-cache invalidation,
 worker error sanitization, and production secret validation.
 """
 
+import os
 from datetime import date, timedelta
 from types import SimpleNamespace
 
@@ -15,13 +16,14 @@ from fastapi.testclient import TestClient
 from app.algorithms.stockout import IncomingStock, project_stockout_date
 from app.core.config import get_settings
 from app.main import validate_production_secret
-from app.services import assistant_service, intelligence_service
+from app.services import intelligence_service
+from app.services.assistant import engine as assistant_engine
 from app.services.prediction_worker import PredictionBackgroundWorker
 
-FACILITY_MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")  # Facility A (id=1)
-NETWORK_ADMIN = ("network@zeroout.ai", "ZeroOutNetwork!26")
-SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
-PROCUREMENT_OFFICER = ("procurement@zeroout.ai", "ZeroOutProcure!26")
+FACILITY_MANAGER = ("manager.a@zeroout.ai", "TestDemoPassword!26")  # Facility A (id=1)
+NETWORK_ADMIN = ("network@zeroout.ai", "TestDemoPassword!26")
+SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "TestDemoPassword!26")
+PROCUREMENT_OFFICER = ("procurement@zeroout.ai", "TestDemoPassword!26")
 
 REF = date(2026, 1, 15)
 
@@ -34,7 +36,16 @@ def login(client, credentials):
 
 
 def _run_predictions(client, headers):
-    response = client.post("/api/predictions/run?sync=true", headers=headers, json={})
+    # Unified job API: inline (synchronous) execution is the VERCEL=1 path.
+    previous = os.environ.get("VERCEL")
+    os.environ["VERCEL"] = "1"
+    try:
+        response = client.post("/api/predictions/run", headers=headers, json={})
+    finally:
+        if previous is None:
+            os.environ.pop("VERCEL", None)
+        else:
+            os.environ["VERCEL"] = previous
     assert response.status_code == 200, response.text
 
 
@@ -145,13 +156,20 @@ def test_facility_less_manager_fails_closed(client: TestClient):
         json={
             "full_name": "No Facility Manager",
             "email": "nofacility@zeroout.ai",
-            "password": "ZeroOutFacility!26",
+            "password": "TestDemoPassword!26",
             "role": "Facility Manager",
             "facility_id": None,
         },
     )
     assert created.status_code == 201, created.text
-    orphan = login(client, ("nofacility@zeroout.ai", "ZeroOutFacility!26"))
+    orphan = login(client, ("nofacility@zeroout.ai", "TestDemoPassword!26"))
+    # API-created users must rotate their initial password before any access.
+    changed = client.post(
+        "/api/auth/change-password",
+        headers=orphan,
+        json={"current_password": "TestDemoPassword!26", "new_password": "OrphanNewPass!26"},
+    )
+    assert changed.status_code == 200, changed.text
     # Scoped reads fail closed with 403 instead of leaking network data...
     assert client.get("/api/dashboard/summary", headers=orphan).status_code == 403
     # ...and facility listing returns an empty result.
@@ -166,7 +184,7 @@ def test_register_rejects_unknown_facility(client: TestClient):
         json={
             "full_name": "Bad Facility User",
             "email": "badfac@zeroout.ai",
-            "password": "ZeroOutFacility!26",
+            "password": "TestDemoPassword!26",
             "role": "Facility Manager",
             "facility_id": 9999,
         },
@@ -214,7 +232,7 @@ class _FailingGeminiClient:
 
 def test_gemini_mocked_success_via_header_key(client: TestClient, monkeypatch):
     monkeypatch.setattr(get_settings(), "GEMINI_API_KEY", "test-key-123")
-    monkeypatch.setattr(assistant_service.httpx, "Client", _FakeGeminiClient)
+    monkeypatch.setattr(assistant_engine.httpx, "Client", _FakeGeminiClient)
     headers = login(client, NETWORK_ADMIN)
     response = client.post(
         "/api/assistant/chat", headers=headers, json={"question": "Which medicines are at risk and why?"}
@@ -227,7 +245,7 @@ def test_gemini_mocked_success_via_header_key(client: TestClient, monkeypatch):
 
 def test_gemini_http_failure_falls_back_deterministically(client: TestClient, monkeypatch):
     monkeypatch.setattr(get_settings(), "GEMINI_API_KEY", "test-key-123")
-    monkeypatch.setattr(assistant_service.httpx, "Client", _FailingGeminiClient)
+    monkeypatch.setattr(assistant_engine.httpx, "Client", _FailingGeminiClient)
     headers = login(client, NETWORK_ADMIN)
     response = client.post(
         "/api/assistant/chat", headers=headers, json={"question": "Which medicines are at risk and why?"}

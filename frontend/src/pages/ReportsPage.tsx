@@ -13,21 +13,7 @@ import {
 import { api, getErrorMessage } from '../services/api';
 import { useQueryResource } from '../hooks/useQueryResource';
 import { AccessibleChart, Button, Card, ErrorBanner, LoadingSpinner, StatCard } from '../components/UI';
-
-const RISK_CHART_COLORS: Record<string, string> = {
-  Critical: '#dc2626',
-  High: '#0f766e',
-  Medium: '#b45309',
-  Low: '#18181b',
-};
-
-const EXPIRY_CHART_COLORS: Record<string, string> = {
-  Expired: '#dc2626',
-  Critical: '#b45309',
-  'Approaching Expiry': '#0f766e',
-  Safe: '#18181b',
-};
-
+import { EXPIRY_COLORS, RISK_COLORS } from '../constants/charts';
 interface ReportSummary {
   risk_counts: Record<string, number>;
   expiry_counts: Record<string, number>;
@@ -143,7 +129,7 @@ export const ReportsPage: React.FC = () => {
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
                     <Bar dataKey="count" fill="#18181b" radius={[6, 6, 0, 0]}>
                       {riskChart.map((entry) => (
-                        <Cell key={entry.name} fill={RISK_CHART_COLORS[entry.name] || '#18181b'} />
+                        <Cell key={entry.name} fill={RISK_COLORS[entry.name] || '#18181b'} />
                       ))}
                     </Bar>
                   </BarChart>
@@ -168,7 +154,7 @@ export const ReportsPage: React.FC = () => {
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
                     <Bar dataKey="units" fill="#0f766e" radius={[6, 6, 0, 0]}>
                       {expiryChart.map((entry) => (
-                        <Cell key={entry.name} fill={EXPIRY_CHART_COLORS[entry.name] || '#18181b'} />
+                        <Cell key={entry.name} fill={EXPIRY_COLORS[entry.name] || '#18181b'} />
                       ))}
                     </Bar>
                   </BarChart>

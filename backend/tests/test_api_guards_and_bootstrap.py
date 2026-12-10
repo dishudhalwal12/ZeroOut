@@ -14,11 +14,11 @@ from sqlalchemy import text
 from app.core.config import Settings
 from app.core.security import create_access_token, decode_access_token, verify_password
 from app.database.session import get_db
-from app.ml.forecasting import _build_lag_features, forecast_daily_demand
+from app.ml.forecasting import FEATURE_NAMES, _build_lag_features, forecast_daily_demand
 
-FACILITY_MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")  # Facility A (id=1)
-NETWORK_ADMIN = ("network@zeroout.ai", "ZeroOutNetwork!26")
-SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
+FACILITY_MANAGER = ("manager.a@zeroout.ai", "TestDemoPassword!26")  # Facility A (id=1)
+NETWORK_ADMIN = ("network@zeroout.ai", "TestDemoPassword!26")
+SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "TestDemoPassword!26")
 
 
 def login(client, credentials):
@@ -28,9 +28,10 @@ def login(client, credentials):
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-def test_prediction_status_last_count_is_facility_scoped(client: TestClient):
+def test_prediction_status_last_count_is_facility_scoped(client: TestClient, monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")  # unified inline execution path
     admin = login(client, SYSTEM_ADMIN)
-    run = client.post("/api/predictions/run?sync=true", headers=admin, json={})
+    run = client.post("/api/predictions/run", headers=admin, json={})
     assert run.status_code == 200, run.text
 
     manager = login(client, FACILITY_MANAGER)
@@ -182,8 +183,9 @@ def test_medicine_error_branches(client: TestClient):
     assert client.delete("/api/medicines/999999", headers=admin).status_code == 404
 
 
-def test_reports_summary_and_export_are_facility_scoped(client: TestClient):
-    client.post("/api/predictions/run?sync=true", headers=login(client, SYSTEM_ADMIN), json={})
+def test_reports_summary_and_export_are_facility_scoped(client: TestClient, monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    client.post("/api/predictions/run", headers=login(client, SYSTEM_ADMIN), json={})
     manager = login(client, FACILITY_MANAGER)
 
     summary = client.get("/api/reports/summary", headers=manager)
@@ -254,7 +256,7 @@ def test_procurement_and_redistribution_recommendations_are_bounded(client: Test
 
 def test_forecast_helpers_cover_short_and_empty_series():
     features, targets = _build_lag_features(np.asarray([1.0, 2.0, 3.0]))
-    assert features.shape == (0, 6)
+    assert features.shape == (0, len(FEATURE_NAMES))
     assert targets.shape == (0,)
 
     empty = forecast_daily_demand([])

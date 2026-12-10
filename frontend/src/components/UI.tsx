@@ -1,5 +1,5 @@
-import React, { useId, useRef } from 'react';
-import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
+import React, { useId, useRef, useState } from 'react';
+import { AlertCircle, AlertOctagon, AlertTriangle, CheckCircle2, Clock, Loader2, X } from 'lucide-react';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 
 /** Bespoke brand monogram: geometric slashed-zero (Ø) precision mark on a dark rounded tile with a teal corner notch. Decorative — adjacent wordmark text carries the name. */
@@ -39,13 +39,21 @@ export const Badge: React.FC<{
     neutral: 'bg-slate-100 text-slate-700 border-slate-200',
     navy: 'bg-brand-800 text-white border-brand-900',
   };
+  // Status is never color-only: risk/expiry badges pair a distinct semantic
+  // icon (aria-hidden, text label alongside) with their color.
+  const icons: Record<string, React.ReactNode> = {
+    critical: <AlertOctagon className="mr-1 h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
+    high: <AlertTriangle className="mr-1 h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
+    medium: <Clock className="mr-1 h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
+    low: <CheckCircle2 className="mr-1 h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
+  };
   return (
     <span
       className={`inline-flex items-center capitalize px-2.5 py-0.5 rounded-full text-xs font-medium border ${
         styles[variant] || styles.neutral
       }`}
     >
-      <span aria-hidden="true" className="mr-1.5 h-1.5 w-1.5 rounded-full bg-current" />
+      {icons[variant] ?? <span aria-hidden="true" className="mr-1.5 h-1.5 w-1.5 rounded-full bg-current" />}
       {children}
     </span>
   );
@@ -257,37 +265,71 @@ export const AccessibleChart: React.FC<{
   summary: { label: string; value: string | number }[];
   heightClass?: string;
   children: React.ReactNode;
-}> = ({ label, summary, heightClass = 'h-64', children }) => (
-  <div>
-    <div role="img" aria-label={label} className={`${heightClass} w-full`}>
-      <div
-        aria-hidden="true"
-        className="h-full w-full"
-        ref={(el) => {
-          // Visual-only chart: make its subtree inert so no Recharts element
-          // inside aria-hidden can receive focus (axe aria-hidden-focus).
-          el?.setAttribute('inert', '');
-        }}
-      >
-        {children}
+}> = ({ label, summary, heightClass = 'h-64', children }) => {
+  const [tableOpen, setTableOpen] = useState(false);
+  const panelId = useId();
+  return (
+    <div>
+      <div role="img" aria-label={label} className={`${heightClass} w-full`}>
+        <div
+          aria-hidden="true"
+          className="h-full w-full"
+          ref={(el) => {
+            // Visual-only chart: make its subtree inert so no Recharts element
+            // inside aria-hidden can receive focus (axe aria-hidden-focus).
+            el?.setAttribute('inert', '');
+          }}
+        >
+          {children}
+        </div>
       </div>
-    </div>
-    <table className="sr-only">
-      <caption>{label}</caption>
-      <thead>
-        <tr>
-          <th scope="col">Series</th>
-          <th scope="col">Value</th>
-        </tr>
-      </thead>
-      <tbody>
-        {summary.map((row) => (
-          <tr key={`${row.label}-${row.value}`}>
-            <th scope="row">{row.label}</th>
-            <td>{row.value}</td>
+      <button
+        type="button"
+        aria-expanded={tableOpen}
+        aria-controls={panelId}
+        onClick={() => setTableOpen((open) => !open)}
+        className="mt-2 inline-flex items-center rounded-lg border border-brand-700 px-2.5 py-1 text-xs font-semibold text-brand-800 bg-white hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+      >
+        {tableOpen ? 'Hide data table' : 'View data table'}
+      </button>
+      {tableOpen && (
+        <div id={panelId} className="mt-2 overflow-x-auto rounded-xl border border-slate-200">
+          <table className="w-full text-left text-xs">
+            <caption className="px-3 py-2 text-left font-semibold text-slate-700">{label} — data table</caption>
+            <thead>
+              <tr className="border-y border-slate-200 bg-slate-50">
+                <th scope="col" className="px-3 py-1.5 font-semibold text-slate-700">Series</th>
+                <th scope="col" className="px-3 py-1.5 font-semibold text-slate-700">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.map((row) => (
+                <tr key={`${row.label}-${row.value}`} className="border-b border-slate-100 last:border-0">
+                  <th scope="row" className="px-3 py-1.5 font-medium text-slate-800">{row.label}</th>
+                  <td className="px-3 py-1.5 tabular-nums text-slate-800">{row.value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <table className="sr-only">
+        <caption>{label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Series</th>
+            <th scope="col">Value</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-);
+        </thead>
+        <tbody>
+          {summary.map((row) => (
+            <tr key={`${row.label}-${row.value}`}>
+              <th scope="row">{row.label}</th>
+              <td>{row.value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};

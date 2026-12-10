@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { LoadingSpinner } from './components/UI';
 import { LoginPage } from './pages/LoginPage';
+import { ChangePasswordGate } from './components/ChangePasswordGate';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const PredictionsPage = lazy(() => import('./pages/PredictionsPage').then((m) => ({ default: m.PredictionsPage })));
@@ -26,6 +27,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   const { user, loading } = useAuth();
   if (loading) return <LoadingSpinner label="Verifying session..." />;
   if (!user) return <Navigate to="/login" replace />;
+  if (user.must_change_password) return <ChangePasswordGate />;
   return <>{children}</>;
 };
 

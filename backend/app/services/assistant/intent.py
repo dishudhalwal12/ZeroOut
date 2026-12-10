@@ -1,5 +1,6 @@
 """Structured intent classification for assistant questions."""
 
+import difflib
 import re
 from enum import Enum
 
@@ -94,6 +95,66 @@ _TIE_BREAK: Tuple[Intent, ...] = (
 
 _PERCENT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
 
+_TOKEN_RE = re.compile(r"[a-z]+")
+
+# Stemmed synonym cues for the fuzzy fallback (paraphrases whose wording
+# shares no exact phrase with INTENT_EVIDENCE).
+_FUZZY_SYNONYMS: Dict[str, Intent] = {
+    "outofstock": Intent.STOCKOUT_RISK,
+    "low": Intent.STOCKOUT_RISK,
+    "deplet": Intent.STOCKOUT_RISK,
+    "expir": Intent.EXPIRY,
+    "stale": Intent.EXPIRY,
+    "wast": Intent.EXPIRY,
+    "move": Intent.REDISTRIBUTION,
+    "shift": Intent.REDISTRIBUTION,
+    "balance": Intent.REDISTRIBUTION,
+    "replenish": Intent.PROCUREMENT,
+    "restock": Intent.PROCUREMENT,
+    "hypothetical": Intent.SURGE_SIMULATION,
+    "if": Intent.SURGE_SIMULATION,
+}
+
+
+def _stem(token: str) -> str:
+    """Crude suffix stemmer sufficient for intent keyword matching."""
+    t = token
+    for suffix in ("ingly", "ing", "ies", "ied", "es", "ed", "s"):
+        if t.endswith(suffix) and len(t) - len(suffix) >= 3:
+            t = t[: -len(suffix)] + ("y" if suffix in ("ies", "ied") else "")
+            break
+    return t
+
+
+def _fuzzy_scores(question: str) -> Dict[Intent, float]:
+    """Token-overlap + edit-distance fallback scores (zero heavy deps).
+
+    Each token is stemmed and compared with every single-word intent
+    keyword stem via difflib.SequenceMatcher; near matches (>= 0.85)
+    add the keyword weight scaled by similarity, so misspellings like
+    ``stokout``/``expriry``/``redistibute`` still route correctly.
+    """
+    scores: Dict[Intent, float] = {intent: 0.0 for intent in INTENT_EVIDENCE}
+    keywords: list[tuple[str, Intent, float]] = []
+    for intent, phrases in INTENT_EVIDENCE.items():
+        for phrase, weight in phrases.items():
+            if " " not in phrase:
+                keywords.append((_stem(phrase), intent, weight))
+    for token in _TOKEN_RE.findall(question.lower()):
+        stemmed = _stem(token)
+        synonym_intent = _FUZZY_SYNONYMS.get(stemmed) or _FUZZY_SYNONYMS.get(token)
+        if synonym_intent is not None:
+            scores[synonym_intent] += 1.0
+        exact_intents = {intent for ks, intent, _w in keywords if stemmed == ks}
+        for keyword_stem, intent, weight in keywords:
+            if stemmed == keyword_stem:
+                scores[intent] += weight * 0.5
+            elif intent not in exact_intents and len(stemmed) >= 5 and len(keyword_stem) >= 5:
+                ratio = difflib.SequenceMatcher(None, stemmed, keyword_stem).ratio()
+                if ratio >= 0.85:
+                    scores[intent] += weight * ratio * 0.75
+    return scores
+
 
 def classify_intent(question: str) -> Intent:
     """Deterministic weighted intent classification for ``question``."""
@@ -105,6 +166,13 @@ def classify_intent(question: str) -> Intent:
                 scores[intent] += weight
     if _PERCENT_RE.search(q):
         scores[Intent.SURGE_SIMULATION] += 1.5
+    # Fuzzy layer always contributes: exact phrase hits keep their full
+    # weight, while stemmed/edit-distance near-matches (misspellings and
+    # paraphrases) add scaled evidence on top, so an incidental generic
+    # keyword cannot outvote a misspelled content word.
+    fuzzy = _fuzzy_scores(q)
+    for intent, value in fuzzy.items():
+        scores[intent] += value
     best_score = max(scores.values()) if scores else 0.0
     if best_score <= 0:
         return Intent.GENERAL_OVERVIEW

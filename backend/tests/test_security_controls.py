@@ -14,9 +14,9 @@ from app.core.security import limiter
 from app.database.session import get_db
 from app.main import app
 
-FACILITY_MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")
-NETWORK_ADMIN = ("network@zeroout.ai", "ZeroOutNetwork!26")
-SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
+FACILITY_MANAGER = ("manager.a@zeroout.ai", "TestDemoPassword!26")
+NETWORK_ADMIN = ("network@zeroout.ai", "TestDemoPassword!26")
+SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "TestDemoPassword!26")
 
 
 def login(client, credentials):

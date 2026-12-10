@@ -15,8 +15,8 @@ from app.database.base import Base
 from app.models import User
 from app.utils.seed import initialize_database, should_seed_demo
 
-SYSADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
-NETWORK = ("network@zeroout.ai", "ZeroOutNetwork!26")
+SYSADMIN = ("sysadmin@zeroout.ai", "TestDemoPassword!26")
+NETWORK = ("network@zeroout.ai", "TestDemoPassword!26")
 
 
 def _fresh_session():
@@ -48,6 +48,8 @@ def test_production_without_demo_seed_refuses_default_accounts():
         users = db.query(User).all()
         assert [u.email for u in users] == ["root@hospital.example"]
         assert users[0].role == "System Administrator"
+        # Bootstrap admin must rotate the bootstrap password on first login.
+        assert users[0].must_change_password is True
         # The old default demo credential must NOT work for the bootstrap admin.
         assert verify_password("Admin@1234", users[0].password_hash) is False
         assert verify_password("ProdBootstrap!26", users[0].password_hash) is True

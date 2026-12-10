@@ -56,10 +56,24 @@ def test_vercel_json_routing_and_duration():
     assert [(r["source"], r["destination"]) for r in rewrites] == [
         ("/api/(.*)", "/api/index.py"),
         ("/health", "/api/index.py"),
+        ("/docs", "/api/index.py"),
+        ("/redoc", "/api/index.py"),
+        ("/openapi.json", "/api/index.py"),
         ("/((?!assets/|favicon\\.svg).*)", "/index.html"),
     ]
 
     headers = {h["source"]: h["headers"] for h in config["headers"]}
+    security = {entry["key"]: entry["value"] for entry in headers["/(.*)"]}
+    assert security["Content-Security-Policy"] == (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; "
+        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    )
+    assert security["Strict-Transport-Security"] == "max-age=31536000; includeSubDomains"
+    assert security["X-Frame-Options"] == "DENY"
+    assert security["X-Content-Type-Options"] == "nosniff"
+    assert security["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    assert security["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"
     assets = {entry["key"]: entry["value"] for entry in headers["/assets/(.*)"]}
     assert assets["Cache-Control"] == "public, max-age=31536000, immutable"
     index = {entry["key"]: entry["value"] for entry in headers["/index.html"]}
@@ -143,14 +157,6 @@ def test_app_import_does_not_load_heavy_ml_stack():
     assert not (backend_dir / "lazy-import-probe.db").exists()
 
 
-def test_keep_warm_workflow_pings_production_health():
-    workflow = (REPO_ROOT / ".github" / "workflows" / "keep-warm.yml").read_text()
-    assert 'cron: "*/5 * * * *"' in workflow
-    assert "workflow_dispatch" in workflow
-    assert "https://zeroout-promptwars.vercel.app/health" in workflow
-    assert "permissions:" in workflow and "contents: read" in workflow
-
-
 def test_worker_run_inline_completes_without_thread():
     worker = PredictionBackgroundWorker()
     session = MagicMock()
@@ -189,28 +195,29 @@ def test_vercel_predictions_run_inline_without_background_thread(client, monkeyp
 
     login = client.post(
         "/api/auth/login",
-        json={"email": "network@zeroout.ai", "password": "ZeroOutNetwork!26"},
+        json={"email": "network@zeroout.ai", "password": "TestDemoPassword!26"},
         headers={"X-Token-Response": "bearer"},
     )
     headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
     resp = client.post("/api/predictions/run", headers=headers, json={"facility_id": 1})
-    assert resp.status_code == 202, resp.text
+    assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["job_id"]
-    # Inline execution: the job is already completed in the 202 response.
+    assert body["id"]
+    # Inline execution: the persisted job is already completed in the 200 response.
     assert body["status"] == "completed"
+    assert body["predictions_count"] > 0
     assert submitted == []
     after = [t.name for t in threading.enumerate() if t.name == "zeroout-prediction-warmup"]
     assert after == before
 
     status = client.get(
-        f"/api/predictions/status?job_id={body['job_id']}", headers=headers
+        f"/api/predictions/status?job_id={body['id']}", headers=headers
     )
     assert status.status_code == 200, status.text
     payload = status.json()
     assert payload["status"] == "completed"
-    assert payload["job"]["job_id"] == body["job_id"]
+    assert payload["job"]["id"] == body["id"]
     assert payload["job"]["status"] == "completed"
     assert payload["job"]["facility_id"] == 1
     assert payload["persisted_predictions"] > 0

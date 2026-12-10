@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-PROCUREMENT = ("procurement@zeroout.ai", "ZeroOutProcure!26")
+PROCUREMENT = ("procurement@zeroout.ai", "TestDemoPassword!26")
 
 
 def _headers(client: TestClient) -> dict:

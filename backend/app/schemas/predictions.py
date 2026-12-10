@@ -1,18 +1,12 @@
 from datetime import date, datetime
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class PredictionRunRequest(BaseModel):
     facility_id: Optional[int] = None
     medicine_id: Optional[int] = None
-
-
-class PredictionRunAccepted(BaseModel):
-    job_id: str
-    status: str = "running"
-    sync: bool = False
 
 
 class PredictionOut(BaseModel):
@@ -44,3 +38,48 @@ class PredictionOut(BaseModel):
     # separate from the rule-based contributing_factors above.
     model_feature_importances: Dict[str, float] = Field(default_factory=dict)
     generated_at: datetime
+
+
+class PredictionJobOut(BaseModel):
+    """DB-persisted prediction job (prediction_jobs table)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    status: str
+    facility_id: Optional[int] = None
+    medicine_id: Optional[int] = None
+    requested_by_user_id: Optional[int] = None
+    predictions_count: int
+    error_message: Optional[str] = None
+    created_at: datetime
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+
+
+class PredictionStatusOut(BaseModel):
+    is_running: bool
+    status: str
+    last_error: Optional[str] = None
+    last_count: int
+    attempts: int
+    job_id: Optional[str] = None
+    job: Optional[PredictionJobOut] = None
+    persisted_predictions: int
+
+
+class ModelComparisonOut(BaseModel):
+    model: str
+    mae: Optional[float] = None
+    rmse: Optional[float] = None
+
+
+class PredictionCompareOut(BaseModel):
+    prediction_id: int
+    selected_model: str
+    history_days: int
+    confidence_note: str
+    models: List[ModelComparisonOut]
+    demand_low: float
+    demand_high: float
+    model_feature_importances: Dict[str, float] = Field(default_factory=dict)

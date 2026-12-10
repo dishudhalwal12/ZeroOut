@@ -44,6 +44,8 @@ class _JobSpec:
     force: bool
     facility_id: Optional[int] = None
     medicine_id: Optional[int] = None
+    on_complete: Optional[Callable[[int], None]] = None
+    on_failure: Optional[Callable[[str], None]] = None
 
 
 class PredictionBackgroundWorker:
@@ -154,22 +156,30 @@ class PredictionBackgroundWorker:
         retry_delay_seconds: float = 1.0,
         facility_id: Optional[int] = None,
         medicine_id: Optional[int] = None,
+        job_id: Optional[str] = None,
+        coalesce: bool = True,
+        on_complete: Optional[Callable[[int], None]] = None,
+        on_failure: Optional[Callable[[str], None]] = None,
     ) -> Optional[str]:
         """Queue a scoped prediction job and return its own job_id.
 
-        Identical-scope submissions coalesce onto the running/queued job;
-        different-scope submissions are queued (not dropped) with a fresh id.
+        Identical-scope submissions coalesce onto the running/queued job
+        unless ``coalesce=False`` (DB-backed jobs always run under their own
+        persisted id); different-scope submissions are queued (not dropped)
+        with a fresh id. ``on_complete``/``on_failure`` fire once with the
+        terminal outcome so callers can persist it (e.g. prediction_jobs).
         """
         with self._lock:
-            active: List[_JobSpec] = []
-            if self._current_spec is not None:
-                active.append(self._current_spec)
-            active.extend(self._pending)
-            for existing in active:
-                if existing.facility_id == facility_id and existing.medicine_id == medicine_id:
-                    return existing.job_id
+            if coalesce:
+                active: List[_JobSpec] = []
+                if self._current_spec is not None:
+                    active.append(self._current_spec)
+                active.extend(self._pending)
+                for existing in active:
+                    if existing.facility_id == facility_id and existing.medicine_id == medicine_id:
+                        return existing.job_id
             spec = _JobSpec(
-                job_id=uuid.uuid4().hex,
+                job_id=job_id or uuid.uuid4().hex,
                 runner=runner,
                 session_factory=session_factory,
                 max_retries=max_retries,
@@ -177,6 +187,8 @@ class PredictionBackgroundWorker:
                 force=True,
                 facility_id=facility_id,
                 medicine_id=medicine_id,
+                on_complete=on_complete,
+                on_failure=on_failure,
             )
             if self._is_running:
                 self._register_job_locked(spec, "queued")
@@ -276,9 +288,18 @@ class PredictionBackgroundWorker:
             job = self._jobs.get(job_id)
             if job is None:
                 return
-            for key, value in updates.items():
-                if key in job:
-                    job[key] = value  # type: ignore[literal-required]
+            status_value = updates.get("status")
+            if isinstance(status_value, str):
+                job["status"] = status_value
+            count_value = updates.get("last_count")
+            if isinstance(count_value, int) and not isinstance(count_value, bool):
+                job["last_count"] = count_value
+            attempts_value = updates.get("attempts")
+            if isinstance(attempts_value, int) and not isinstance(attempts_value, bool):
+                job["attempts"] = attempts_value
+            if "last_error" in updates:
+                error_value = updates["last_error"]
+                job["last_error"] = error_value if isinstance(error_value, str) or error_value is None else job["last_error"]
 
     # -- execution -----------------------------------------------------------
     def _thread_main(self, first: _JobSpec) -> None:
@@ -314,6 +335,7 @@ class PredictionBackgroundWorker:
                         self._attempts = attempt
                     self._record_job(job_id, status="completed", last_count=self._last_count, attempts=attempt)
                     succeeded = True
+                    self._notify_complete(spec, self._last_count)
                     break
 
                 preds = spec.runner(db)
@@ -324,6 +346,7 @@ class PredictionBackgroundWorker:
                     self._attempts = attempt
                 self._record_job(job_id, status="completed", last_count=len(preds), attempts=attempt, last_error=None)
                 succeeded = True
+                self._notify_complete(spec, len(preds))
                 logger.info("Background prediction job completed (%d predictions).", len(preds))
                 break
             except Exception:
@@ -353,6 +376,25 @@ class PredictionBackgroundWorker:
                 else:
                     self._status = "failed"
             self._record_job(job_id, status=self._status)
+            self._notify_failure(spec)
+
+    @staticmethod
+    def _notify_complete(spec: _JobSpec, count: int) -> None:
+        if spec.on_complete is None:
+            return
+        try:
+            spec.on_complete(count)
+        except Exception:
+            logger.exception("Prediction job completion callback failed")
+
+    @staticmethod
+    def _notify_failure(spec: _JobSpec) -> None:
+        if spec.on_failure is None:
+            return
+        try:
+            spec.on_failure("Prediction job failed; see server logs")
+        except Exception:
+            logger.exception("Prediction job failure callback failed")
 
     def wait(self, timeout: Optional[float] = None) -> bool:
         thread = self._thread

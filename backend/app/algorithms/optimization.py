@@ -1,7 +1,57 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import date
 import math
-from typing import Any, Dict, List, Tuple
+from typing import Dict, List, Optional, Protocol, Tuple, cast
+
+# --- OR-Tools solver surface (structural protocol; ortools has no stubs) ---
+
+
+class _SolverConstraint(Protocol):
+    pass
+
+
+class _LinearExpression(Protocol):
+    """A solver variable or linear combination of variables.
+
+    ``__eq__`` is intentionally not overridden here: OR-Tools overloads it
+    at runtime to build constraints, and ``solver.Add`` accepts the result
+    opaquely; typing it would clash with ``object.__eq__``.
+    """
+
+    def solution_value(self) -> float: ...
+    def __add__(self, other: object) -> _LinearExpression: ...
+    def __radd__(self, other: object) -> _LinearExpression: ...
+    def __le__(self, other: float) -> _SolverConstraint: ...
+
+
+class _SolverObjective(Protocol):
+    def SetCoefficient(self, var: _LinearExpression, coefficient: float) -> None: ...
+    def SetMinimization(self) -> None: ...
+
+
+
+class _Solver(Protocol):
+    def SetTimeLimit(self, milliseconds: int) -> None: ...
+    def IntVar(self, lb: float, ub: float, name: str) -> _LinearExpression: ...
+    def NumVar(self, lb: float, ub: float, name: str) -> _LinearExpression: ...
+    def Add(self, constraint: object) -> _SolverConstraint: ...
+    def Objective(self) -> _SolverObjective: ...
+    def Solve(self) -> int: ...
+
+
+class _SolverFactory(Protocol):
+    OPTIMAL: int
+    FEASIBLE: int
+
+    @staticmethod
+    def CreateSolver(name: str) -> Optional[_Solver]: ...
+
+
+class _Pywraplp(Protocol):
+    Solver: _SolverFactory
+
 
 # Lazy OR-Tools: the solver library is imported on first use inside
 # _load_pywraplp(), not at module import, so importing the FastAPI app on a
@@ -9,10 +59,10 @@ from typing import Any, Dict, List, Tuple
 # ORTOOLS_AVAILABLE=False forces the deterministic FEFO fallback without
 # ever importing ortools (used by tests).
 ORTOOLS_AVAILABLE = True
-_pywraplp: Any = None
+_pywraplp: Optional[_Pywraplp] = None
 
 
-def _load_pywraplp() -> Any:
+def _load_pywraplp() -> Optional[_Pywraplp]:
     """Import and cache ``ortools.linear_solver.pywraplp``; None if unavailable."""
     global _pywraplp
     if _pywraplp is None:
@@ -20,7 +70,7 @@ def _load_pywraplp() -> Any:
             from ortools.linear_solver import pywraplp
         except ImportError:
             return None
-        _pywraplp = pywraplp
+        _pywraplp = cast(_Pywraplp, pywraplp)
     return _pywraplp
 
 # Hard guards so an oversized instance can never stall a request: instances
@@ -175,7 +225,9 @@ def _ortools_allocate(
     # Receiver demand balance
     for r_idx, r in enumerate(receivers):
         vars_for_rec = [x[(edge[0], edge[1])] for edge in edges_by_receiver.get(r_idx, [])]
-        solver.Add(sum(vars_for_rec) + unmet[r_idx] == r.requirement_qty)
+        # OR-Tools overloads __eq__ to build the equality constraint; calling
+        # it directly avoids a static overlap check against int.
+        solver.Add((sum(vars_for_rec) + unmet[r_idx]).__eq__(r.requirement_qty))
 
     # Objective function
     objective = solver.Objective()

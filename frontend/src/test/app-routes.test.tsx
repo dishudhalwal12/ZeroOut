@@ -59,7 +59,12 @@ describe('App routing (real App tree with lazy routes)', () => {
   });
 
   it('redirects unauthenticated users from / to the login page', async () => {
-    vi.spyOn(api, 'get').mockRejectedValue(new Error('401'));
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url.includes('/api/auth/session')) {
+        return mockApiResponse({ authenticated: false, user: null, demo_enabled: true });
+      }
+      throw new Error('401');
+    });
     render(<App />);
     await waitFor(() => expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument());
     expect(screen.getByText('Network Admin')).toBeInTheDocument();

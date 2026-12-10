@@ -1,5 +1,5 @@
 from datetime import date, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
@@ -30,10 +30,12 @@ from app.schemas import (
     ProcurementRecommendationOut,
     PurchaseOrderCreate,
     PurchaseOrderOut,
+    PurchaseOrderReceiveOut,
     SupplierCreate,
     SupplierOut,
 )
 from app.core.security import limiter
+from app.algorithms.procurement import score_suppliers, supplier_rationale
 from app.services.intelligence_service import analyze_procurement, get_average_lead_time, invalidate_expiry_cache
 from app.utils.audit import log_audit
 from app.utils.queries import get_facility_and_medicine_maps, resolve_facility_scope
@@ -171,22 +173,27 @@ def approve_procurement_rec(
     if rec.status != "pending":
         raise HTTPException(status_code=409, detail=f"Procurement recommendation cannot be approved from status '{rec.status}'")
 
-    # Deterministic supplier: explicit supplier_id wins, otherwise the active
-    # supplier with the lowest lead time (tie-break by id ASC).
+    # Supplier selection: explicit supplier_id wins; otherwise transparent
+    # multi-criteria scoring (lead 0.45 / price 0.30 / reliability+MOQ 0.25).
     supplier: Optional[Supplier] = None
+    rationale = ""
     if payload is not None and payload.supplier_id is not None:
         supplier = db.query(Supplier).filter(Supplier.id == payload.supplier_id).first()
         if supplier is None or not supplier.is_active:
             raise HTTPException(status_code=422, detail="Referenced supplier does not exist or is inactive")
+        chosen = score_suppliers([supplier], rec.recommended_quantity)
+        if chosen:
+            rationale = supplier_rationale(chosen[0])
     else:
-        supplier = (
-            db.query(Supplier)
-            .filter(Supplier.is_active.is_(True))
-            .order_by(Supplier.average_lead_time_days.asc(), Supplier.id.asc())
-            .first()
-        )
+        candidates = db.query(Supplier).filter(Supplier.is_active.is_(True)).all()
+        ranked = score_suppliers(candidates, rec.recommended_quantity)
+        if ranked:
+            supplier = db.query(Supplier).filter(Supplier.id == ranked[0].supplier_id).first()
+            rationale = supplier_rationale(ranked[0])
     if supplier is None:
         raise HTTPException(status_code=422, detail="No active supplier available for procurement approval")
+    if rationale and rationale not in rec.explanation:
+        rec.explanation = f"{rec.explanation} {rationale}"
 
     med = db.query(Medicine).filter(Medicine.id == rec.medicine_id).first()
     estimated_cost = rec.estimated_cost
@@ -370,14 +377,14 @@ def create_purchase_order(
     )
 
 
-@router.post("/api/purchase-orders/{po_id}/receive")
+@router.post("/api/purchase-orders/{po_id}/receive", response_model=PurchaseOrderReceiveOut)
 def receive_purchase_order(
     po_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(
         require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER, ROLE_FACILITY_MANAGER])
     ),
-) -> Dict[str, Any]:
+) -> PurchaseOrderReceiveOut:
     po = db.query(PurchaseOrder).filter(PurchaseOrder.id == po_id).with_for_update().first()
     if not po:
         raise HTTPException(status_code=404, detail="Purchase order not found")
@@ -419,4 +426,4 @@ def receive_purchase_order(
     log_audit(db, current_user.id, "PO_RECEIVED", "purchase_order", po.id, f"Received PO #{po.id} (+{po.quantity} units).")
     db.commit()
     invalidate_expiry_cache()
-    return {"status": "received", "purchase_order_id": po.id}
+    return PurchaseOrderReceiveOut(status="received", purchase_order_id=po.id)

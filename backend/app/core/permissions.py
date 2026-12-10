@@ -24,8 +24,17 @@ ALL_ROLES = {
 # access_token cookie; Bearer remains a fallback for API/CLI clients.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 
+# Routes a must_change_password user may still reach (to change the
+# password or end the session); everything else is 403-gated.
+_PASSWORD_CHANGE_EXEMPT_PATHS = {
+    "/api/auth/me",
+    "/api/auth/session",
+    "/api/auth/change-password",
+    "/api/auth/logout",
+}
 
-def get_current_user(
+
+def _get_authenticated_user(
     request: Request,
     token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
@@ -60,6 +69,33 @@ def get_current_user(
     user = db.query(User).filter(User.id == user_id).first()
     if user is None or not user.is_active:
         raise credentials_exception
+    return user
+
+
+def get_current_user_optional(
+    request: Request,
+    token: str | None = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """Authenticated user or None (never raises) — for the session probe,
+    which must answer 200 unauthenticated instead of a noisy 401."""
+    try:
+        return _get_authenticated_user(request, token, db)
+    except HTTPException:
+        return None
+
+
+def get_current_user(
+    request: Request,
+    token: str | None = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    user = _get_authenticated_user(request, token, db)
+    if user.must_change_password and request.url.path not in _PASSWORD_CHANGE_EXEMPT_PATHS:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Password change required",
+        )
     return user
 
 

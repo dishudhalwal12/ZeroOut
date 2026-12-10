@@ -1,12 +1,13 @@
 from app.schemas.assistant import (AssistantChatRequest, IncomingOrderInfo, SurgeInfo, CriticalShortageInfo, ExpiringBatchInfo, PendingRedistributionInfo, PendingProcurementInfo, AssistantContext, AssistantChatResponse)
-from app.schemas.auth import (LoginRequest, UserCreate, UserUpdate, UserOut, TokenResponse, RefreshRequest, LogoutResponse)
+from app.schemas.auth import (LoginRequest, UserCreate, UserUpdate, UserOut, TokenResponse, RefreshRequest, LogoutResponse, SessionInfo, DemoLoginRequest, ChangePasswordRequest)
 from app.schemas.facilities import (FacilityBase, FacilityCreate, FacilityUpdate, FacilityOut)
 from app.schemas.inventory import (InventoryCreate, InventoryUpdate, InventoryOut, BatchCreate, BatchUpdate, BatchOut, ExpiryBatchOut, ExpiryOverviewOut, ConsumptionCreate, ConsumptionOut)
 from app.schemas.medicines import (MedicineBase, MedicineCreate, MedicineUpdate, MedicineOut)
-from app.schemas.predictions import (PredictionRunRequest, PredictionRunAccepted, PredictionOut)
-from app.schemas.procurement import (SupplierCreate, SupplierOut, PurchaseOrderCreate, PurchaseOrderOut)
+from app.schemas.dashboard import (DashboardSummaryOut, RiskDistributionOut, ConsumptionTrendOut, FacilityComparisonOut, DashboardActivityOut)
+from app.schemas.predictions import (PredictionRunRequest, PredictionOut, PredictionJobOut, PredictionStatusOut, ModelComparisonOut, PredictionCompareOut)
+from app.schemas.procurement import (SupplierCreate, SupplierOut, PurchaseOrderCreate, PurchaseOrderOut, PurchaseOrderReceiveOut)
 from app.schemas.redistribution import (RedistributionAnalyzeRequest, RedistributionProposalOut, ProcurementAnalyzeRequest, ProcurementRecommendationOut, ProcurementApproveRequest)
-from app.schemas.reports import (AlertOut, AuditLogOut)
+from app.schemas.reports import (AlertOut, AuditLogOut, ReportsSummaryOut, DemoResetOut)
 from app.schemas.simulation import (SimulationRequest, SimulationMetrics, SimulationResponse)
 from app.schemas.transfers import (TransferCreate, TransferOut)
 
@@ -27,6 +28,9 @@ __all__ = [
     "TokenResponse",
     "RefreshRequest",
     "LogoutResponse",
+    "SessionInfo",
+    "DemoLoginRequest",
+    "ChangePasswordRequest",
     "FacilityBase",
     "FacilityCreate",
     "FacilityUpdate",
@@ -46,12 +50,21 @@ __all__ = [
     "MedicineUpdate",
     "MedicineOut",
     "PredictionRunRequest",
-    "PredictionRunAccepted",
     "PredictionOut",
+    "PredictionJobOut",
+    "PredictionStatusOut",
+    "ModelComparisonOut",
+    "PredictionCompareOut",
+    "DashboardSummaryOut",
+    "RiskDistributionOut",
+    "ConsumptionTrendOut",
+    "FacilityComparisonOut",
+    "DashboardActivityOut",
     "SupplierCreate",
     "SupplierOut",
     "PurchaseOrderCreate",
     "PurchaseOrderOut",
+    "PurchaseOrderReceiveOut",
     "RedistributionAnalyzeRequest",
     "RedistributionProposalOut",
     "ProcurementAnalyzeRequest",
@@ -59,6 +72,8 @@ __all__ = [
     "ProcurementApproveRequest",
     "AlertOut",
     "AuditLogOut",
+    "ReportsSummaryOut",
+    "DemoResetOut",
     "SimulationRequest",
     "SimulationMetrics",
     "SimulationResponse",

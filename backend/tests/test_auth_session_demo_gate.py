@@ -1,0 +1,108 @@
+"""Session probe, server-gated demo-login, and forced password-change gate.
+
+- GET /api/auth/session always answers 200 ({authenticated, user,
+  demo_enabled}) so /login has no noisy 401s and no JS-readable cookies.
+- POST /api/auth/demo-login issues httpOnly cookies with no password in
+  flight, and is a hard 404 unless ALLOW_DEMO_SEED is on.
+- A must_change_password=True user is 403-gated on protected routes
+  (e.g. /api/dashboard/summary) until POST /api/auth/change-password.
+"""
+
+from app.core.config import get_settings
+from app.core.security import hash_password
+from app.models import User
+
+NEW_USER_PASSWORD = "GateProbePass!26"
+CHANGED_PASSWORD = "GateProbeNewPass!26"
+
+
+def test_session_probe_unauthenticated_returns_200(client):
+    resp = client.get("/api/auth/session")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["authenticated"] is False
+    assert body["user"] is None
+    assert body["demo_enabled"] is False  # suite default: ALLOW_DEMO_SEED off
+
+
+def test_demo_login_disabled_returns_404(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "ALLOW_DEMO_SEED", "false")
+    resp = client.post("/api/auth/demo-login", json={"role": "network_admin"})
+    assert resp.status_code == 404, resp.text
+
+
+def test_demo_login_enabled_issues_httponly_cookies_without_password(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "ALLOW_DEMO_SEED", "true")
+    resp = client.post("/api/auth/demo-login", json={"role": "network_admin"})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["user"]["email"] == "network@zeroout.ai"
+    assert body["user"]["must_change_password"] is False
+    assert "access_token" not in body  # cookie flow: no tokens in JSON body
+    set_cookie = resp.headers.get("set-cookie", "")
+    assert "access_token=" in set_cookie and "HttpOnly" in set_cookie
+    assert "zeroout_session" not in set_cookie
+    # Session probe now reports the demo user as authenticated.
+    probe = client.get("/api/auth/session")
+    assert probe.status_code == 200
+    assert probe.json()["authenticated"] is True
+    assert probe.json()["demo_enabled"] is True
+
+
+def test_must_change_password_gate_end_to_end(client, auth):
+    # Create a gated user directly in the module DB and log in as them.
+    from app.database.session import get_db as _get_db
+
+    session_factory = client.app.dependency_overrides[_get_db]
+    db = next(session_factory())
+    try:
+        gated = User(
+            full_name="Gate Probe User",
+            email="gate.probe@zeroout.ai",
+            password_hash=hash_password(NEW_USER_PASSWORD),
+            role="Network Administrator",
+            facility_id=None,
+            is_active=True,
+            must_change_password=True,
+        )
+        db.add(gated)
+        db.commit()
+        db.refresh(gated)
+        gated_id = gated.id
+    finally:
+        db.close()
+
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "gate.probe@zeroout.ai", "password": NEW_USER_PASSWORD},
+        headers={"X-Token-Response": "bearer"},
+    )
+    assert login.status_code == 200, login.text
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    # /me and /session stay reachable; protected routes are 403-gated.
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+    blocked = client.get("/api/dashboard/summary", headers=headers)
+    assert blocked.status_code == 403, blocked.text
+    assert blocked.json()["detail"] == "Password change required"
+
+    # Wrong current password cannot clear the gate.
+    wrong = client.post(
+        "/api/auth/change-password",
+        headers=headers,
+        json={"current_password": "not-the-password", "new_password": CHANGED_PASSWORD},
+    )
+    assert wrong.status_code == 401
+
+    changed = client.post(
+        "/api/auth/change-password",
+        headers=headers,
+        json={"current_password": NEW_USER_PASSWORD, "new_password": CHANGED_PASSWORD},
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["must_change_password"] is False
+
+    # Gate lifted: protected routes work with the same token.
+    ok = client.get("/api/dashboard/summary", headers=headers)
+    assert ok.status_code == 200, ok.text
+    assert gated_id

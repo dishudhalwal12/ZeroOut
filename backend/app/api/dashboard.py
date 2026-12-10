@@ -1,5 +1,6 @@
 from datetime import date, timedelta
-from typing import Any, Dict, List, Optional
+import os
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func
@@ -15,9 +16,19 @@ from app.models import (
     Inventory,
     Medicine,
     Prediction,
+    PredictionJob,
     Recommendation,
     Transfer,
     User,
+)
+from app.schemas import (
+    AlertOut,
+    AuditLogOut,
+    ConsumptionTrendOut,
+    DashboardActivityOut,
+    DashboardSummaryOut,
+    FacilityComparisonOut,
+    RiskDistributionOut,
 )
 from app.services.intelligence_service import get_expiry_overview
 from app.services.prediction_worker import prediction_worker
@@ -26,15 +37,17 @@ from app.utils.queries import resolve_facility_scope
 router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
 
 
-@router.get("/summary")
+@router.get("/summary", response_model=DashboardSummaryOut)
 def dashboard_summary(
     facility_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> Dict[str, Any]:
+) -> DashboardSummaryOut:
     facility_id = resolve_facility_scope(current_user, facility_id)
 
-    if db.query(Prediction).count() == 0:
+    if db.query(Prediction).count() == 0 and os.getenv("VERCEL") != "1":
+        # Persistent runtimes warm via the background thread; serverless
+        # instances must never spawn it (frozen after invocation).
         prediction_worker.trigger()
 
     fac_q = db.query(Facility).filter(Facility.is_active.is_(True))
@@ -90,32 +103,34 @@ def dashboard_summary(
     transfer_counts = {status: cnt for status, cnt in transfer_q.group_by(Transfer.status).all()}
     completed_transfers_count = int(transfer_counts.get("completed", 0))
 
-    return {
-        "total_facilities": total_facilities,
-        "total_medicines": total_medicines,
-        "total_inventory_units": total_inventory_units,
-        "critical_stockout_risks": critical_stockout_count,
-        "approaching_expiry_batches": approaching_expiry_count,
-        "facilities_with_surplus": facilities_with_surplus,
-        "pending_redistribution_proposals": pending_redistribution_count,
-        "pending_procurement_recommendations": pending_procurement_count,
-        "transfers_completed": completed_transfers_count,
+    latest_job = db.query(PredictionJob).order_by(PredictionJob.id.desc()).first()
+    warmup_status = latest_job.status if latest_job is not None else prediction_worker.get_status()["status"]
+    return DashboardSummaryOut(
+        total_facilities=total_facilities,
+        total_medicines=total_medicines,
+        total_inventory_units=total_inventory_units,
+        critical_stockout_risks=critical_stockout_count,
+        approaching_expiry_batches=approaching_expiry_count,
+        facilities_with_surplus=facilities_with_surplus,
+        pending_redistribution_proposals=pending_redistribution_count,
+        pending_procurement_recommendations=pending_procurement_count,
+        transfers_completed=completed_transfers_count,
         # Shortages addressable right now = pending redistribution proposals only.
         # Completed transfers are reported separately (transfers_completed) and
         # are never conflated into this forward-looking metric.
-        "estimated_shortages_preventable": pending_redistribution_count,
-        "expiry_breakdown": expiry_info["counts"],
-        "predictions_warmup_status": prediction_worker.get_status()["status"],
-        "is_simulated_data": True,
-    }
+        estimated_shortages_preventable=pending_redistribution_count,
+        expiry_breakdown=expiry_info["counts"],
+        predictions_warmup_status=warmup_status,
+        is_simulated_data=True,
+    )
 
 
-@router.get("/risk-distribution")
+@router.get("/risk-distribution", response_model=List[RiskDistributionOut])
 def risk_distribution(
     facility_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[Dict[str, Any]]:
+) -> List[RiskDistributionOut]:
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     q = db.query(Prediction.risk_level, func.count(Prediction.id))
@@ -125,16 +140,16 @@ def risk_distribution(
     counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
     for risk, cnt in rows:
         counts[risk] = cnt
-    return [{"risk_level": k, "count": v} for k, v in counts.items()]
+    return [RiskDistributionOut(risk_level=k, count=v) for k, v in counts.items()]
 
 
-@router.get("/consumption-trends")
+@router.get("/consumption-trends", response_model=List[ConsumptionTrendOut])
 def consumption_trends(
     days: int = Query(default=30, ge=7, le=180),
     facility_id: Optional[int] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[Dict[str, Any]]:
+) -> List[ConsumptionTrendOut]:
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     start_date = date.today() - timedelta(days=days)
@@ -145,14 +160,14 @@ def consumption_trends(
     if facility_id is not None:
         q = q.filter(ConsumptionHistory.facility_id == facility_id)
     rows = q.group_by(ConsumptionHistory.consumption_date).order_by(ConsumptionHistory.consumption_date.asc()).all()
-    return [{"date": str(d), "quantity_consumed": int(qty or 0)} for d, qty in rows]
+    return [ConsumptionTrendOut(date=str(d), quantity_consumed=int(qty or 0)) for d, qty in rows]
 
 
-@router.get("/facility-comparison")
+@router.get("/facility-comparison", response_model=List[FacilityComparisonOut])
 def facility_comparison(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[Dict[str, Any]]:
+) -> List[FacilityComparisonOut]:
     facility_id = resolve_facility_scope(current_user, None)
     fac_q = (
         db.query(
@@ -173,21 +188,21 @@ def facility_comparison(
         .all()
     )
     return [
-        {
-            "facility_id": r.id,
-            "facility_code": r.facility_code,
-            "facility_name": r.facility_name,
-            "total_units": int(r.total_units or 0),
-        }
+        FacilityComparisonOut(
+            facility_id=r.id,
+            facility_code=r.facility_code,
+            facility_name=r.facility_name,
+            total_units=int(r.total_units or 0),
+        )
         for r in rows
     ]
 
 
-@router.get("/activity")
+@router.get("/activity", response_model=DashboardActivityOut)
 def recent_activity(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> Dict[str, Any]:
+) -> DashboardActivityOut:
     facility_id = resolve_facility_scope(current_user, None)
     alert_q = db.query(Alert)
     audit_q = db.query(AuditLog)
@@ -202,26 +217,7 @@ def recent_activity(
         audits = audit_q.order_by(AuditLog.timestamp.desc()).limit(8).all()
     else:
         audits = []
-    return {
-        "recent_alerts": [
-            {
-                "id": a.id,
-                "severity": a.severity,
-                "title": a.title,
-                "message": a.message,
-                "is_resolved": a.is_resolved,
-                "created_at": a.created_at,
-            }
-            for a in alerts
-        ],
-        "recent_audit_logs": [
-            {
-                "id": log.id,
-                "action": log.action,
-                "entity_type": log.entity_type,
-                "description": log.description,
-                "timestamp": log.timestamp,
-            }
-            for log in audits
-        ],
-    }
+    return DashboardActivityOut(
+        recent_alerts=[AlertOut.model_validate(a) for a in alerts],
+        recent_audit_logs=[AuditLogOut.model_validate(log) for log in audits],
+    )

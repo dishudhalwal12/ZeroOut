@@ -52,7 +52,7 @@ def test_moving_average_fallback_lag_weights():
     clear_forecast_cache()
     result = forecast_daily_demand([4, 4, 4], medicine_id=995, facility_id=995)
     assert result.model_name == "Moving Average (Baseline)"
-    assert result.model_feature_importances["rolling_7d_mean"] == 1.0
+    assert result.model_feature_importances["roll7_mean"] == 1.0
     assert result.demand_low <= result.predicted_daily_demand <= result.demand_high
 
 
@@ -125,7 +125,7 @@ def test_time_limited_small_instance_still_allocates():
 def test_expiry_cache_is_version_keyed(client):
     admin_login = client.post(
         "/api/auth/login",
-        json={"email": "sysadmin@zeroout.ai", "password": "ZeroOutAdmin!26"},
+        json={"email": "sysadmin@zeroout.ai", "password": "TestDemoPassword!26"},
     headers={"X-Token-Response": "bearer"})
     headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
     resp = client.get("/api/expiry/overview?facility_id=2", headers=headers)
@@ -155,7 +155,7 @@ def test_expiry_cache_race_result_is_not_stored_under_new_version(client, monkey
 
     headers_resp = client.post(
         "/api/auth/login",
-        json={"email": "sysadmin@zeroout.ai", "password": "ZeroOutAdmin!26"},
+        json={"email": "sysadmin@zeroout.ai", "password": "TestDemoPassword!26"},
         headers={"X-Token-Response": "bearer"},
     )
     headers = {"Authorization": f"Bearer {headers_resp.json()['access_token']}"}

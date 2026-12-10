@@ -12,11 +12,11 @@ from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
 from app.main import _is_production, app
-from app.services import assistant_service
+from app.services.assistant import engine as assistant_engine
 
-FACILITY_MANAGER = ("manager.a@zeroout.ai", "ZeroOutFacility!26")  # Facility A (id=1)
-NETWORK_ADMIN = ("network@zeroout.ai", "ZeroOutNetwork!26")
-SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "ZeroOutAdmin!26")
+FACILITY_MANAGER = ("manager.a@zeroout.ai", "TestDemoPassword!26")  # Facility A (id=1)
+NETWORK_ADMIN = ("network@zeroout.ai", "TestDemoPassword!26")
+SYSTEM_ADMIN = ("sysadmin@zeroout.ai", "TestDemoPassword!26")
 TODAY = date.today()
 
 
@@ -167,9 +167,10 @@ def test_consumption_rejects_zero_quantity_and_missing_inventory(client: TestCli
     assert response.status_code == 404, response.text
 
 
-def test_prediction_status_count_is_facility_scoped(client: TestClient):
+def test_prediction_status_count_is_facility_scoped(client: TestClient, monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
     admin = login(client, SYSTEM_ADMIN)
-    run = client.post("/api/predictions/run?sync=true", headers=admin, json={})
+    run = client.post("/api/predictions/run", headers=admin, json={})
     assert run.status_code == 200, run.text
     manager = login(client, FACILITY_MANAGER)
     scoped = client.get("/api/predictions/status", headers=manager)
@@ -190,9 +191,10 @@ def test_production_disables_interactive_docs():
     assert app.openapi_url == "/openapi.json"
 
 
-def test_expiry_rows_carry_prediction_demand_source(client: TestClient):
+def test_expiry_rows_carry_prediction_demand_source(client: TestClient, monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
     admin = login(client, SYSTEM_ADMIN)
-    assert client.post("/api/predictions/run?sync=true", headers=admin, json={}).status_code == 200
+    assert client.post("/api/predictions/run", headers=admin, json={}).status_code == 200
     rows = client.get("/api/expiry/at-risk", headers=admin).json()
     assert rows
     assert all(row["demand_source"] == "prediction" for row in rows)
@@ -307,7 +309,7 @@ def _fake_gemini_client_class(text):
 def test_gemini_ungrounded_number_falls_back_to_deterministic(client: TestClient, monkeypatch):
     monkeypatch.setattr(get_settings(), "GEMINI_API_KEY", "test-key-123")
     monkeypatch.setattr(
-        assistant_service.httpx, "Client", _fake_gemini_client_class("Transfer 9999 units tomorrow")
+        assistant_engine.httpx, "Client", _fake_gemini_client_class("Transfer 9999 units tomorrow")
     )
     headers = login(client, NETWORK_ADMIN)
     response = client.post(
@@ -323,7 +325,7 @@ def test_gemini_ungrounded_number_falls_back_to_deterministic(client: TestClient
 
 def test_gemini_empty_answer_falls_back_to_deterministic(client: TestClient, monkeypatch):
     monkeypatch.setattr(get_settings(), "GEMINI_API_KEY", "test-key-123")
-    monkeypatch.setattr(assistant_service.httpx, "Client", _fake_gemini_client_class("  "))
+    monkeypatch.setattr(assistant_engine.httpx, "Client", _fake_gemini_client_class("  "))
     headers = login(client, NETWORK_ADMIN)
     response = client.post(
         "/api/assistant/chat",
@@ -408,9 +410,10 @@ def test_po_receive_applies_exactly_once(client: TestClient):
     assert _inventory(client, admin, 1, 1)["total_quantity"] == before + 7
 
 
-def test_bounded_pagination_on_collection_endpoints(client: TestClient):
+def test_bounded_pagination_on_collection_endpoints(client: TestClient, monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
     admin = login(client, SYSTEM_ADMIN)
-    assert client.post("/api/predictions/run?sync=true", headers=admin, json={}).status_code == 200
+    assert client.post("/api/predictions/run", headers=admin, json={}).status_code == 200
     collections = [
         "/api/suppliers",
         "/api/purchase-orders",

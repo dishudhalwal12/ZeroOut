@@ -17,7 +17,9 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  demoLogin: (role: string) => Promise<void>;
   logout: () => Promise<void>;
+  setSessionUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -35,13 +37,6 @@ function readCachedUser(): User | null {
   }
 }
 
-function hasSessionHint(): boolean {
-  return (
-    typeof document !== 'undefined' &&
-    /(?:^|;\s*)zeroout_session=1(?:;|$)/.test(document.cookie)
-  );
-}
-
 function isUserShape(value: unknown): value is User {
   return (
     typeof value === 'object' &&
@@ -54,52 +49,43 @@ function isUserShape(value: unknown): value is User {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const queryClientRef = useRef(createAppQueryClient());
   // Only the non-sensitive profile is cached for instant paint; the
-  // httpOnly session cookie is the sole credential and is re-verified
-  // against /api/auth/me on mount (refreshing transparently if expired).
+  // httpOnly session cookie is the sole credential (no JS-readable auth
+  // cookies exist). When no profile is cached, GET /api/auth/session
+  // (always HTTP 200) restores the session without noisy 401s on /login.
   const [user, setUser] = useState<User | null>(() => readCachedUser());
-  const [loading, setLoading] = useState<boolean>(
-    () => !readCachedUser() && hasSessionHint(),
-  );
+  const [loading, setLoading] = useState<boolean>(() => !readCachedUser());
+
+  const setSessionUser = (userData: User): void => {
+    setUser(userData);
+    try {
+      localStorage.setItem(USER_CACHE_KEY, JSON.stringify(userData));
+    } catch {
+      // Storage may be unavailable (private mode); session cookie still works.
+    }
+  };
 
   useEffect(() => {
-    // A cached profile already paints the shell; the httpOnly cookie is
-    // verified by the server on every API call (and transparently refreshed
-    // by the api interceptor), so /me is only needed to restore a session
-    // when no profile was cached but the session hint cookie says a
-    // session may exist (e.g. local profile cleared, cookies remain).
-    if (readCachedUser() || !hasSessionHint()) {
+    // A cached profile already paints the shell and is verified by the
+    // server on every API call; the session probe is only needed to
+    // restore a session when no profile was cached (cookies remain).
+    if (readCachedUser()) {
       setLoading(false);
       return undefined;
     }
     setLoading(true);
     let cancelled = false;
     api
-      .get('/api/auth/me')
+      .get('/api/auth/session')
       .then((res) => {
         if (cancelled) return;
-        if (isUserShape(res.data)) {
-          setUser(res.data);
-          try {
-            localStorage.setItem(USER_CACHE_KEY, JSON.stringify(res.data));
-          } catch {
-            // Storage may be unavailable (private mode); session cookie still works.
-          }
+        const payload = res.data as { authenticated?: boolean; user?: User } | undefined;
+        if (payload?.authenticated && isUserShape(payload.user)) {
+          setSessionUser(payload.user);
         }
       })
-      .catch((err: unknown) => {
+      .catch(() => {
         if (cancelled) return;
-        const status =
-          typeof err === 'object' && err !== null && 'response' in err
-            ? (err as { response?: { status?: number } }).response?.status
-            : undefined;
-        if (status === 401) {
-          setUser(null);
-          try {
-            localStorage.removeItem(USER_CACHE_KEY);
-          } catch {
-            // Ignore storage failures.
-          }
-        }
+        setUser(null);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -113,12 +99,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const res = await api.post('/api/auth/login', { email, password });
     const userData = res.data?.user as User | undefined;
     if (isUserShape(userData)) {
-      setUser(userData);
-      try {
-        localStorage.setItem(USER_CACHE_KEY, JSON.stringify(userData));
-      } catch {
-        // Ignore storage failures; the httpOnly cookie carries the session.
-      }
+      setSessionUser(userData);
+    }
+  };
+
+  const demoLogin = async (role: string) => {
+    const res = await api.post('/api/auth/demo-login', { role });
+    const userData = res.data?.user as User | undefined;
+    if (isUserShape(userData)) {
+      setSessionUser(userData);
     }
   };
 
@@ -140,7 +129,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <QueryClientProvider client={queryClientRef.current}>
-      <AuthContext.Provider value={{ user, loading, login, logout }}>
+      <AuthContext.Provider value={{ user, loading, login, demoLogin, logout, setSessionUser }}>
         {children}
       </AuthContext.Provider>
     </QueryClientProvider>

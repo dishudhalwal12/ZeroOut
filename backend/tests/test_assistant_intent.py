@@ -3,12 +3,9 @@
 import pytest
 
 from app.schemas.assistant import AssistantContext
-from app.services.assistant_service import (
-    Intent,
-    _gemini_answer_is_grounded,
-    classify_intent,
-    extract_entities,
-)
+from app.services.assistant.engine import _gemini_answer_is_grounded
+from app.services.assistant.entities import extract_entities
+from app.services.assistant.intent import Intent, classify_intent
 
 PARAPHRASES = [
     # stockout_risk
@@ -119,3 +116,24 @@ def test_grounding_rejects_fabricated_medicine_name():
     ctx = _ctx()
     assert _gemini_answer_is_grounded("Medicine X has 5 units.", ctx, "status?") is True
     assert _gemini_answer_is_grounded("Medicine Q has 5 units.", ctx, "status?") is False
+
+
+FUZZY_CASES = [
+    ("which meds are facing a stokout soon?", Intent.STOCKOUT_RISK),
+    ("any expriry tipe risks in the network?", Intent.EXPIRY),
+    ("how to redistibute surplus stock?", Intent.REDISTRIBUTION),
+    ("we are runing low on medicines", Intent.STOCKOUT_RISK),
+    ("medicinces are outofstock at clinics", Intent.STOCKOUT_RISK),
+    ("what will wastage from expiring batches look like?", Intent.EXPIRY),
+    ("can we shift surplus to the short facilities?", Intent.REDISTRIBUTION),
+    ("how do we restock insulin urgently?", Intent.PROCUREMENT),
+    ("hypothetical: what if demand doubles?", Intent.SURGE_SIMULATION),
+    ("procuremnt plan for next month", Intent.PROCUREMENT),
+    ("supplies are depleting fast", Intent.STOCKOUT_RISK),
+    ("balance stock across facilities", Intent.REDISTRIBUTION),
+]
+
+
+@pytest.mark.parametrize("question,expected", FUZZY_CASES)
+def test_intent_classifier_fuzzy_typos_and_paraphrases(question, expected):
+    assert classify_intent(question) is expected

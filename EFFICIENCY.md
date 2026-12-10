@@ -60,7 +60,7 @@ repeat with unchanged history (SHA-256 cache hit)          →   ~0 ms (no retra
 Forecasts are cached by a SHA-256 hash of `(facility_id, medicine_id, consumption_series)`
 (`ml/forecasting.py::forecast_cache_key`), so unchanged histories never redundantly
 retrain RF+GB. `POST /api/predictions/run` dispatches asynchronously (202 + `job_id`,
-polled via `GET /api/predictions/status`); `?sync=true` keeps the legacy synchronous path.
+polled via `GET /api/predictions/status` against the DB-persisted `prediction_jobs` row (200 inline-completed on Vercel, 202 queued locally). Serverless latency, measured: app import 1.2 s → 0.34 s after lazy-loading numpy/scikit-learn/OR-Tools (local fresh processes); in-process smoke (`scripts/smoke_bench.py`) `/health` 2.1 ms warm and cold-cache full-network refresh 6767.8 ms for 356 pairs; warm production API calls measured 0.24–0.41 s during deployment verification. No keep-warm ping is used — job status is DB-persisted, so a cold instance simply wakes on the next request (first-hit cost is the import + DB wake, not lost work).
 
 Forecasting runs in a bounded background worker at startup
 (`services/prediction_worker.py`) so the first HTTP request is never blocked by model
