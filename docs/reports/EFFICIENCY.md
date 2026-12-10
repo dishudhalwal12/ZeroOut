@@ -132,7 +132,7 @@ render charts (Dashboard, Reports, Facilities).
 
 | Resource | Value |
 |---|---|
-| Repository (incl. `.git`) | **< 5 MB** (3.72 MB measured pre-commit for this change set: 1,871,767 tracked-file bytes + `.git`; CI hygiene job enforces < 10 MB on a fresh clone) |
+| Repository (incl. `.git`) | **< 5 MB** (4.18 MB measured pre-commit for this change set: 1,957,060 tracked-file bytes + `.git`; CI hygiene job enforces < 10 MB on a fresh clone) |
 | Frontend JS shipped (gzip, all 20 chunks) | 301,942 bytes (measured `gzip -c dist/assets/*.js | wc -c` on the final build) |
 | Backend runtime deps | FastAPI, SQLAlchemy, OR-Tools, scikit-learn, NumPy |
 | Background threads | exactly one bounded warmup worker, joined on shutdown (`prediction_worker.shutdown(timeout=2.0)`) |

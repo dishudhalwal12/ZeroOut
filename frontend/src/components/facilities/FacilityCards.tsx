@@ -52,7 +52,7 @@ export const FacilityCards: React.FC<FacilityCardsProps> = ({ facilities, canDel
           {canDelete && (
             <button
               onClick={() => onDeleteRequest(f)}
-              className="rounded text-red-600 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded text-red-600 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
               title="Delete facility"
               aria-label={`Delete facility ${f.facility_name}`}
             >

@@ -24,7 +24,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ sidebarOpen, onOpenS
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-500 bg-white/90 text-slate-900 shadow-sm hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+        className="inline-flex min-h-[32px] items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-500 bg-white/90 text-slate-900 shadow-sm hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
         aria-label="Go back"
       >
         <ArrowLeft className="w-3.5 h-3.5" />

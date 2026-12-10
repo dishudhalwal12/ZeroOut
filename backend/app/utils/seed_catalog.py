@@ -232,19 +232,15 @@ def add_inventory_with_batches(
 
 
 
-def seed_orders_alerts(
+def _seed_confirmed_purchase_orders(
     db: Session,
     facilities: list[Facility],
     medicines: list[Medicine],
-    inventories_map: dict[tuple[int, int], Inventory],
     suppliers: list[Supplier],
     users: list[User],
     today: date,
-    med_x: Medicine,
-    med_y: Medicine,
 ) -> None:
-    # 7. Confirmed Incoming Purchase Orders (so procurement & stockout calculations account for them)
-    """Seed purchase orders, transfers, recommendations, alerts, and audit rows for the demo network."""
+    """Two confirmed inbound POs so procurement/stockout math accounts for them."""
     po1 = PurchaseOrder(
         facility_id=facilities[3].id,
         supplier_id=suppliers[0].id,
@@ -267,7 +263,15 @@ def seed_orders_alerts(
     )
     db.add_all([po1, po2])
 
-    # 8. Sample Transfer (pending approval)
+
+def _seed_sample_transfer(
+    db: Session,
+    facilities: list[Facility],
+    inventories_map: dict[tuple[int, int], Inventory],
+    users: list[User],
+    med_x: Medicine,
+) -> None:
+    """One pending sample transfer (Medicine X, Facility B -> A) for approval demos."""
     med_x_b_batch = (
         db.query(MedicineBatch)
         .filter(MedicineBatch.inventory_id == inventories_map[(facilities[1].id, med_x.id)].id)
@@ -275,19 +279,28 @@ def seed_orders_alerts(
         .first()
     )
     if med_x_b_batch:
-        sample_transfer = Transfer(
-            source_facility_id=facilities[1].id,
-            destination_facility_id=facilities[0].id,
-            medicine_id=med_x.id,
-            batch_id=med_x_b_batch.id,
-            quantity=25,
-            transportation_time_days=0.5,
-            status="proposed",
-            proposed_by=users[1].id,
+        db.add(
+            Transfer(
+                source_facility_id=facilities[1].id,
+                destination_facility_id=facilities[0].id,
+                medicine_id=med_x.id,
+                batch_id=med_x_b_batch.id,
+                quantity=25,
+                transportation_time_days=0.5,
+                status="proposed",
+                proposed_by=users[1].id,
+            )
         )
-        db.add(sample_transfer)
 
-    # 9. Initial Alerts & Audit Log
+
+def _seed_initial_alerts_and_audit(
+    db: Session,
+    facilities: list[Facility],
+    users: list[User],
+    med_x: Medicine,
+    med_y: Medicine,
+) -> None:
+    """Initial critical alerts for the demo scenarios plus the seed audit row."""
     db.add(
         Alert(
             facility_id=facilities[0].id,
@@ -323,6 +336,23 @@ def seed_orders_alerts(
             description="Initialized ZeroOut simulated healthcare supply-chain dataset (seed=42).",
         )
     )
+
+
+def seed_orders_alerts(
+    db: Session,
+    facilities: list[Facility],
+    medicines: list[Medicine],
+    inventories_map: dict[tuple[int, int], Inventory],
+    suppliers: list[Supplier],
+    users: list[User],
+    today: date,
+    med_x: Medicine,
+    med_y: Medicine,
+) -> None:
+    """Seed purchase orders, transfers, recommendations, alerts, and audit rows for the demo network."""
+    _seed_confirmed_purchase_orders(db, facilities, medicines, suppliers, users, today)
+    _seed_sample_transfer(db, facilities, inventories_map, users, med_x)
+    _seed_initial_alerts_and_audit(db, facilities, users, med_x, med_y)
 
 
 def populate_remaining_inventory(

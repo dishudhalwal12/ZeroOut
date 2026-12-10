@@ -81,14 +81,15 @@ including errors:
 | `X-Frame-Options` | `DENY` | Blocks clickjacking |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | Limits referrer leakage |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` | Disables unused powerful APIs |
-| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` | Blocks injected script/object execution |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` | Blocks injected script/object execution and `<style>`-element injection |
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | **Production only** |
 | `Cache-Control` (SPA shell) | `no-cache, no-store, must-revalidate` on HTML (`/` and `/index.html` in `vercel.json`; set in `main.py::add_cache_headers`); `public, max-age=31536000, immutable` on hashed `/assets/*` | Prevents stale `index.html` referencing vanished chunks after deploy |
 
 CSP is intentionally omitted for `/docs`, `/redoc`, and `/openapi.json` so Swagger UI
 can load its own assets. Verified against the production build: Vite emits only external
-module/CSS assets (no inline script), Recharts SVG styling requires `style-src 'unsafe-inline'`
-for its inline `style=` attributes while `script-src 'self'` remains strictly enforced
+module/CSS assets (no inline script), Recharts SVG styling uses inline `style=` attributes
+which `style-src-attr 'unsafe-inline'` permits while `style-src 'self'` blocks injected
+`<style>` elements; `script-src 'self'` remains strictly enforced
 (no inline script is ever emitted); inline SVG is not governed by `img-src`, no webfont is
 loaded, and the API client uses a same-origin relative `baseURL`, so `connect-src 'self'`
 never blocks application traffic. CORS is an explicit allow-list (`CORS_ORIGINS`), never `*`

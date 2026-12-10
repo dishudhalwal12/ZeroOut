@@ -9,7 +9,7 @@ repository, at the commit being evaluated.
 
 | Suite | Command | Result | Coverage |
 |---|---|---|---|
-| Backend (pytest) | `cd backend && PYTHONDONTWRITEBYTECODE=1 pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml` | **328 passed, 0 failed, 2 skipped** (46.85 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **98.27 %** statements (`coverage.xml`: 4,948 lines covered / 5,035 valid, line-rate 0.9827, 87 missed) / **90.97 %** branches (`coverage.xml`: 1,028 branches covered / 1,130 valid, branch-rate 0.9097); combined 97 % |
+| Backend (pytest) | `cd backend && PYTHONDONTWRITEBYTECODE=1 pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml` | **328 passed, 0 failed, 2 skipped** (46.85 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **98.29 %** statements (`coverage.xml`: 4,954 lines covered / 5,040 valid, line-rate 0.9829, 86 missed) / **91.15 %** branches (`coverage.xml`: 1,030 branches covered / 1,130 valid, branch-rate 0.9115); combined 97 % |
 | Frontend (vitest) | `cd frontend && npm run test:coverage` | **129 passed, 0 failed** (16 files, zero stderr) | **98.72 %** statements / **90.67 %** branches / **81.62 %** funcs |
 | Backend lint | `cd backend && ruff check app tests` | **All checks passed** (0 errors) | — |
 | Backend type check | `cd backend && mypy app` | **Success: no issues found in 89 source files** (strict: `disallow_untyped_defs`, `check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `warn_unused_ignores`; config in `backend/pyproject.toml`) | — |
@@ -49,7 +49,7 @@ repository, at the commit being evaluated.
 | `tests/test_auth_session_demo_gate.py` | 8 | Session probe (`GET /api/auth/session` always 200, `demo_enabled` + `demo_roles` flags, no `zeroout_session` cookie), server-gated `POST /api/auth/demo-login` (404 when demo login off; httpOnly cookies, no password in flight when on; in production `system_admin`/`network_admin` always 403 and only scoped roles may demo-login when `ALLOW_PUBLIC_DEMO_LOGIN=true`), and the `must_change_password` gate end-to-end (403 `Password change required` on `/api/dashboard/summary` until `POST /api/auth/change-password`, then 200) |
 | `tests/test_procurement_scoring.py` | 9 | Multi-criteria supplier scoring (default weights pick the balanced supplier; lead-only/price-only/reliability-only weight flips; MOQ fit; zero-weight rejection; transparent rationale) and OR-Tools sensitivity (prohibitive transport weight ships near-donor only; prohibitive unmet-demand weight fulfills from both donors) |
 
-### Coverage by module (backend, combined 97 % — authoritative `coverage.xml` root: 4,948/5,035 lines = 98.27 %, 1,028/1,130 branches = 90.97 %)
+### Coverage by module (backend, combined 97 % — authoritative `coverage.xml` root: 4,954/5,040 lines = 98.29 %, 1,030/1,130 branches = 91.15 %)
 
 Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `frontend/dist` present, as in a fresh clone), per-module combined `Cover`:
 
@@ -71,7 +71,7 @@ Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `fron
 | `app/core/config.py` | 95 % | `app/core/permissions.py` | 90 % |
 | `app/core/security.py` | 96 % | `app/database/__init__.py` | 100 % |
 | `app/database/base.py` | 100 % | `app/database/reconcile.py` | 97 % |
-| `app/database/session.py` | 91 % | `app/main.py` | 95 % |
+| `app/database/session.py` | 91 % | `app/main.py` | 97 % |
 | `app/ml/__init__.py` | 100 % | `app/ml/features.py` | 98 % |
 | `app/ml/forecasting.py` | 98 % | `app/models/__init__.py` | 100 % |
 | `app/models/models.py` | 100 % | `app/models/security_models.py` | 100 % |
