@@ -5,15 +5,30 @@
 @layer base {
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #ffffff;
+    background-color: #f7f7f5;
+    background-image: radial-gradient(#d4d4d8 1px, transparent 1px);
+    background-size: 24px 24px;
     color: #0f172a;
   }
 
+  /* Numeric table cells align on tabular figures; rows gain quiet hover feedback. */
+  td {
+    font-variant-numeric: tabular-nums;
+  }
+
+  tbody tr {
+    transition: background-color 120ms ease-in-out;
+  }
+
+  tbody tr:hover {
+    background-color: rgba(248, 248, 250, 0.8);
+  }
+
   /* Consistent visible keyboard focus for every interactive element that
-     does not already set its own ring utilities. brand-700 (#047857) has
-     5.48:1 contrast on white (>= 4.5:1), unlike brand-600 (3.77:1). */
+     does not already set its own ring utilities. brand-700 (#27272a) has
+     14.89:1 contrast on white (>= 4.5:1), unlike brand-600 (4.24:1). */
   :focus-visible {
-    outline: 2px solid #047857;
+    outline: 2px solid #27272a;
     outline-offset: 2px;
   }
 

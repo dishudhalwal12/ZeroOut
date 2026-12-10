@@ -242,16 +242,17 @@ export const FacilitiesPage: React.FC = () => {
               >
                 <ResponsiveContainer width="100%" height="100%">
               <ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e4e4e7" />
                 <XAxis type="number" dataKey="longitude" name="Longitude" domain={['auto', 'auto']} tick={{ fontSize: 11 }} />
                 <YAxis type="number" dataKey="latitude" name="Latitude" domain={['auto', 'auto']} tick={{ fontSize: 11 }} />
                 <ZAxis type="number" dataKey="minimum_storage_capacity" range={[80, 320]} name="Storage Capacity" />
                 <Tooltip
+                  contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }}
                   cursor={{ strokeDasharray: '3 3' }}
                   formatter={(value: number | string, name: string) => [value, name]}
                   labelFormatter={(_, payload) => payload?.[0]?.payload?.facility_name || ''}
                 />
-                <Scatter name="Facilities" data={filtered} fill="#065f46" />
+                <Scatter name="Facilities" data={filtered} fill="#18181b" />
               </ScatterChart>
             </ResponsiveContainer>
               </AccessibleChart>
@@ -268,7 +269,7 @@ export const FacilitiesPage: React.FC = () => {
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-brand-700 shrink-0" />
-                    <code className="text-xs font-bold text-brand-800 bg-brand-50 px-2 py-0.5 rounded">
+                    <code className="text-xs font-bold text-brand-800 bg-brand-50 px-2 py-0.5 rounded tabular-nums">
                       {f.facility_code}
                     </code>
                   </div>

@@ -4,15 +4,15 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Primary brand — clinical forest/emerald green (AA-safe on white)
+        // Primary brand — Minimal Obsidian / Carbon Ink (AA-safe on white)
         brand: {
-          50: "#ecfdf5",
-          100: "#d1fae5",
-          200: "#a7f3d0",
-          600: "#059669",
-          700: "#047857",
-          800: "#065f46",
-          900: "#064e3b",
+          50: "#f4f4f5",
+          100: "#e4e4e7",
+          200: "#d4d4d8",
+          600: "#7a7a85",
+          700: "#27272a",
+          800: "#18181b",
+          900: "#09090b",
         },
         // Secondary accent — refined teal
         accent: {

@@ -30,7 +30,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       return (
         <div
           role="alert"
-          className="flex min-h-screen flex-col items-center justify-center gap-4 bg-white p-6 text-center"
+          className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#f7f7f5] p-6 text-center"
         >
           <AlertCircle className="h-10 w-10 text-red-600" aria-hidden="true" />
           <h1 className="text-lg font-semibold text-slate-900">Something went wrong loading this page</h1>
@@ -41,7 +41,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+            className="rounded-xl bg-brand-800 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
           >
             Reload page
           </button>

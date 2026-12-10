@@ -71,9 +71,9 @@ interface RecentAuditLog {
 
 const RISK_COLORS: Record<string, string> = {
   Critical: '#dc2626',
-  High: '#0d9488',
+  High: '#0f766e',
   Medium: '#b45309',
-  Low: '#059669',
+  Low: '#18181b',
 };
 
 export const DashboardPage: React.FC = () => {
@@ -140,12 +140,12 @@ export const DashboardPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200/90 bg-white/75 p-2 shadow-sm backdrop-blur-md">
           <select
             aria-label="Filter by facility"
             value={selectedFacility}
             onChange={(e) => setSelectedFacility(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-700 outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-500 rounded-xl focus:ring-2 focus:ring-brand-700 outline-none"
           >
             <option value="">All Network Facilities</option>
             {facilities.map((f) => (
@@ -159,7 +159,7 @@ export const DashboardPage: React.FC = () => {
             aria-label="Consumption trend window"
             value={daysFilter}
             onChange={(e) => setDaysFilter(Number(e.target.value))}
-            className="px-3 py-2 text-sm bg-white border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-700 outline-none"
+            className="px-3 py-2 text-sm bg-white border border-slate-500 rounded-xl focus:ring-2 focus:ring-brand-700 outline-none"
           >
             <option value={14}>Last 14 Days</option>
             <option value={30}>Last 30 Days</option>
@@ -234,7 +234,7 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           {/* Quick Actions Bar */}
-          <Card className="p-4 flex flex-wrap items-center justify-between gap-3 bg-brand-50/60 border-brand-100">
+          <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="text-sm font-medium text-brand-900">
               Recommended Intelligence Workflows:
             </div>
@@ -259,8 +259,8 @@ export const DashboardPage: React.FC = () => {
           </Card>
 
           {/* Charts Row 1 */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <Card className="p-5 lg:col-span-2">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <Card className="p-5 lg:col-span-8">
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
                 Network Consumption Trend ({daysFilter} Days)
               </h2>
@@ -271,15 +271,21 @@ export const DashboardPage: React.FC = () => {
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={trends}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <defs>
+                      <linearGradient id="consumptionFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#18181b" stopOpacity={0.14} />
+                        <stop offset="100%" stopColor="#18181b" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e4e4e7" />
                     <XAxis dataKey="date" tick={{ fontSize: 11 }} minTickGap={24} />
                     <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip />
+                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
                     <Area
                       type="monotone"
                       dataKey="quantity_consumed"
-                      stroke="#065f46"
-                      fill="#a7f3d0"
+                      stroke="#18181b"
+                      fill="url(#consumptionFill)"
                       name="Units Consumed"
                     />
                   </AreaChart>
@@ -287,7 +293,7 @@ export const DashboardPage: React.FC = () => {
               </AccessibleChart>
             </Card>
 
-            <Card className="p-5">
+            <Card className="p-5 lg:col-span-4">
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
                 Stockout Risk Distribution
               </h2>
@@ -315,7 +321,7 @@ export const DashboardPage: React.FC = () => {
                         />
                       ))}
                     </Pie>
-                    <Tooltip />
+                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
                   </PieChart>
                 </ResponsiveContainer>
               </AccessibleChart>
@@ -326,7 +332,7 @@ export const DashboardPage: React.FC = () => {
                       className="w-2.5 h-2.5 rounded-full"
                       style={{ backgroundColor: RISK_COLORS[r.risk_level] || '#64748b' }}
                     />
-                    <span className="text-slate-600">
+                    <span className="text-slate-600 tabular-nums">
                       {r.risk_level}: <strong>{r.count}</strong>
                     </span>
                   </div>
@@ -336,8 +342,8 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           {/* Charts Row 2 */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <Card className="p-5 lg:col-span-2">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <Card className="p-5 lg:col-span-7">
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
                 Facility-Wise Inventory Comparison (Units)
               </h2>
@@ -348,17 +354,17 @@ export const DashboardPage: React.FC = () => {
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={facComp}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e4e4e7" />
                     <XAxis dataKey="facility_code" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Bar dataKey="total_units" fill="#047857" radius={[4, 4, 0, 0]} name="Total Units" />
+                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
+                    <Bar dataKey="total_units" fill="#18181b" radius={[6, 6, 0, 0]} name="Total Units" />
                   </BarChart>
                 </ResponsiveContainer>
               </AccessibleChart>
             </Card>
 
-            <Card className="p-5">
+            <Card className="p-5 lg:col-span-5">
               <h2 className="text-sm font-semibold text-slate-800 mb-4">
                 Batch Expiry Monitoring
               </h2>
@@ -369,11 +375,11 @@ export const DashboardPage: React.FC = () => {
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={expiryChartData} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" />
                     <XAxis type="number" tick={{ fontSize: 11 }} />
                     <YAxis dataKey="name" type="category" width={110} tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Bar dataKey="value" fill="#0d9488" radius={[0, 4, 4, 0]} name="Batches" />
+                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
+                    <Bar dataKey="value" fill="#0f766e" radius={[0, 6, 6, 0]} name="Batches" />
                   </BarChart>
                 </ResponsiveContainer>
               </AccessibleChart>
@@ -393,7 +399,7 @@ export const DashboardPage: React.FC = () => {
                 {activity.recent_alerts.slice(0, 5).map((a) => (
                   <div
                     key={a.id}
-                    className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 flex items-start justify-between gap-3"
+                    className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-start justify-between gap-3"
                   >
                     <div>
                       <p className="text-xs font-semibold text-slate-800">{a.title}</p>

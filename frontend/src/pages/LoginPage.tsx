@@ -3,10 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FlaskConical, Lock, Mail } from 'lucide-react';
+import { Activity, ArrowLeftRight, CalendarClock, Lock, Mail } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { getErrorMessage } from '../services/api';
-import { Button, Card, ErrorBanner } from '../components/UI';
+import { Button, Card, ErrorBanner, ZeroOutMark } from '../components/UI';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -52,19 +52,81 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-brand-900 via-brand-800 to-slate-900 flex items-center justify-center p-4">
+    <div className="min-h-screen grid lg:grid-cols-12 bg-[#f7f7f5]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-brand-800 focus:text-white focus:rounded-lg focus:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
       >
         Skip to main content
       </a>
-      <main id="main-content" className="flex w-full max-w-md justify-center">
-        <Card className="w-full p-8 shadow-xl">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-xl bg-brand-800 text-white flex items-center justify-center">
-            <FlaskConical className="w-6 h-6" />
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-brand-900 p-12 text-white lg:col-span-7 lg:flex">
+        <div aria-hidden="true" className="absolute inset-0">
+          <div
+            className="absolute inset-0"
+            style={{
+              backgroundImage:
+                'linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px)',
+              backgroundSize: '48px 48px',
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(640px circle at 18% 18%, rgba(20,184,166,0.16), transparent 60%), radial-gradient(520px circle at 85% 90%, rgba(255,255,255,0.08), transparent 55%)',
+            }}
+          />
+        </div>
+        <div className="relative z-10 flex items-center gap-3">
+          <ZeroOutMark className="h-10 w-10 text-white" />
+          <div>
+            <p className="text-base font-bold leading-tight tracking-[0.22em]">ZEROOUT</p>
+            <p className="text-[11px] uppercase tracking-[0.18em] text-slate-300">Supply Intelligence</p>
           </div>
+        </div>
+        <div className="relative z-10 max-w-xl space-y-8 py-12">
+          <div className="space-y-4">
+            <p className="text-4xl font-bold leading-tight tracking-tight">
+              Prevent Essential Medicine Stockouts Before They Happen.
+            </p>
+            <p className="max-w-lg text-base leading-relaxed text-slate-300">
+              Predictive demand forecasting, FEFO expiry intelligence, and constrained
+              redistribution — one calm operating picture for the whole facility network.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
+              <Activity aria-hidden="true" className="h-5 w-5 text-accent-300" />
+              <p className="mt-3 text-sm font-semibold text-white">Predictive ML Forecasting</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                Stockout risk projected for every facility-medicine pair.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
+              <CalendarClock aria-hidden="true" className="h-5 w-5 text-accent-300" />
+              <p className="mt-3 text-sm font-semibold text-white">FEFO Expiry Intelligence</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                First-expiry-first-out flags batches at risk before they expire.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
+              <ArrowLeftRight aria-hidden="true" className="h-5 w-5 text-accent-300" />
+              <p className="mt-3 text-sm font-semibold text-white">OR-Tools Redistribution</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                Constrained transfers that protect donor safety stock.
+              </p>
+            </div>
+          </div>
+        </div>
+        <p className="relative z-10 text-xs tabular-nums text-slate-300">
+          Deterministic Seed Network • 12 Facilities • 32 Essential Medicines
+        </p>
+      </div>
+      <div className="flex min-h-screen items-center justify-center p-6 sm:p-10 lg:col-span-5 lg:min-h-0">
+      <main id="main-content" className="flex w-full max-w-md justify-center">
+        <Card className="w-full max-w-md p-8 shadow-xl">
+        <div className="flex items-center gap-3 mb-6">
+          <ZeroOutMark className="h-10 w-10 text-brand-900" />
           <div>
             <h1 className="text-xl font-bold text-slate-900">ZeroOut</h1>
             <p className="text-xs text-slate-600">
@@ -91,7 +153,7 @@ export const LoginPage: React.FC = () => {
                 type="email"
                 autoComplete="username"
                 {...register('email')}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-700 focus:border-brand-700 outline-none"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-xl bg-white/80 focus:ring-2 focus:ring-brand-700 focus:border-brand-700 outline-none"
                 placeholder="network@zeroout.ai"
               />
             </div>
@@ -111,7 +173,7 @@ export const LoginPage: React.FC = () => {
                 type="password"
                 autoComplete="current-password"
                 {...register('password')}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-700 focus:border-brand-700 outline-none"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-xl bg-white/80 focus:ring-2 focus:ring-brand-700 focus:border-brand-700 outline-none"
                 placeholder="••••••••"
               />
             </div>
@@ -138,7 +200,7 @@ export const LoginPage: React.FC = () => {
                 key={acc.email}
                 type="button"
                 onClick={() => fillDemo(acc.email, acc.pwd)}
-                className="text-left px-2.5 py-2 rounded-lg border border-slate-200 hover:border-brand-600 hover:bg-brand-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+                className="text-left px-2.5 py-2 rounded-xl border border-slate-200 bg-white/70 hover:border-brand-700 hover:bg-brand-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
               >
                 <span className="block text-xs font-semibold text-slate-800">{acc.label}</span>
                 <span className="block text-[10px] text-slate-600 truncate">{acc.email}</span>
@@ -148,6 +210,7 @@ export const LoginPage: React.FC = () => {
         </div>
         </Card>
       </main>
+      </div>
     </div>
   );
 };

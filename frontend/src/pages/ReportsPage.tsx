@@ -122,11 +122,11 @@ export const ReportsPage: React.FC = () => {
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={riskChart}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e4e4e7" />
                     <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                     <YAxis tick={{ fontSize: 12 }} />
-                    <Tooltip />
-                    <Bar dataKey="count" fill="#065f46" radius={[4, 4, 0, 0]} />
+                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
+                    <Bar dataKey="count" fill="#18181b" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </AccessibleChart>
@@ -143,11 +143,11 @@ export const ReportsPage: React.FC = () => {
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={expiryChart}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e4e4e7" />
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 12 }} />
-                    <Tooltip />
-                    <Bar dataKey="units" fill="#0d9488" radius={[4, 4, 0, 0]} />
+                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
+                    <Bar dataKey="units" fill="#0f766e" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </AccessibleChart>

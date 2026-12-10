@@ -277,12 +277,12 @@ export const PredictionsPage: React.FC = () => {
           aria-modal="true"
           aria-labelledby="compare-modal-title"
           tabIndex={-1}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-brand-900/60 backdrop-blur-sm p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setCompareData(null);
           }}
         >
-          <Card className="max-w-lg w-full p-6 space-y-4">
+          <Card className="max-w-lg w-full p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 id="compare-modal-title" className="text-lg font-semibold text-slate-900">
                 ML Model Validation Comparison

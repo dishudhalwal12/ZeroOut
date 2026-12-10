@@ -241,12 +241,12 @@ export const SimulationPage: React.FC = () => {
               { title: 'Baseline (Live DB)', data: result.original },
               { title: 'Simulated Scenario', data: result.simulated },
             ].map((col) => (
-              <Card key={col.title} className="p-5 space-y-3">
+              <Card key={col.title} className={col.title.startsWith('Simulated') ? 'p-5 space-y-3 border-brand-800/60 shadow-md' : 'p-5 space-y-3'}>
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <h3 className="font-semibold text-slate-900">{col.title}</h3>
                   <Badge variant={riskVariant(col.data.risk_level)}>{col.data.risk_level} Risk</Badge>
                 </div>
-                <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="grid grid-cols-2 gap-3 text-sm tabular-nums">
                   <div>
                     <span className="text-xs text-slate-600 block">Usable Stock</span>
                     <span className="font-bold text-slate-900">{col.data.usable_stock} units</span>

@@ -98,7 +98,7 @@ export const AssistantPage: React.FC = () => {
             type="button"
             onClick={() => sendQuestion(q)}
             disabled={loading}
-            className="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-500 hover:border-brand-600 hover:bg-brand-50 text-slate-700 transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+            className="text-xs px-3 py-1.5 rounded-full bg-white/80 backdrop-blur-md border border-slate-500 hover:border-brand-700 hover:bg-brand-50 text-slate-700 shadow-sm transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
           >
             <Sparkles className="w-3 h-3 text-brand-700" />
             {q}
@@ -114,10 +114,10 @@ export const AssistantPage: React.FC = () => {
               className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               <div
-                className={`max-w-[85%] rounded-xl p-4 text-sm whitespace-pre-wrap ${
+                className={`max-w-[85%] rounded-2xl p-4 text-sm whitespace-pre-wrap ${
                   m.role === 'user'
-                    ? 'bg-brand-800 text-white'
-                    : 'bg-slate-50 border border-slate-200 text-slate-800'
+                    ? 'bg-brand-800 text-white shadow-sm'
+                    : 'bg-white/70 backdrop-blur-md border border-slate-200/90 text-slate-800 shadow-sm'
                 }`}
               >
                 {m.role === 'assistant' && (
@@ -128,7 +128,7 @@ export const AssistantPage: React.FC = () => {
                 )}
                 <div>{m.text}</div>
                 {m.role === 'assistant' && m.supportingData && (
-                  <details className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
+                  <details className="mt-3 rounded-xl border border-slate-200 bg-white/80 p-3">
                     <summary className="cursor-pointer text-xs font-semibold text-brand-800">
                       Decision Evidence (Why • Affected Facilities • Recommended Action)
                     </summary>
@@ -199,7 +199,7 @@ export const AssistantPage: React.FC = () => {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about stockout risks, surplus facilities, expiry, or procurement..."
-            className="flex-1 px-3.5 py-2 text-sm border border-slate-500 rounded-lg focus:ring-2 focus:ring-brand-700 outline-none"
+            className="flex-1 px-3.5 py-2 text-sm border border-slate-500 rounded-xl focus:ring-2 focus:ring-brand-700 outline-none"
           />
           <Button type="submit" disabled={loading || !input.trim()}>
             <Send className="w-4 h-4" />
