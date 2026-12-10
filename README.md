@@ -13,8 +13,8 @@ Built for the PromptWars × Technical Community University challenge:
 |---|---|
 | **Stack** | React 18 + TypeScript + Vite + Tailwind · FastAPI + SQLAlchemy 2 + Pydantic v2 · PostgreSQL / SQLite · scikit-learn · Google OR-Tools |
 | **Live demo** | **https://zeroout-promptwars.vercel.app** (Vercel CDN + FastAPI serverless function + Neon PostgreSQL) — sign in as Network Administrator (`network@zeroout.ai`) |
-| **Tests** | **375 automated tests passing** (252 backend pytest · 123 frontend vitest) + 2 Playwright E2E · 2 PostgreSQL-gated (pass with `TEST_DATABASE_URL`) |
-| **Coverage** | **96.58 %** backend statements (3,949 stmts, 135 missed) / **86.33 %** backend branches (`coverage.xml` branch-rate, 846/980) · **98.87 %** frontend statements (90.88 % branches, 77.77 % funcs) |
+| **Tests** | **377 automated tests passing** (254 backend pytest · 123 frontend vitest) + 2 Playwright E2E · 2 PostgreSQL-gated (pass with `TEST_DATABASE_URL`) |
+| **Coverage** | **96.57 %** backend statements (3,961 stmts, 136 missed) / **86.28 %** backend branches (`coverage.xml` branch-rate, 849/984) · **98.87 %** frontend statements (90.88 % branches, 77.77 % funcs) |
 | **Repo size** | **< 3 MB including `.git`** (2.98 MB measured for this change set pre-commit; CI enforces < 10 MB) · single branch `main` on `origin` |
 | **Data** | 100 % simulated (`seed=42`) — no patient or hospital data |
 
@@ -335,7 +335,7 @@ Measured in this repository at this commit.
 
 | Suite | Tests | Passed | Failed | Coverage |
 |---|---:|---:|---:|---|
-| Backend — `cd backend && pytest -v --cov=app --cov-branch` | 254 | **252** (+2 PostgreSQL-gated skip locally; both pass against local PostgreSQL 16) | 0 | **96.58 %** statements (3,949 stmts, 135 missed; `coverage.xml` line-rate 0.9658, 3,814/3,949) / **86.33 %** branches (`coverage.xml` branch-rate 0.8633, 846/980); combined 95 % |
+| Backend — `cd backend && pytest -v --cov=app --cov-branch` | 256 | **254** (+2 PostgreSQL-gated skip locally; both pass against local PostgreSQL 16) | 0 | **96.57 %** statements (3,961 stmts, 136 missed; `coverage.xml` line-rate 0.9657, 3,825/3,961) / **86.28 %** branches (`coverage.xml` branch-rate 0.8628, 849/984); combined 95 % |
 | Frontend — `cd frontend && npm run test:coverage` | 123 | **123** | 0 | **98.87 %** statements / **90.88 %** branches / **77.77 %** funcs (zero stderr warnings) |
 | Backend types — `mypy app` (strict: `disallow_untyped_defs`) | — | ✅ 0 errors (64 files) | 0 | — |
 | Playwright E2E — `npx playwright test` | 2 | **2** | 0 | Chromium workflow with API-verified stock increases + real-browser axe (color-contrast enabled) |
@@ -343,7 +343,7 @@ Measured in this repository at this commit.
 | TypeScript — `npx tsc --noEmit` (strict + noUnusedLocals/Parameters) | — | ✅ 0 errors | 0 | — |
 | Lint — `ruff check app tests` · `npm run lint` (oxlint) | — | ✅ 0 errors, 0 warnings | 0 | — |
 | Production build — `npm run build` | — | ✅ Vite phase 1.05 s; full `tsc && vite build` wall 2.08 s (final measured run; 19 JS chunks, 298,929 bytes gzip via `gzip -c dist/assets/*.js | wc -c`) | 0 | — |
-| **Total** | **377** | **375** locally (+2 PG-gated, passing with `TEST_DATABASE_URL`) | **0** | |
+| **Total** | **379** | **377** locally (+2 PG-gated, passing with `TEST_DATABASE_URL`) | **0** | |
 
 Backend coverage highlights (per-module combined cover): `app/algorithms/expiry.py`, `app/algorithms/procurement.py`, `app/api/assistant.py`, `app/api/dashboard.py`, `app/api/facilities.py`, `app/api/medicines.py`, `app/api/simulation.py`, `app/api/transfers.py`, `app/core/config.py`, `app/database/base.py`, `app/models/models.py`, `app/schemas/assistant.py`, `app/schemas/facilities.py`, `app/schemas/inventory.py`, `app/schemas/medicines.py`, `app/schemas/predictions.py`, `app/schemas/procurement.py`, `app/schemas/reports.py`, `app/schemas/simulation.py`, `app/schemas/transfers.py`, `app/services/assistant/context.py`, `app/services/assistant/entities.py`, `app/services/assistant_service.py`, `app/services/expiry_service.py`, `app/services/intelligence_service.py`, `app/utils/audit.py`, `app/utils/queries.py` at 100 %;
 `app/algorithms/optimization.py` 95 %, `app/algorithms/stockout.py` 99 %, `app/api/auth.py` 88 %, `app/api/batches.py` 98 %, `app/api/inventory.py` 97 %, `app/api/predictions.py` 94 %, `app/api/procurement.py` 94 %, `app/api/redistribution.py` 91 %, `app/api/reports.py` 98 %, `app/core/permissions.py` 89 %, `app/core/security.py` 98 %, `app/database/session.py` 90 %, `app/main.py` 86 %, `app/ml/forecasting.py` 95 %, `app/schemas/auth.py` 96 %, `app/schemas/redistribution.py` 97 %, `app/services/_common.py` 95 %, `app/services/assistant/engine.py` 88 %, `app/services/assistant/intent.py` 95 %, `app/services/prediction_worker.py` 90 %, `app/services/predictions_service.py` 97 %, `app/services/procurement_service.py` 87 %, `app/services/redistribution_service.py` 89 %, `app/services/simulation_service.py` 93 %, `app/services/transfer_service.py` 86 %, `app/utils/seed.py` 99 %.
@@ -446,7 +446,7 @@ ZeroOut/
 │   │   ├── utils/               # audit, query helpers, deterministic seed
 │   │   └── main.py              # app assembly, security headers, SPA hosting
 │   ├── alembic/                 # migration environment + initial + security/uncertainty schemas
-│   ├── tests/                   # 254 collected pytest tests (252 passed + 2 PostgreSQL-gated; incl. auth-security, intent, uncertainty, hardening, Vercel suites)
+│   ├── tests/                   # 256 collected pytest tests (254 passed + 2 PostgreSQL-gated; incl. auth-security, intent, uncertainty, hardening, Vercel suites)
 │   ├── requirements.txt
 │   ├── pyproject.toml         # ruff configuration
 │   └── pytest.ini

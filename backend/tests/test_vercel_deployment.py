@@ -112,6 +112,45 @@ def test_engine_uses_nullpool_when_vercel(monkeypatch):
     assert not (backend_dir / "vercel-pool-probe.db").exists()
 
 
+def test_app_import_does_not_load_heavy_ml_stack():
+    """Cold-start probe: importing the app must not import numpy/sklearn/
+    ortools/scipy (they lazy-load on first forecast/solver use), so a
+    frozen Vercel instance wakes fast for non-ML requests."""
+    backend_dir = REPO_ROOT / "backend"
+    env = {
+        **os.environ,
+        "DATABASE_URL": f"sqlite:///{backend_dir}/lazy-import-probe.db",
+        "SECRET_KEY": "zeroout-test-only-secret-key-0123456789abcdef-XYZ!",
+    }
+    env.pop("VERCEL", None)
+    probe = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; import app.main;"
+            "print('numpy' in sys.modules, 'sklearn' in sys.modules, "
+            "'ortools' in sys.modules, 'scipy' in sys.modules)",
+        ],
+        cwd=str(backend_dir),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert probe.returncode == 0, probe.stderr
+    assert probe.stdout.strip().splitlines()[-1] == "False False False False"
+    assert not (backend_dir / "lazy-import-probe.db").exists()
+
+
+def test_keep_warm_workflow_pings_production_health():
+    workflow = (REPO_ROOT / ".github" / "workflows" / "keep-warm.yml").read_text()
+    assert 'cron: "*/5 * * * *"' in workflow
+    assert "workflow_dispatch" in workflow
+    assert "https://zeroout-promptwars.vercel.app/health" in workflow
+    assert "permissions:" in workflow and "contents: read" in workflow
+
+
 def test_worker_run_inline_completes_without_thread():
     worker = PredictionBackgroundWorker()
     session = MagicMock()

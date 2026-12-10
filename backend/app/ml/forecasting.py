@@ -12,16 +12,23 @@ Model card (see also README "Model Card & Backtest"):
   * Uncertainty: 80% empirical residual interval (10th/90th percentile of
     holdout residuals) around the point forecast, floored at >= 0.
   * Simulated training data uses seed=42 (see app/utils/seed.py).
+
+Lazy heavy imports: numpy/scikit-learn (and transitively SciPy) are imported
+inside the functions that need them, not at module import. Importing the
+FastAPI app therefore stays fast on serverless cold starts (Vercel freezes
+instances between requests and re-imports on wake); the ML stack loads on
+first forecast and is cached in ``sys.modules`` for the instance's life.
 """
+
+from __future__ import annotations
 
 import hashlib
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple, TypedDict
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, TypedDict
 
-import numpy as np
-from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
-from sklearn.metrics import mean_absolute_error, root_mean_squared_error
+if TYPE_CHECKING:
+    import numpy as np
 
 FEATURE_NAMES: Tuple[str, ...] = (
     "lag_1",
@@ -84,6 +91,8 @@ class ForecastModelResult:
 
 def _uncertainty_band(prediction: float, residuals: np.ndarray) -> Tuple[float, float]:
     """80% empirical residual interval around ``prediction``, floored at 0."""
+    import numpy as np
+
     if residuals.size == 0:
         return max(0.0, prediction), max(0.0, prediction)
     low_offset = float(np.percentile(residuals, 10))
@@ -113,6 +122,8 @@ def clear_forecast_cache() -> None:
 
 
 def _build_lag_features(y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    import numpy as np
+
     n = len(y)
     if n <= 14:
         return np.empty((0, 6), dtype=float), np.empty(0, dtype=float)
@@ -164,6 +175,8 @@ def forecast_daily_demand(
 def _fallback_result(
     series: np.ndarray, note: str, comparison: List[ModelMetrics]
 ) -> ForecastModelResult:
+    import numpy as np
+
     n = len(series)
     ma_pred = float(max(0.0, series[-min(7, n):].mean())) if n else 0.0
     # Residuals of recent observations around the MA point forecast.
@@ -183,6 +196,8 @@ def _fallback_result(
 
 
 def _forecast_daily_demand_uncached(daily_quantities: List[int]) -> ForecastModelResult:
+    import numpy as np
+
     if not daily_quantities:
         return ForecastModelResult(
             predicted_daily_demand=0.0,
@@ -225,6 +240,12 @@ def _forecast_daily_demand_uncached(daily_quantities: List[int]) -> ForecastMode
             "Test split empty; using Moving Average baseline.",
             [],
         )
+
+    # Heavy ML stack loads here (first ML-backed forecast on this instance;
+    # cached in sys.modules afterwards). Short-series fallbacks above never
+    # pay this import cost.
+    from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+    from sklearn.metrics import mean_absolute_error, root_mean_squared_error
 
     # 1. Moving Average Baseline evaluation on test set (using roll_7 feature at col 3)
     ma_test_preds = X_test[:, 3]

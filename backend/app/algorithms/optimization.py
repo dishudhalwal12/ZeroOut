@@ -1,13 +1,27 @@
 from dataclasses import dataclass
 from datetime import date
 import math
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List, Tuple
 
-try:
-    from ortools.linear_solver import pywraplp
-    ORTOOLS_AVAILABLE = True
-except ImportError:
-    ORTOOLS_AVAILABLE = False
+# Lazy OR-Tools: the solver library is imported on first use inside
+# _load_pywraplp(), not at module import, so importing the FastAPI app on a
+# serverless cold start does not pay the ortools import cost. Setting
+# ORTOOLS_AVAILABLE=False forces the deterministic FEFO fallback without
+# ever importing ortools (used by tests).
+ORTOOLS_AVAILABLE = True
+_pywraplp: Any = None
+
+
+def _load_pywraplp() -> Any:
+    """Import and cache ``ortools.linear_solver.pywraplp``; None if unavailable."""
+    global _pywraplp
+    if _pywraplp is None:
+        try:
+            from ortools.linear_solver import pywraplp
+        except ImportError:
+            return None
+        _pywraplp = pywraplp
+    return _pywraplp
 
 # Hard guards so an oversized instance can never stall a request: instances
 # with more candidate edges than this skip OR-Tools entirely and use the
@@ -106,6 +120,10 @@ def _ortools_allocate(
     if not ORTOOLS_AVAILABLE:
         return [], True
     if len(edges) > MAX_SOLVER_EDGES:
+        return [], True
+
+    pywraplp = _load_pywraplp()
+    if pywraplp is None:
         return [], True
 
     solver = pywraplp.Solver.CreateSolver("CBC")

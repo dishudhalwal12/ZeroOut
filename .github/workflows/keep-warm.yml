@@ -1,0 +1,35 @@
+name: Keep-warm (Vercel function + Neon)
+
+# Serverless instances freeze when idle: the first request after a quiet
+# period pays a cold start (function import + Neon compute wake). This
+# scheduled ping of the production /health endpoint every 5 minutes keeps
+# the Vercel Python Function and the Neon database warm for judges, at
+# the cost of one tiny request per interval.
+#
+# Caveats: GitHub's scheduler can delay runs under load, and GitHub
+# auto-disables scheduled workflows after 60 days without repository
+# activity (any push/commit re-enables them). The ping keeps the small
+# Neon compute awake, consuming free-plan CU-hours; disable or delete
+# this workflow (Actions tab -> keep-warm -> Disable) to stop it.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: keep-warm
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping production health endpoint
+        run: >-
+          curl -fsS --retry 2 --retry-delay 5 --retry-all-errors -m 120
+          https://zeroout-promptwars.vercel.app/health
