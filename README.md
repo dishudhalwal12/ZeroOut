@@ -483,6 +483,17 @@ ZeroOut/
 
 ---
 
+### Android Mobile App (`.apk`)
+
+A native Android build of ZeroOut is published via GitHub Releases:
+
+- **Download:** [`ZeroOut-v1.0.0-arm64.apk`](https://github.com/dishudhalwal12/ZeroOut/releases/download/v1.0.0/ZeroOut-v1.0.0-arm64.apk) (3.25 MB) · [Release page](https://github.com/dishudhalwal12/ZeroOut/releases/tag/v1.0.0)
+- **Specs:** built with **Tauri v2** (`arm64-v8a`, Android 7.0+ / API 24+, release-signed), mobile bottom-tab navigation (Overview / Forecast / Expiry / Copilot / More), edge-to-edge safe-area UI with Android Back-button history navigation, and HTTPS Bearer-token sync with the FastAPI backend (`X-Token-Response: bearer`, auto-refresh on 401).
+- **Repo hygiene:** the native wrapper and binary are published via GitHub Releases to keep this evaluation repository lightweight and under 10 MB — no Tauri sources, keystores, or `.apk` binaries are stored in the git tree.
+- **Live-backend note:** point the APK at a deployed backend by adding `https://tauri.localhost,http://tauri.localhost` to `CORS_ORIGINS` on Render and rebuilding with `VITE_API_URL` set to the live HTTPS origin.
+
+---
+
 ### Disclaimer
 
 ZeroOut is a decision-support demonstration built on simulated data. It is not a
