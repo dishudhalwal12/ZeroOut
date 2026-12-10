@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
-from app.api.auth_helpers import (
+from app.services.auth_helpers import (
     ACCESS_COOKIE,
     LOCKOUT_THRESHOLD,
     REFRESH_COOKIE,

@@ -162,7 +162,7 @@ export const ErrorBanner: React.FC<{ message: string; onDismiss?: () => void; id
       <span>{message}</span>
     </div>
     {onDismiss && (
-      <button onClick={onDismiss} aria-label="Dismiss error" className="rounded hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
+      <button onClick={onDismiss} aria-label="Dismiss error" className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
         <X className="w-4 h-4" />
       </button>
     )}
@@ -184,7 +184,7 @@ export const SuccessBanner: React.FC<{ message: string; onDismiss?: () => void }
       <span>{message}</span>
     </div>
     {onDismiss && (
-      <button onClick={onDismiss} aria-label="Dismiss notification" className="rounded hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
+      <button onClick={onDismiss} aria-label="Dismiss notification" className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
         <X className="w-4 h-4" />
       </button>
     )}

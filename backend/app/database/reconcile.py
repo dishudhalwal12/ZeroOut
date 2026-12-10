@@ -60,7 +60,7 @@ def reconcile_vercel_schema(engine_to_reconcile: Engine) -> None:
 
             from alembic import command
 
-            backend_dir = Path(__file__).resolve().parents[1]
+            backend_dir = Path(__file__).resolve().parents[2]
             cfg = Config(str(backend_dir / "alembic.ini"))
             cfg.set_main_option("path_separator", "os")
             cfg.set_main_option("script_location", str(backend_dir / "alembic"))
