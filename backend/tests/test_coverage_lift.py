@@ -368,8 +368,8 @@ def test_assistant_filter_shortages_branches():
 def test_assistant_expiry_answer_entity_filtering_and_typed_numbers():
     from app.schemas.assistant import AssistantContext, ExpiringBatchInfo
     from app.services.assistant.engine import _deterministic_answer
-    from app.services.assistant.grounding import _collect_typed_numbers
     from app.services.assistant.entities import AssistantEntities
+    from app.services.assistant.grounding import _collect_typed_numbers
     from app.services.assistant.intent import Intent
 
     ctx = AssistantContext(expiring_batches=[
