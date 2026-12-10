@@ -175,7 +175,7 @@ test('full supply-chain operator workflow', async ({ page }) => {
 
   // 6. Stock reconciliation: network inventory reflects the operated stock.
   await page.goto('/inventory');
-  await expect(page.getByText('Network Inventory')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Network Inventory' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText('Medicine X').first()).toBeVisible();
 });
 
