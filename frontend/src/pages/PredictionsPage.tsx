@@ -185,7 +185,7 @@ export const PredictionsPage: React.FC = () => {
           <option value="Medium">Medium</option>
           <option value="Low">Low</option>
         </select>
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by risk">
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" role="group" aria-label="Filter by risk">
           {[
             { value: '', label: 'All' },
             { value: 'Critical', label: 'Critical' },
@@ -203,10 +203,10 @@ export const PredictionsPage: React.FC = () => {
                   setQueryErrorDismissed(false);
                   setRiskFilter(chip.value);
                 }}
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2 ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2 ${
                   active
-                    ? 'border-brand-800 bg-brand-800 text-white'
-                    : 'border-slate-500 bg-white/80 text-slate-700 hover:bg-slate-100'
+                    ? 'bg-brand-800 text-white shadow-sm'
+                    : 'text-slate-700 hover:bg-white/70'
                 }`}
               >
                 {chip.label}
@@ -297,13 +297,15 @@ export const PredictionsPage: React.FC = () => {
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-600 max-w-xs">
                       <span className="block font-semibold text-slate-700">Supply-chain rules:</span>
-                      {p.contributing_factors}
+                      <span className="block">{p.contributing_factors}</span>
                       {topDrivers(p.model_feature_importances).length > 0 && (
-                        <span className="block mt-1">
-                          <span className="font-semibold text-slate-700">ML feature drivers:</span>{' '}
-                          {topDrivers(p.model_feature_importances)
-                            .map(([name, value]) => `${name} (${Math.round(value * 100)}%)`)
-                            .join(', ')}
+                        <span className="mt-2 block">
+                          <span className="font-semibold text-slate-700">ML feature drivers:</span>
+                          <span className="mt-1 flex flex-wrap gap-1">
+                            {topDrivers(p.model_feature_importances).map(([name, value]) => (
+                              <span key={name} className="rounded-full border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-slate-700">{name} ({Math.round(value * 100)}%)</span>
+                            ))}
+                          </span>
                         </span>
                       )}
                     </td>

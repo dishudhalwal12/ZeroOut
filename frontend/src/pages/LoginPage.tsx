@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Activity, ArrowLeftRight, CalendarClock, Lock, Mail } from 'lucide-react';
+import { Lock, Mail } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { getErrorMessage } from '../services/api';
 import { Button, Card, ErrorBanner, ZeroOutMark } from '../components/UI';
@@ -95,33 +95,33 @@ export const LoginPage: React.FC = () => {
               redistribution — one calm operating picture for the whole facility network.
             </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
-              <Activity aria-hidden="true" className="h-5 w-5 text-accent-300" />
-              <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-300">01 / Forecast</p>
-              <span aria-hidden="true" className="mt-2 block h-px w-8 bg-accent-500" />
-              <p className="mt-2 text-sm font-semibold text-white">Predictive ML Forecasting</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                Stockout risk projected for every facility-medicine pair.
-              </p>
+          <div className="divide-y divide-white/10 border-y border-white/10">
+            <div className="flex gap-4 py-4">
+              <span className="text-xs font-semibold tabular-nums text-accent-300">01</span>
+              <div>
+                <p className="text-sm font-semibold text-white">Predictive ML Forecasting</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
+                  Stockout risk projected for every facility-medicine pair.
+                </p>
+              </div>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
-              <CalendarClock aria-hidden="true" className="h-5 w-5 text-accent-300" />
-              <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-300">02 / FEFO</p>
-              <span aria-hidden="true" className="mt-2 block h-px w-8 bg-accent-500" />
-              <p className="mt-2 text-sm font-semibold text-white">FEFO Expiry Intelligence</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                First-expiry-first-out flags batches at risk before they expire.
-              </p>
+            <div className="flex gap-4 py-4">
+              <span className="text-xs font-semibold tabular-nums text-accent-300">02</span>
+              <div>
+                <p className="text-sm font-semibold text-white">FEFO Expiry Intelligence</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
+                  First-expiry-first-out flags batches at risk before they expire.
+                </p>
+              </div>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
-              <ArrowLeftRight aria-hidden="true" className="h-5 w-5 text-accent-300" />
-              <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-300">03 / MIP</p>
-              <span aria-hidden="true" className="mt-2 block h-px w-8 bg-accent-500" />
-              <p className="mt-2 text-sm font-semibold text-white">OR-Tools Redistribution</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                Constrained transfers that protect donor safety stock.
-              </p>
+            <div className="flex gap-4 py-4">
+              <span className="text-xs font-semibold tabular-nums text-accent-300">03</span>
+              <div>
+                <p className="text-sm font-semibold text-white">OR-Tools Redistribution</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
+                  Constrained transfers that protect donor safety stock.
+                </p>
+              </div>
             </div>
           </div>
         </div>

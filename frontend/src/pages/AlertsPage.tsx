@@ -73,11 +73,11 @@ export const AlertsPage: React.FC = () => {
 
       <Card className="p-5">
         <h2 className="text-sm font-semibold text-slate-800 mb-3">Active &amp; Recent Alerts</h2>
-        <div className="space-y-3">
+        <div className="divide-y divide-slate-200/80">
           {alerts.map((a) => (
             <div
               key={a.id}
-              className="p-3.5 rounded-lg border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="flex flex-col justify-between gap-3 py-4 first:pt-1 last:pb-1 sm:flex-row sm:items-center"
             >
               <div>
                 <div className="flex items-center gap-2">
@@ -90,6 +90,7 @@ export const AlertsPage: React.FC = () => {
                 <Button
                   size="sm"
                   variant="outline"
+                  className="shrink-0"
                   aria-label={`Resolve alert: ${a.title}`}
                   onClick={() => handleResolve(a.id)}
                 >

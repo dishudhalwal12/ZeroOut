@@ -15,8 +15,8 @@ import {
   Send,
   ShieldAlert,
   SlidersHorizontal,
-  Sparkles,
   Tablets,
+  Terminal,
   TrendingUp,
   UserCog,
   X,
@@ -85,13 +85,13 @@ export const DashboardLayout: React.FC = () => {
       items: [
         { to: '/', label: 'Overview', icon: Compass },
         { to: '/alerts', label: 'Risk & Audit Feed', icon: ShieldAlert },
-        { to: '/assistant', label: 'Supply Copilot', icon: Sparkles },
+        { to: '/assistant', label: 'Supply Copilot', icon: Terminal },
       ],
     },
     {
       heading: 'INTELLIGENCE',
       items: [
-        { to: '/predictions', label: 'Demand & Stockout Forecast', icon: TrendingUp },
+        { to: '/predictions', label: 'Stockout Forecast', icon: TrendingUp },
         { to: '/expiry', label: 'Expiry Radar (FEFO)', icon: Hourglass },
         { to: '/simulation', label: 'Scenario Lab', icon: FlaskConical },
         { to: '/reports', label: 'Executive Insights', icon: PieChart },

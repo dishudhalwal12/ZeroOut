@@ -2,7 +2,7 @@ import React, { useId, useRef } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 
-/** Geometric brand mark: segmented "0" ring in currentColor with a teal pulse dot. Decorative — adjacent wordmark text carries the name. */
+/** Bespoke brand monogram: geometric slashed-zero (Ø) precision mark on a dark rounded tile with a teal corner notch. Decorative — adjacent wordmark text carries the name. */
 export const ZeroOutMark: React.FC<{ className?: string }> = ({ className = 'h-8 w-8' }) => (
   <svg
     viewBox="0 0 32 32"
@@ -11,17 +11,10 @@ export const ZeroOutMark: React.FC<{ className?: string }> = ({ className = 'h-8
     aria-hidden="true"
     focusable="false"
   >
-    <circle
-      cx="16"
-      cy="16"
-      r="9.5"
-      stroke="currentColor"
-      strokeWidth="3.5"
-      strokeLinecap="round"
-      strokeDasharray="38 7 10 5"
-      transform="rotate(-45 16 16)"
-    />
-    <circle cx="22.5" cy="9.5" r="2.6" fill="#14b8a6" />
+    <rect x="1" y="1" width="30" height="30" rx="7" fill="#09090b" stroke="rgba(255,255,255,0.16)" />
+    <circle cx="16" cy="16" r="8" stroke="#ffffff" strokeWidth="3.4" />
+    <line x1="10.8" y1="21.2" x2="21.2" y2="10.8" stroke="#ffffff" strokeWidth="3.4" strokeLinecap="round" />
+    <path d="M22.5 3.2h3.3a3 3 0 0 1 3 3v3.3" stroke="#14b8a6" strokeWidth="2.4" strokeLinecap="round" />
   </svg>
 );
 
@@ -48,7 +41,7 @@ export const Badge: React.FC<{
   };
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
+      className={`inline-flex items-center capitalize px-2.5 py-0.5 rounded-full text-xs font-medium border ${
         styles[variant] || styles.neutral
       }`}
     >
@@ -102,28 +95,26 @@ export const StatCard: React.FC<{
   icon: React.ReactNode;
   accent?: 'navy' | 'red' | 'amber' | 'green';
 }> = ({ title, value, subtitle, icon, accent = 'navy' }) => {
-  const accents: Record<string, string> = {
-    navy: 'bg-brand-50 text-brand-800',
-    red: 'bg-red-50 text-red-700',
-    amber: 'bg-amber-50 text-amber-700',
-    green: 'bg-emerald-50 text-emerald-700',
-  };
-  const bars: Record<string, string> = {
-    navy: 'bg-brand-800',
+  const dots: Record<string, string> = {
+    navy: '',
     red: 'bg-red-600',
-    amber: 'bg-amber-700',
+    amber: 'bg-amber-600',
     green: 'bg-emerald-600',
   };
   return (
-    <Card className="relative overflow-hidden p-5">
-      <span aria-hidden="true" className={`absolute inset-x-5 top-0 h-0.5 rounded-full ${bars[accent]}`} />
+    <Card className="p-5 transition-colors hover:border-slate-300">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-600">{title}</p>
-          <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-slate-900">{value}</p>
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-600">
+            {accent !== 'navy' && (
+              <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${dots[accent]}`} />
+            )}
+            {title}
+          </p>
+          <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-slate-900">{value}</p>
           {subtitle && <p className="mt-1 text-xs text-slate-600">{subtitle}</p>}
         </div>
-        <div className={`shrink-0 rounded-xl border border-slate-200/90 p-2.5 ${accents[accent]}`}>{icon}</div>
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-100/90 text-slate-700">{icon}</div>
       </div>
     </Card>
   );

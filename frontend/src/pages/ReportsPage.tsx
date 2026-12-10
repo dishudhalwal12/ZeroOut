@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Download } from 'lucide-react';
+import { CheckCircle2, ClipboardList, Clock, Download, IndianRupee } from 'lucide-react';
 import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -12,6 +13,20 @@ import {
 import { api, getErrorMessage } from '../services/api';
 import { useQueryResource } from '../hooks/useQueryResource';
 import { AccessibleChart, Button, Card, ErrorBanner, LoadingSpinner, StatCard } from '../components/UI';
+
+const RISK_CHART_COLORS: Record<string, string> = {
+  Critical: '#dc2626',
+  High: '#0f766e',
+  Medium: '#b45309',
+  Low: '#18181b',
+};
+
+const EXPIRY_CHART_COLORS: Record<string, string> = {
+  Expired: '#dc2626',
+  Critical: '#b45309',
+  'Approaching Expiry': '#0f766e',
+  Safe: '#18181b',
+};
 
 interface ReportSummary {
   risk_counts: Record<string, number>;
@@ -87,25 +102,25 @@ export const ReportsPage: React.FC = () => {
             <StatCard
               title="Transfers Completed"
               value={summary.transfers_completed}
-              icon={<Download className="w-5 h-5" />}
+              icon={<CheckCircle2 className="w-5 h-5" />}
               accent="green"
             />
             <StatCard
               title="Pending Transfers"
               value={summary.transfers_pending}
-              icon={<Download className="w-5 h-5" />}
+              icon={<Clock className="w-5 h-5" />}
               accent="amber"
             />
             <StatCard
               title="Procurement Recs"
               value={summary.procurement_recommendations_count}
-              icon={<Download className="w-5 h-5" />}
+              icon={<ClipboardList className="w-5 h-5" />}
               accent="navy"
             />
             <StatCard
               title="Est. Procurement Budget"
               value={`₹${summary.estimated_total_procurement_cost.toLocaleString()}`}
-              icon={<Download className="w-5 h-5" />}
+              icon={<IndianRupee className="w-5 h-5" />}
               accent="navy"
             />
           </div>
@@ -126,7 +141,11 @@ export const ReportsPage: React.FC = () => {
                     <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                     <YAxis tick={{ fontSize: 12 }} />
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Bar dataKey="count" fill="#18181b" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="count" fill="#18181b" radius={[6, 6, 0, 0]}>
+                      {riskChart.map((entry) => (
+                        <Cell key={entry.name} fill={RISK_CHART_COLORS[entry.name] || '#18181b'} />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </AccessibleChart>
@@ -147,7 +166,11 @@ export const ReportsPage: React.FC = () => {
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 12 }} />
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Bar dataKey="units" fill="#0f766e" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="units" fill="#0f766e" radius={[6, 6, 0, 0]}>
+                      {expiryChart.map((entry) => (
+                        <Cell key={entry.name} fill={EXPIRY_CHART_COLORS[entry.name] || '#18181b'} />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </AccessibleChart>

@@ -229,6 +229,18 @@ export const SimulationPage: React.FC = () => {
         </div>
       </Card>
 
+      {!result && (
+        <Card className="p-5">
+          <p className="text-sm font-semibold text-slate-900">Ready to Simulate</p>
+          <p className="mt-1 text-xs text-slate-600">Run a scenario to compare live operations against modeled changes across four levers:</p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {['Demand Surge', 'Stock Override', 'Supplier Delay', 'Expiry Shift'].map((lever) => (
+              <span key={lever} className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">{lever}</span>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {result && (
         <div className="space-y-4">
           <Card className="p-4 bg-brand-50 border-brand-200 flex items-center gap-3">

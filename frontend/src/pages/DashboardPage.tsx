@@ -77,6 +77,13 @@ const RISK_COLORS: Record<string, string> = {
   Low: '#18181b',
 };
 
+const EXPIRY_COLORS: Record<string, string> = {
+  Expired: '#dc2626',
+  Critical: '#b45309',
+  'Approaching Expiry': '#0f766e',
+  Safe: '#18181b',
+};
+
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const [selectedFacility, setSelectedFacility] = useState<string>('');
@@ -130,6 +137,8 @@ export const DashboardPage: React.FC = () => {
   const expiryChartData = summary
     ? Object.entries(summary.expiry_breakdown).map(([name, value]) => ({ name, value }))
     : [];
+
+  const riskTotal = riskDist.reduce((sum, r) => sum + r.count, 0);
 
   return (
     <div className="space-y-6">
@@ -213,22 +222,38 @@ export const DashboardPage: React.FC = () => {
                 Recommended Intelligence Workflows:
               </p>
               <div className="relative mt-2.5 flex flex-wrap gap-2">
-                <Button size="sm" className="border border-white/15" onClick={() => navigate('/predictions')}>
+                <button
+                  type="button"
+                  onClick={() => navigate('/predictions')}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-brand-900 shadow-sm transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+                >
                   <Activity className="w-3.5 h-3.5" />
                   Run Stockout Predictions
-                </Button>
-                <Button size="sm" className="border border-white/15" onClick={() => navigate('/redistribution')}>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/redistribution')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+                >
                   <ArrowLeftRight className="w-3.5 h-3.5" />
                   Optimize Redistribution
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => navigate('/procurement')}>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/procurement')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+                >
                   <ShoppingCart className="w-3.5 h-3.5" />
                   Procurement Plan ({summary.pending_procurement_recommendations})
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => navigate('/simulation')}>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/simulation')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+                >
                   <Boxes className="w-3.5 h-3.5" />
                   What-If Simulator
-                </Button>
+                </button>
               </div>
             </div>
 
@@ -284,11 +309,12 @@ export const DashboardPage: React.FC = () => {
                       nameKey="risk_level"
                       cx="50%"
                       cy="50%"
-                      innerRadius={48}
-                      outerRadius={80}
+                      innerRadius="68%"
+                      outerRadius="86%"
                       paddingAngle={3}
-                      startAngle={210}
-                      endAngle={-30}
+                      cornerRadius={4}
+                      startAngle={90}
+                      endAngle={-270}
                     >
                       {riskDist.map((entry) => (
                         <Cell
@@ -300,13 +326,13 @@ export const DashboardPage: React.FC = () => {
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
                   </PieChart>
                 </ResponsiveContainer>
-                <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-10">
-                  <span className="text-2xl font-bold tabular-nums text-slate-900">{riskDist.reduce((sum, r) => sum + r.count, 0)}</span>
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">monitored pairs</span>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-3xl font-bold tabular-nums text-slate-900 leading-none">{riskTotal}</span>
+                  <span className="mt-1 text-[11px] font-medium uppercase tracking-wider text-slate-600">Monitored</span>
                 </div>
                 </div>
               </AccessibleChart>
-              <div className="mt-3 flex flex-col gap-1.5">
+              <div className="mt-3 grid grid-cols-2 gap-1.5">
                 {riskDist.map((r) => (
                   <div key={r.risk_level} className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs">
                     <span
@@ -316,6 +342,7 @@ export const DashboardPage: React.FC = () => {
                     <span className="flex-1 text-slate-600 tabular-nums">
                       {r.risk_level}: <strong>{r.count}</strong>
                     </span>
+                    <span className="tabular-nums text-slate-600">{riskTotal > 0 ? ((r.count / riskTotal) * 100).toFixed(1) : '0.0'}%</span>
                   </div>
                 ))}
               </div>
@@ -331,13 +358,13 @@ export const DashboardPage: React.FC = () => {
                 summary={trends.map((t) => ({ label: t.date, value: t.quantity_consumed }))}
               >
                 <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={trends}>
+                  <ComposedChart data={trends} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
                     <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e4e4e7" />
                     <XAxis dataKey="date" tick={{ fontSize: 11 }} minTickGap={24} />
-                    <YAxis tick={{ fontSize: 11 }} />
+                    <YAxis width={44} tick={{ fontSize: 11 }} />
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Bar dataKey="quantity_consumed" fill="#18181b" fillOpacity={0.12} radius={[4, 4, 0, 0]} name="Daily Units" />
-                    <Line type="monotone" dataKey="quantity_consumed" stroke="#18181b" strokeWidth={2} dot={false} activeDot={{ r: 4 }} name="Trend" />
+                    <Bar dataKey="quantity_consumed" fill="#e4e4e7" barSize={10} radius={[3, 3, 0, 0]} name="Daily Units" />
+                    <Line type="monotone" dataKey="quantity_consumed" stroke="#18181b" strokeWidth={2.25} dot={false} activeDot={{ r: 4, fill: '#0f766e', stroke: '#ffffff', strokeWidth: 2 }} name="Trend" />
                   </ComposedChart>
                 </ResponsiveContainer>
               </AccessibleChart>
@@ -359,9 +386,12 @@ export const DashboardPage: React.FC = () => {
                   <BarChart data={expiryChartData} layout="vertical" margin={{ top: 5, right: 40, bottom: 5, left: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" />
                     <XAxis type="number" tick={{ fontSize: 11 }} />
-                    <YAxis dataKey="name" type="category" width={110} tick={{ fontSize: 11 }} />
+                    <YAxis dataKey="name" type="category" width={118} tick={{ fontSize: 12, fill: '#475569' }} />
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
                     <Bar dataKey="value" fill="#0f766e" radius={[0, 6, 6, 0]} name="Batches" barSize={22} background={{ fill: '#f4f4f5' }}>
+                      {expiryChartData.map((entry) => (
+                        <Cell key={entry.name} fill={EXPIRY_COLORS[entry.name] || '#18181b'} />
+                      ))}
                       <LabelList dataKey="value" position="right" fill="#475569" fontSize={11} />
                     </Bar>
                   </BarChart>
@@ -401,7 +431,7 @@ export const DashboardPage: React.FC = () => {
               </h2>
               <AccessibleChart
                 label={'Facility-wise inventory comparison in units'}
-                heightClass="h-64"
+                heightClass="h-72"
                 summary={facComp.map((f) => ({ label: f.facility_code, value: f.total_units }))}
               >
                 <ResponsiveContainer width="100%" height="100%">
@@ -410,8 +440,8 @@ export const DashboardPage: React.FC = () => {
                     <XAxis type="number" tick={{ fontSize: 11 }} />
                     <YAxis dataKey="facility_code" type="category" width={52} interval={0} tick={{ fontSize: 11 }} />
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Bar dataKey="total_units" fill="#18181b" radius={[0, 6, 6, 0]} name="Total Units" maxBarSize={44} background={{ fill: '#f4f4f5' }}>
-                      <LabelList dataKey="total_units" position="right" fill="#475569" fontSize={11} />
+                    <Bar dataKey="total_units" fill="#18181b" radius={[0, 4, 4, 0]} name="Total Units" maxBarSize={44} barSize={12} background={{ fill: '#f4f4f5' }}>
+                      <LabelList dataKey="total_units" position="right" fill="#475569" fontSize={11} formatter={(value: number | string) => Number(value).toLocaleString()} />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
@@ -426,11 +456,11 @@ export const DashboardPage: React.FC = () => {
                     key={log.id}
                     className="py-2 border-b border-slate-100 last:border-0 flex items-start justify-between gap-2"
                   >
-                    <div>
-                      <span className="text-[11px] font-mono font-semibold text-brand-700">
+                    <div className="min-w-0">
+                      <span className="inline-block rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
                         {log.action}
                       </span>
-                      <p className="text-xs text-slate-600">{log.description}</p>
+                      <p className="mt-1 truncate text-xs text-slate-600" title={log.description}>{log.description}</p>
                     </div>
                     <span className="text-[10px] text-slate-600 shrink-0">
                       {new Date(log.timestamp).toLocaleTimeString()}

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { CalendarClock, Plus, Search, Trash2 } from 'lucide-react';
+import { Flame, Hourglass, OctagonAlert, Plus, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
 import { invalidateQueryCache, useQueryResource } from '../hooks/useQueryResource';
 import {
@@ -259,29 +259,29 @@ export const ExpiryPage: React.FC = () => {
           <StatCard
             title="Expired Batches"
             value={overview.counts.Expired || 0}
-            subtitle={`${overview.units.Expired || 0} units blocked from transfer`}
-            icon={<CalendarClock className="w-5 h-5" />}
+            subtitle={`${(overview.units.Expired || 0).toLocaleString()} units blocked from transfer`}
+            icon={<OctagonAlert className="w-5 h-5" />}
             accent="red"
           />
           <StatCard
             title="Critical Expiry (<=15d)"
             value={overview.counts.Critical || 0}
-            subtitle={`${overview.units.Critical || 0} units urgent`}
-            icon={<CalendarClock className="w-5 h-5" />}
+            subtitle={`${(overview.units.Critical || 0).toLocaleString()} units urgent`}
+            icon={<Flame className="w-5 h-5" />}
             accent="red"
           />
           <StatCard
             title="Approaching (16-45d)"
             value={overview.counts['Approaching Expiry'] || 0}
-            subtitle={`${overview.units['Approaching Expiry'] || 0} units`}
-            icon={<CalendarClock className="w-5 h-5" />}
+            subtitle={`${(overview.units['Approaching Expiry'] || 0).toLocaleString()} units`}
+            icon={<Hourglass className="w-5 h-5" />}
             accent="amber"
           />
           <StatCard
             title="Safe Batches (>45d)"
             value={overview.counts.Safe || 0}
-            subtitle={`${overview.units.Safe || 0} units`}
-            icon={<CalendarClock className="w-5 h-5" />}
+            subtitle={`${(overview.units.Safe || 0).toLocaleString()} units`}
+            icon={<ShieldCheck className="w-5 h-5" />}
             accent="green"
           />
         </div>

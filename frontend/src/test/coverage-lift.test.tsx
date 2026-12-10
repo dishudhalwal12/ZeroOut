@@ -394,7 +394,7 @@ describe('DashboardLayout navigation interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: /close navigation overlay/i }));
     fireEvent.click(screen.getByRole('button', { name: /open navigation/i }));
     fireEvent.click(screen.getByRole('button', { name: /^close navigation$/i }));
-    fireEvent.click(screen.getByRole('link', { name: /demand & stockout forecast/i }));
+    fireEvent.click(screen.getByRole('link', { name: /stockout forecast/i }));
     fireEvent.click(screen.getByRole('button', { name: /sign out/i }));
 
     await waitFor(() => expect(window.localStorage.getItem('zeroout_user')).toBeNull());

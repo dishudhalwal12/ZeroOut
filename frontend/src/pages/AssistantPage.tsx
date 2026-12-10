@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Bot, Send, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Send } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
-import { Badge, Button, Card, ErrorBanner } from '../components/UI';
+import { Badge, Button, Card, ErrorBanner, ZeroOutMark } from '../components/UI';
 
 interface ShortageEvidence {
   facility_name: string;
@@ -91,22 +91,7 @@ export const AssistantPage: React.FC = () => {
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
-      <div className="flex flex-wrap gap-2">
-        {SAMPLE_QUESTIONS.map((q) => (
-          <button
-            key={q}
-            type="button"
-            onClick={() => sendQuestion(q)}
-            disabled={loading}
-            className="text-xs px-3 py-1.5 rounded-full bg-white/80 backdrop-blur-md border border-slate-500 hover:border-brand-700 hover:bg-brand-50 text-slate-700 shadow-sm transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
-          >
-            <Sparkles className="w-3 h-3 text-brand-700" />
-            {q}
-          </button>
-        ))}
-      </div>
-
-      <Card className="p-5 space-y-4 min-h-[380px] flex flex-col justify-between">
+      <Card className="p-5 space-y-4 flex flex-col justify-between">
         <div className="space-y-4 overflow-y-auto max-h-[480px] pr-1">
           {messages.map((m, idx) => (
             <div
@@ -122,7 +107,7 @@ export const AssistantPage: React.FC = () => {
               >
                 {m.role === 'assistant' && (
                   <div className="flex items-center gap-2 mb-2">
-                    <Bot className="w-4 h-4 text-brand-700" />
+                    <ZeroOutMark className="h-7 w-7 shrink-0" />
                     <Badge variant="navy">{m.provider}</Badge>
                   </div>
                 )}
@@ -186,6 +171,23 @@ export const AssistantPage: React.FC = () => {
             </div>
           ))}
         </div>
+
+        {messages.length <= 1 && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {SAMPLE_QUESTIONS.map((q, idx) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => sendQuestion(q)}
+                disabled={loading}
+                className={`flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-white/70 p-3 text-left text-xs text-slate-700 shadow-sm transition-colors hover:border-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2 ${idx === SAMPLE_QUESTIONS.length - 1 ? 'sm:col-span-2' : ''}`}
+              >
+                <span>{q}</span>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-600" />
+              </button>
+            ))}
+          </div>
+        )}
 
         <form
           onSubmit={(e) => {

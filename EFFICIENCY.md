@@ -110,12 +110,12 @@ initial shell ships only the layout, auth context, UI primitives and login page.
 | Chunk | Raw | Gzip (Vite build output, final run) |
 |---|---|---|
 | `charts` (Recharts) | 457.64 kB | 120.22 kB |
-| `index` (app shell + shared, incl. ErrorBoundary + TanStack Query) | 248.75 kB | 80.21 kB |
+| `index` (app shell + shared, incl. ErrorBoundary + TanStack Query) | 248.27 kB | 80.17 kB |
 | `react-vendor` | 180.16 kB | 59.37 kB |
-| `icons` (lucide, tree-shaken) | 13.17 kB | 4.69 kB |
-| `index` CSS | 28.83 kB | 5.91 kB |
-| per-page chunks (14 lazy pages + icons) | 2.16 – 13.17 kB | 0.93 – 4.69 kB |
-| **Total JS (19 chunks)** | | **297,954 bytes gzip** (measured with `gzip -c dist/assets/*.js | wc -c` on the final build) |
+| `icons` (lucide, tree-shaken) | 13.66 kB | 4.84 kB |
+| `index` CSS | 29.48 kB | 6.03 kB |
+| per-page chunks (14 lazy pages + icons) | 2.16 – 14.17 kB | 0.94 – 4.84 kB |
+| **Total JS (19 chunks)** | | **298,929 bytes gzip** (measured with `gzip -c dist/assets/*.js | wc -c` on the final build) |
 
 Recharts is isolated in its own chunk and is only downloaded by the three pages that
 render charts (Dashboard, Reports, Facilities).
@@ -125,7 +125,7 @@ render charts (Dashboard, Reports, Facilities).
 - Predictions, Alerts, Reports and Users pages load through `useQueryResource` (TanStack Query): AbortController signals on every fetch, request deduplication by query key, and explicit cache invalidation on mutations.
 - `useCallback` memoises the loader so filter changes do not re-create handlers.
 - Tables render from already-derived arrays; no per-row API calls.
-- Production build on the final verification run: **Vite phase 1.02 s; full `npm run build` (`tsc && vite build`) wall 2.08 s; 0 bytes of stderr**.
+- Production build on the final verification run: **Vite phase 1.05 s; full `npm run build` (`tsc && vite build`) wall 2.08 s; 0 bytes of stderr**.
 - `index.html` is served `Cache-Control: no-cache, no-store, must-revalidate` while hashed `/assets/*` chunks are `immutable` for 1 year (`main.py::add_cache_headers`), so a redeploy can never strand a cached shell on vanished chunks; the `ErrorBoundary` is the second line of defence.
 
 ## 4. Resource Footprint
@@ -133,6 +133,6 @@ render charts (Dashboard, Reports, Facilities).
 | Resource | Value |
 |---|---|
 | Repository (incl. `.git`) | **< 3 MB** (2,594,635 bytes measured pre-commit for this change set: 1,197,431 tracked + 1,397,204 `.git`; CI hygiene job enforces < 10 MB on a fresh clone) |
-| Frontend JS shipped (gzip, all 19 chunks) | 297,954 bytes (measured `gzip -c dist/assets/*.js | wc -c` on the final build) |
+| Frontend JS shipped (gzip, all 19 chunks) | 298,929 bytes (measured `gzip -c dist/assets/*.js | wc -c` on the final build) |
 | Backend runtime deps | FastAPI, SQLAlchemy, OR-Tools, scikit-learn, NumPy |
 | Background threads | exactly one bounded warmup worker, joined on shutdown (`prediction_worker.shutdown(timeout=2.0)`) |
