@@ -59,3 +59,6 @@ playwright-report/
 blob-report/
 .playwright/
 playwright/.cache/
+
+# Vercel CLI link state (project settings live on Vercel, never committed)
+.vercel/

@@ -9,7 +9,7 @@ repository, at the commit being evaluated.
 
 | Suite | Command | Result | Coverage |
 |---|---|---|---|
-| Backend (pytest) | `cd backend && PYTHONDONTWRITEBYTECODE=1 pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml` | **245 passed, 0 failed, 2 skipped** (76.94 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **96.62 %** statements (`coverage.xml`: 3,773 lines covered / 3,905 valid, line-rate 0.9662, 132 missed) / **86.39 %** branches (`coverage.xml`: 838 branches covered / 970 valid, branch-rate 0.8639); combined 95 % |
+| Backend (pytest) | `cd backend && PYTHONDONTWRITEBYTECODE=1 pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml` | **252 passed, 0 failed, 2 skipped** (84.13 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **96.58 %** statements (`coverage.xml`: 3,814 lines covered / 3,949 valid, line-rate 0.9658, 135 missed) / **86.33 %** branches (`coverage.xml`: 846 branches covered / 980 valid, branch-rate 0.8633); combined 95 % |
 | Frontend (vitest) | `cd frontend && npm run test:coverage` | **123 passed, 0 failed** (10 files, zero stderr) | **98.87 %** statements / **90.88 %** branches / **77.77 %** funcs |
 | Backend lint | `cd backend && ruff check app tests` | **All checks passed** (0 errors) | — |
 | Backend type check | `cd backend && mypy app` | **Success: no issues found in 64 source files** (strict: `disallow_untyped_defs`, `check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `warn_unused_ignores`; config in `backend/pyproject.toml`) | — |
@@ -19,9 +19,9 @@ repository, at the commit being evaluated.
 | Playwright E2E | `npx playwright test` (repo root) | **2 passed** (Chromium, local run: full workflow with API-verified stock increases + real-browser axe audit incl. color-contrast) | — |
 | PostgreSQL CI job | `alembic upgrade head` + `alembic check` + `pytest tests/test_postgres_integration.py` (CI service `postgres:16-alpine`) | **2 passed** against local PostgreSQL 16 (Docker) with `TEST_DATABASE_URL` (schema/rollback + concurrent-transfer lock); locally skipped without the env var (2 skipped above) | — |
 | Dependencies audit | `npm audit --omit=dev` / `npm audit` | **Production: 0 vulnerabilities (exit 0). Full: 2 moderate (exit 1)** — the `vitest`/`@vitest/coverage-v8` version-range entries for GHSA-82fw-gwwq-j7x9; resolved `@vitest/mocker` (4.1.12), `tinypool` (2.2.0), `glob` (14.0.9) and `minimatch` (11.0.12) are patched via `package.json` overrides on the clean non-breaking vitest 3.2.7 line (vitest 4/5 changed v8 statement accounting to 82.25 % and introduced jsdom uncaught-error reporting, so 3.2.7 + overrides is retained) | — |
-| **Total automated tests** | | **368 passed locally** (245 backend + 123 frontend), plus 2 PostgreSQL-gated tests (passing with `TEST_DATABASE_URL`) and 2 Playwright E2E tests in their own harness | |
+| **Total automated tests** | | **375 passed locally** (252 backend + 123 frontend), plus 2 PostgreSQL-gated tests (passing with `TEST_DATABASE_URL`) and 2 Playwright E2E tests in their own harness | |
 
-## 2. Backend Suite (247 collected: 245 passed + 2 PostgreSQL-gated skips locally)
+## 2. Backend Suite (254 collected: 252 passed + 2 PostgreSQL-gated skips locally)
 
 | File | Tests | What it proves |
 |---|---|---|
@@ -43,8 +43,9 @@ repository, at the commit being evaluated.
 | `tests/test_procurement_chain.py` | 1 | Atomic approve -> linked PurchaseOrder (`recommendation_id`, `estimated_cost`): PO count +1 with link set, re-analyze creates NO duplicate pending rec for the approved pair, PO receipt increases inventory total and batch quantity by exactly the PO quantity |
 | `tests/test_hardening.py` | 7 | Production reset-demo -> 403 with users untouched, CSV formula-cell escaping (`= + - @ \t \r`), procurement officer cannot mutate inventory (403), dashboard activity audit logs hidden from facility managers, redistribution weights reject inf/NaN, simulation donor rule (MED-Y no donor / MED-X FAC-B donor), zero-demand prediction `days_of_stock is None` |
 | `tests/test_trusted_hosts.py` | 2 | `render.yaml` declares `TRUSTED_HOSTS` + `ADMIN_*`; production `TrustedHostMiddleware` accepts listed host (200 `/health`) and rejects untrusted host (400) |
+| `tests/test_vercel_deployment.py` | 7 | Vercel serverless proofs: `api/index.py` re-exports the FastAPI app from the repo root, `vercel.json` (Vite build/output, `maxDuration: 60`, `/api/(.*)` + `/health` rewrites in order, SPA fallback, immutable/no-cache headers), root `requirements.txt` is runtime-only (mirrors `backend/requirements.txt` minus pytest/pytest-cov/ruff/mypy), `NullPool` engine under `VERCEL=1` (subprocess probe), worker `run_inline` completes without spawning a thread, `VERCEL=1` `POST /api/predictions/run` returns 202 with an already-completed tracked job (no `submit`/`trigger`, no new warmup thread), and the Vercel lifespan warms inline once on initial seed without `trigger`/`shutdown` |
 
-### Coverage by module (backend, combined 95 % — authoritative `coverage.xml` root: 3,773/3,905 lines = 96.62 %, 838/970 branches = 86.39 %)
+### Coverage by module (backend, combined 95 % — authoritative `coverage.xml` root: 3,814/3,949 lines = 96.58 %, 846/980 branches = 86.33 %)
 
 Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `frontend/dist` present, as in a fresh clone), per-module combined `Cover`:
 
@@ -55,12 +56,12 @@ Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `fron
 | `app/api/assistant.py` | 100 % | `app/api/auth.py` | 88 % |
 | `app/api/batches.py` | 98 % | `app/api/dashboard.py` | 100 % |
 | `app/api/facilities.py` | 100 % | `app/api/inventory.py` | 97 % |
-| `app/api/medicines.py` | 100 % | `app/api/predictions.py` | 93 % |
+| `app/api/medicines.py` | 100 % | `app/api/predictions.py` | 94 % |
 | `app/api/procurement.py` | 94 % | `app/api/redistribution.py` | 91 % |
 | `app/api/reports.py` | 98 % | `app/api/simulation.py` | 100 % |
 | `app/api/transfers.py` | 100 % | `app/core/config.py` | 100 % |
 | `app/core/permissions.py` | 89 % | `app/core/security.py` | 98 % |
-| `app/database/base.py` | 100 % | `app/database/session.py` | 96 % |
+| `app/database/base.py` | 100 % | `app/database/session.py` | 90 % |
 | `app/main.py` | 86 % | `app/ml/forecasting.py` | 95 % |
 | `app/models/models.py` | 100 % | `app/schemas/assistant.py` | 100 % |
 | `app/schemas/auth.py` | 96 % | `app/schemas/facilities.py` | 100 % |
@@ -72,7 +73,7 @@ Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `fron
 | `app/services/assistant/engine.py` | 88 % | `app/services/assistant/entities.py` | 100 % |
 | `app/services/assistant/intent.py` | 95 % | `app/services/assistant_service.py` | 100 % |
 | `app/services/expiry_service.py` | 100 % | `app/services/intelligence_service.py` | 100 % |
-| `app/services/prediction_worker.py` | 89 % | `app/services/predictions_service.py` | 97 % |
+| `app/services/prediction_worker.py` | 90 % | `app/services/predictions_service.py` | 97 % |
 | `app/services/procurement_service.py` | 87 % | `app/services/redistribution_service.py` | 89 % |
 | `app/services/simulation_service.py` | 93 % | `app/services/transfer_service.py` | 86 % |
 | `app/utils/audit.py` | 100 % | `app/utils/queries.py` | 100 % |
@@ -176,7 +177,7 @@ coverage: {
 - `backend/app/main.py` pre-builds the OpenAPI schema at import (`app.openapi()`), so every
   route dependant is constructed single-threaded at startup instead of lazily in request
   worker threads. The backend suite therefore records **0 warnings** on a fresh clone
-  without `frontend/dist` (all 245 backend tests pass with no `warnings summary`; the 2 PostgreSQL-gated tests report as skipped without `TEST_DATABASE_URL` and pass against local PostgreSQL 16).
+  without `frontend/dist` (all 252 backend tests pass with no `warnings summary`; the 2 PostgreSQL-gated tests report as skipped without `TEST_DATABASE_URL` and pass against local PostgreSQL 16).
 
 ## 6. Continuous Integration
 

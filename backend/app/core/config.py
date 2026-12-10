@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./zeroout.db"
 
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:8000"
+    # Exact deployed hostname(s) only (comma-separated, no scheme, no
+    # wildcards). On Vercel set this in Environment Variables to the
+    # exact project hostname, e.g. TRUSTED_HOSTS=zeroout-pos.vercel.app.
+    # VERCEL_URL (per-deployment previews) is deliberately NOT trusted
+    # automatically; add a preview hostname here explicitly if needed.
     TRUSTED_HOSTS: str = "localhost,127.0.0.1"
 
     # Demo seeding is disabled by default in production. Set explicitly to

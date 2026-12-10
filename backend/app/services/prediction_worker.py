@@ -186,6 +186,59 @@ class PredictionBackgroundWorker:
             self._start_locked(spec)
             return spec.job_id
 
+    def run_inline(
+        self,
+        runner: Callable[[Session], Sequence[object]] = run_predictions,
+        session_factory: Callable[[], Session] = SessionLocal,
+        facility_id: Optional[int] = None,
+        medicine_id: Optional[int] = None,
+    ) -> PredictionJobStatus:
+        """Execute one scoped job synchronously in the caller's thread.
+
+        Serverless path (``VERCEL=1``): Vercel freezes daemon threads
+        after a function invocation returns, so a background prediction
+        thread may never run to completion. Running inline registers the
+        same tracked job (so ``GET /api/predictions/status?job_id=...``
+        reports ``completed`` on the first poll) without spawning any
+        thread. Non-Vercel callers keep using submit()/trigger().
+        """
+        spec = _JobSpec(
+            job_id=uuid.uuid4().hex,
+            runner=runner,
+            session_factory=session_factory,
+            max_retries=0,
+            retry_delay_seconds=0.0,
+            force=True,
+            facility_id=facility_id,
+            medicine_id=medicine_id,
+        )
+        with self._lock:
+            self._stop_event.clear()
+            self._is_running = True
+            self._status = "running"
+            self._last_error = None
+            self._current_job_id = spec.job_id
+            self._current_spec = spec
+            self._register_job_locked(spec, "running")
+        try:
+            self._execute_spec(spec)
+        finally:
+            with self._lock:
+                self._is_running = False
+                self._current_spec = None
+        job = self.get_job(spec.job_id)
+        if job is None:  # pragma: no cover - defensive: job was just registered
+            return PredictionJobStatus(
+                job_id=spec.job_id,
+                status="failed",
+                last_count=0,
+                attempts=0,
+                last_error="Prediction warmup failed; see server logs",
+                facility_id=facility_id,
+                medicine_id=medicine_id,
+            )
+        return job
+
     def trigger(
         self,
         session_factory: Callable[[], Session] = SessionLocal,

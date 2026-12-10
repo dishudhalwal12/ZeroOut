@@ -1,0 +1,20 @@
+# Vercel Python Function runtime dependencies (production only).
+# Mirrors backend/requirements.txt minus dev/test tooling
+# (pytest, pytest-cov, ruff, mypy) so the serverless bundle stays
+# well under Vercel's 500 MB uncompressed limit. Keep in sync with
+# backend/requirements.txt.
+fastapi==0.166.0
+uvicorn[standard]==0.56.0
+sqlalchemy==2.1.10
+alembic==1.20.1
+pydantic==2.14.4
+pydantic-settings==2.16.4
+email-validator==2.4.0
+psycopg[binary]==3.3.10
+argon2-cffi==25.1.0
+PyJWT==2.15.1
+slowapi==0.1.10
+numpy==2.5.5
+scikit-learn==1.9.1
+ortools==9.15.6755
+httpx==0.29.0

@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import date
 from typing import Any, Dict, List, Optional
 
@@ -123,6 +124,36 @@ def trigger_predictions(
         )
         db.commit()
         return _serialize_predictions(db, preds)
+
+    if os.getenv("VERCEL") == "1":
+        # Serverless: daemon threads freeze after the invocation returns,
+        # so run the scoped job inline on this request's session. The job
+        # is already completed when the 202 is returned, and stays
+        # tracked in the worker registry for the first /status poll.
+        def _inline_runner(session: Session) -> List[Prediction]:
+            return run_predictions(session, facility_id=fac_id, medicine_id=payload.medicine_id)
+
+        # Capture before the run: the worker closes its session on
+        # completion, which would detach current_user afterwards.
+        user_id = current_user.id
+        job = prediction_worker.run_inline(
+            runner=_inline_runner,
+            session_factory=lambda: db,
+            facility_id=fac_id,
+            medicine_id=payload.medicine_id,
+        )
+        log_audit(
+            db,
+            user_id,
+            "PREDICTIONS_RUN",
+            "prediction",
+            None,
+            f"Executed stockout & ML demand forecasting inline (serverless) "
+            f"job {job['job_id']} for {job['last_count']} facility-medicine pairs.",
+        )
+        db.commit()
+        accepted = PredictionRunAccepted(job_id=job["job_id"], status=job["status"], sync=False)
+        return JSONResponse(status_code=202, content=accepted.model_dump(mode="json"))
 
     def _runner(session: Session) -> List[Prediction]:
         return run_predictions(session, facility_id=fac_id, medicine_id=payload.medicine_id)

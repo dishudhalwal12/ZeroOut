@@ -1,6 +1,7 @@
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 import logging
+import os
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -35,7 +36,7 @@ from app.core.config import Settings, get_settings
 from app.core.security import limiter
 from app.database.base import Base
 from app.database.session import SessionLocal, engine, get_db
-from app.models import Prediction
+from app.models import Prediction, User
 from app.services.prediction_worker import prediction_worker
 from app.utils.seed import initialize_database
 
@@ -87,24 +88,36 @@ def validate_production_secret(cfg: Settings) -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
-    # Production schema comes exclusively from Alembic (never create_all);
-    # local dev/test may create tables when Alembic was not run manually.
-    # Demo seeding runs only outside production (or ALLOW_DEMO_SEED=true);
-    # in production the initial admin is bootstrapped from ADMIN_* env vars.
+    # Production schema comes exclusively from Alembic (never create_all)
+    # on Render/Docker; local dev/test may create tables when Alembic was
+    # not run manually. Demo seeding runs only outside production (or
+    # ALLOW_DEMO_SEED=true); in production the initial admin is
+    # bootstrapped from ADMIN_* env vars.
+    #
+    # Vercel serverless (VERCEL=1) differs in two ways: there is no
+    # release-phase migration step, so schema creation is idempotent
+    # create_all on cold start (a no-op when Alembic already ran), and
+    # daemon threads freeze after each invocation, so predictions are
+    # warmed inline -- never via the background thread -- the one time
+    # the demo seed first populates an empty database.
     validate_production_secret(settings)
+    is_vercel = os.getenv("VERCEL") == "1"
     needs_warmup = False
+    seeded_now = False
     try:
-        if settings.ENVIRONMENT != "production":
+        if settings.ENVIRONMENT != "production" or is_vercel:
             Base.metadata.create_all(bind=engine)
         db = SessionLocal()
         try:
-            initialize_database(
+            had_users = db.query(User).count() == 0
+            result = initialize_database(
                 db,
                 environment=settings.ENVIRONMENT,
                 allow_demo_seed=settings.allow_demo_seed,
                 admin_email=settings.ADMIN_EMAIL,
                 admin_password=settings.ADMIN_PASSWORD,
             )
+            seeded_now = had_users and "facilities" in result and result.get("status") != 0
             needs_warmup = db.query(Prediction).count() == 0
         finally:
             db.close()
@@ -118,11 +131,23 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
         logger.exception("Error during application startup initialization")
 
     if needs_warmup:
-        prediction_worker.trigger()
+        if is_vercel:
+            if seeded_now:
+                # One-time synchronous warm on the initial demo seed so
+                # judges see populated predictions immediately; failures
+                # are logged, never fatal -- POST /api/predictions/run
+                # also runs inline on Vercel and can be retried.
+                try:
+                    prediction_worker.run_inline()
+                except Exception:
+                    logger.exception("Inline prediction warmup failed on initial seed")
+        else:
+            prediction_worker.trigger()
 
     yield
 
-    prediction_worker.shutdown(timeout=2.0)
+    if not is_vercel:
+        prediction_worker.shutdown(timeout=2.0)
 
 
 def _is_production(environment: str) -> bool:
