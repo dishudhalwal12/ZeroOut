@@ -14,7 +14,7 @@ Built for the PromptWars × Technical Community University challenge:
 | **Stack** | React 18 + TypeScript + Vite + Tailwind · FastAPI + SQLAlchemy 2 + Pydantic v2 · PostgreSQL / SQLite · scikit-learn · Google OR-Tools |
 | **Tests** | **368 automated tests passing** (245 backend pytest · 123 frontend vitest) + 2 Playwright E2E · 2 PostgreSQL-gated (pass with `TEST_DATABASE_URL`) |
 | **Coverage** | **96.62 %** backend statements (3,905 stmts, 132 missed) / **86.39 %** backend branches (`coverage.xml` branch-rate, 838/970) · **98.87 %** frontend statements (90.88 % branches, 77.77 % funcs) |
-| **Repo size** | **< 3 MB including `.git`** (2.13 MB measured for this change set pre-commit; CI enforces < 10 MB) · single branch `main` on `origin` |
+| **Repo size** | **< 3 MB including `.git`** (2.98 MB measured for this change set pre-commit; CI enforces < 10 MB) · single branch `main` on `origin` |
 | **Data** | 100 % simulated (`seed=42`) — no patient or hospital data |
 
 ---
@@ -256,6 +256,18 @@ case for all 356 pairs in the bounded background worker; cache hits are ~0 ms).
 | **Analytics & Reports** | Cross-network summary, accessible charts, CSV export |
 | **Alerts & Audit** | Unresolved stockout alerts, resolve action, append-only audit log |
 | **Users & Settings** | Role management (System Admin), demo reseed |
+
+## Platform Walkthrough & Screenshots
+
+| View | What It Demonstrates | Screenshot |
+| :--- | :--- | :---: |
+| **1. Role-Based Access & Login** | Split editorial showcase paired with `httpOnly` cookie authentication, rotating refresh tokens, and one-click local demo role quick-fills (`Network Admin`, `System Admin`, `Facility A Manager`, `Procurement Officer`). | <img src="docs/screenshots/01-login.webp" alt="ZeroOut role-based login screen" width="420" /> |
+| **2. Command Dashboard & Network Pulse** | Live network KPIs (`12` facilities, `32` essential medicines, `356` monitored pairs), risk distribution donut, 30-day consumption ComposedChart, FEFO expiry watchlist, and facility inventory comparison. | <img src="docs/screenshots/02-dashboard.webp" alt="ZeroOut command dashboard" width="420" /> |
+| **3. Demand & Stockout Forecast** | Chronological ML model selection (`Moving Average`, `Random Forest`, `Gradient Boosting`), DOS/ROP urgency bars, empirical demand uncertainty bands, and per-prediction ML feature drivers. | <img src="docs/screenshots/03-predictions.webp" alt="ZeroOut stockout predictions" width="420" /> |
+| **4. Expiry Radar (FEFO)** | Batch-level First-Expiry-First-Out consumption projection, wastage-at-risk detection across Expired / Critical (`<=15d`) / Approaching (`16-45d`) / Safe windows, and quarantined disposal workflow. | <img src="docs/screenshots/04-expiry-fefo.webp" alt="ZeroOut FEFO expiry radar" width="420" /> |
+| **5. Smart Redistribution (OR-Tools)** | Constrained MIP surplus-to-shortage matching enforcing donor safety buffers (`safety + 7d`), batch `expiry > transit + 7d`, and cold-chain storage compatibility, with deterministic FEFO fallback. | <img src="docs/screenshots/05-redistribution.webp" alt="ZeroOut smart redistribution engine" width="420" /> |
+| **6. Order Planning & PO Chain** | Lead-time-aware procurement recommendations accounting for stock, expected demand, incoming POs, and planned transfers—atomically generating linked `PurchaseOrder` records on approval. | <img src="docs/screenshots/06-procurement.webp" alt="ZeroOut procurement planning" width="420" /> |
+| **7. Supply Copilot (Grounded AI)** | Structured intent/entity routing backed by live facility-scoped database evidence (with optional Gemini narrative verification and automatic deterministic fallback explaining WHY, WHICH facilities, and WHICH action). | <img src="docs/screenshots/07-copilot.webp" alt="ZeroOut supply copilot assistant" width="420" /> |
 
 ## 4. Assumptions
 
