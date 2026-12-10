@@ -1,3 +1,11 @@
+"""
+What-if simulation endpoint (POST /api/simulation/run).
+
+Thin adapter over simulation_service.run_simulation: verifies the
+caller may access the requested facility, then returns delta DOS/
+risk metrics without writing any rows.
+"""
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
@@ -19,6 +27,7 @@ def simulate_scenario(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> SimulationResponse:
+    """POST /api/simulation/run (10/min): facility-checked what-if simulation (404 when the pair has no inventory)."""
     verify_facility_access(current_user, payload.facility_id)
     result = run_simulation(db, payload)
     if result is None:

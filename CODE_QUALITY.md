@@ -13,13 +13,15 @@ backend/app/
 ├── main.py                 # app assembly, security headers, SPA hosting, prod-secret fail-fast
 ├── api/                    # 13 routers — HTTP only: auth, validation, scoping
 ├── schemas/                # Pydantic v2 contracts split by domain (auth, facilities, inventory, predictions, assistant, ...), re-exported by schemas/__init__.py
-├── models/                 # 15 SQLAlchemy 2.x ORM models (incl. refresh/revoked tokens)
+├── models/                 # 16 SQLAlchemy 2.x ORM models (13 domain tables in models.py + refresh/revoked/audit security models)
 ├── algorithms/             # pure, deterministic decision logic (no DB, no I/O)
 │   ├── stockout.py         # DOS, ROP, risk tiers, stockout projection
 │   ├── expiry.py           # FEFO projection + recommended_action
-│   ├── optimization.py     # OR-Tools MIP + deterministic fallback
+│   ├── optimization.py     # OR-Tools MIP orchestration + deterministic fallback
+│   ├── _solver.py          # CBC solver adapter (lazy OR-Tools, hard time/edge caps)
+│   ├── _plan_types.py      # donor/receiver/plan dataclasses shared by solver + optimizer
 │   └── procurement.py      # purchase quantity, urgency, required-by date
-├── ml/forecasting.py       # model selection + chronological validation
+├── ml/                     # forecasting.py (model selection + cache) + features.py (lag/calendar matrix)
 ├── services/               # orchestration across algorithms + persistence
 │   ├── predictions_service.py    # ML forecasts + stockout persistence (SHA-256 forecast cache)
 │   ├── expiry_service.py         # FEFO overview + version-keyed cache
@@ -31,10 +33,12 @@ backend/app/
 │   ├── assistant/               # intent.py (Intent classifier), entities.py, context.py, engine.py (grounding + Gemini)
 │   ├── assistant/ engine.py      # answer engine (direct imports; no facade module)
 │   ├── transfer_service.py       # transfer state machine + stock reconciliation
-│   └── prediction_worker.py      # bounded background warmup thread
+│   ├── transfer_validation.py    # manual-transfer expiry/storage guard shared by create/dispatch
+│   ├── prediction_worker.py      # bounded background warmup thread (queueing/coalescing)
+│   └── prediction_execution.py   # job execution engine (retries, callbacks, outcomes)
 ├── core/                   # settings, security primitives, RBAC
-├── database/               # engine/session/base
-└── utils/                  # audit trail, query helpers, deterministic seed (+ seed_catalog.py data/builders)
+├── database/               # engine/session/base + reconcile.py (additive Vercel schema reconcile)
+└── utils/                  # audit trail, query helpers, deterministic seed (+ seed_catalog.py data/builders, seed_consumption.py history generator)
 ```
 
 **Why this matters:** the four decision algorithms import **zero** database or web
@@ -46,8 +50,8 @@ routers contain no business math; the services contain no SQL string building.
 | Layer | Mechanism | Status |
 |---|---|---|
 | Backend request/response | Pydantic v2 with `Field(min_length=…, ge=…, le=…)` constraints on quantity/length/range fields; typed `AssistantContext`/`PredictionOut` (uncertainty + feature-importance fields, zero `Any` anywhere in `backend/app` (explicit `response_model` schemas for every endpoint; grep `\bAny\b` = 0 hits)) | Domain modules under `backend/app/schemas/` re-exported by `schemas/__init__.py` |
-| Backend static types | `mypy` (`check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `strict_equality`) | `mypy app` -> *Success: no issues found in 68 source files* (strict `disallow_untyped_defs`; config in `backend/pyproject.toml`, CI gate) |
-| Backend ORM | SQLAlchemy 2.x typed models with explicit columns and relationships | `backend/app/models/models.py` |
+| Backend static types | `mypy` (`check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `strict_equality`) | `mypy app` -> *Success: no issues found in 77 source files* (strict `disallow_untyped_defs`; config in `backend/pyproject.toml`, CI gate) |
+| Backend ORM | SQLAlchemy 2.x typed models with explicit columns and relationships | `backend/app/models/models.py` + `security_models.py` |
 | Frontend | TypeScript `strict: true`, **`noUnusedLocals: true`**, **`noUnusedParameters: true`** | `frontend/tsconfig.json`; `tsc --noEmit` exits 0 |
 | Frontend state | Typed interfaces per page (e.g. `AtRiskBatch`, `SupportingData`, `ShortageEvidence`) | `frontend/src/pages/*.tsx` |
 
@@ -78,15 +82,23 @@ unused frontend dependencies `clsx` / `tailwind-merge` (`frontend/package.json`)
 ## 4. Duplication Removal
 
 `backend/app/api/predictions.py` previously carried two serializers. There is now a
-single `_serialize_predictions(db, preds)` bulk loader (one facility map, one medicine
+single `_serialize_predictions(db, preds)` bulk loader (in `predictions_helpers.py`) (one facility map, one medicine
 map, one usable-stock map); the single-object path delegates to it, so field parity is
 guaranteed by construction. The test-coupled `services/assistant_service.py` facade is
 deleted — routers and tests import `app.services.assistant.engine`/`intent`/`context`
-directly. `frontend/src/pages/DashboardPage.tsx` (477 lines) is split into
+directly. `frontend/src/pages/DashboardPage.tsx` is split into
 `components/dashboard/NetworkPulseHero.tsx`, `DashboardCharts.tsx`, and
-`ActivityFeeds.tsx` (page now 230 lines), shared chart colors live in
-`frontend/src/constants/charts.ts`, and `backend/app/utils/seed.py` (554 lines) is
-split with static catalogs/scenario builders in `seed_catalog.py` (seed.py now 216 lines).
+`ActivityFeeds.tsx` (page now 162 lines), shared chart colors live in
+`frontend/src/constants/charts.ts`, and `backend/app/utils/seed.py` is
+split with static catalogs/scenario builders in `seed_catalog.py` plus
+`seed_consumption.py` (seed.py now 235 lines). Every production file in
+`backend/app/` and `frontend/src/` is at or under 380 lines (largest:
+`api/auth.py` at 378) — oversized modules are split by concern
+(`ml/features.py`, `algorithms/_solver.py` + `_plan_types.py`,
+`models/security_models.py`, `database/reconcile.py`,
+`api/predictions_helpers.py`, `services/prediction_execution.py`,
+`services/transfer_validation.py`, `pages/predictionTypes.ts`), with
+legacy import names preserved via re-exports/wrappers.
 
 ## 5. Error Handling Contract
 

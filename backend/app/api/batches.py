@@ -1,3 +1,11 @@
+"""
+Batch registry and FEFO expiry endpoints (prefix /api).
+
+Batch CRUD is role-gated and facility-scoped (eager-loaded inventory/
+facility/medicine to avoid N+1); expiry overview/at-risk delegate to
+the version-keyed expiry service.
+"""
+
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -24,6 +32,7 @@ router = APIRouter(prefix="/api", tags=["Batches & Expiry"])
 
 
 def _serialize_batch(b: MedicineBatch) -> BatchOut:
+    """Serialize one batch with facility/medicine names (eager-loaded) and computed days/category."""
     ref = date.today()
     return BatchOut(
         id=b.id,
@@ -52,6 +61,7 @@ def list_batches(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[BatchOut]:
+    """GET /api/batches: facility-scoped, bounded batch list with eager-loaded relations."""
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     q = (
@@ -78,6 +88,7 @@ def create_batch(
         require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])
     ),
 ) -> BatchOut:
+    """POST /api/batches (201): create a batch on an inventory row of an accessible facility; audited."""
     inv = db.query(Inventory).filter(Inventory.id == payload.inventory_id).first()
     if not inv:
         raise HTTPException(status_code=404, detail="Inventory record not found")
@@ -110,6 +121,7 @@ def update_batch(
         require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])
     ),
 ) -> BatchOut:
+    """PUT /api/batches/{id}: update a batch in an accessible facility (404 when out of scope)."""
     batch = db.query(MedicineBatch).filter(MedicineBatch.id == batch_id).first()
     if not batch:
         raise HTTPException(status_code=404, detail="Batch not found")
@@ -142,6 +154,7 @@ def delete_batch(
         require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])
     ),
 ) -> None:
+    """DELETE /api/batches/{id} (204): delete a batch in an accessible facility; invalidates expiry cache."""
     batch = db.query(MedicineBatch).filter(MedicineBatch.id == batch_id).first()
     if not batch:
         raise HTTPException(status_code=404, detail="Batch not found")
@@ -160,6 +173,7 @@ def expiry_overview(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> ExpiryOverviewPayload:
+    """GET /api/expiry/overview: category counts/units and at-risk batches for the caller's scope."""
     facility_id = resolve_facility_scope(current_user, facility_id)
     return get_expiry_overview(db, facility_id=facility_id)
 
@@ -170,5 +184,6 @@ def expiry_at_risk(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[ExpiryBatchData]:
+    """GET /api/expiry/at-risk: at-risk FEFO rows for the caller's scope (bounded)."""
     facility_id = resolve_facility_scope(current_user, facility_id)
     return get_expiry_overview(db, facility_id=facility_id)["at_risk_batches"]

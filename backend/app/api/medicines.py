@@ -1,3 +1,11 @@
+"""
+Medicine catalog endpoints (prefix /api/medicines).
+
+Catalog reads require authentication; create/update are gated to
+System/Network Administrator and Procurement Officer, delete to
+System Administrator, all audited.
+"""
+
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
@@ -27,6 +35,7 @@ def list_medicines(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ) -> list[Medicine]:
+    """GET /api/medicines: bounded catalog list for any authenticated user."""
     return db.query(Medicine).order_by(Medicine.id.asc()).offset(offset).limit(limit).all()
 
 
@@ -36,6 +45,7 @@ def create_medicine(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER])),
 ) -> Medicine:
+    """POST /api/medicines (201): create a medicine with a validated criticality; audited."""
     if payload.criticality not in VALID_CRITICALITY:
         raise HTTPException(status_code=400, detail=f"Invalid criticality. Must be one of: {sorted(VALID_CRITICALITY)}")
     if db.query(Medicine).filter(Medicine.medicine_code == payload.medicine_code).first():
@@ -56,6 +66,7 @@ def update_medicine(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER])),
 ) -> Medicine:
+    """PUT /api/medicines/{id}: update a medicine (criticality validated); audited."""
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")
@@ -76,6 +87,7 @@ def delete_medicine(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
 ) -> None:
+    """DELETE /api/medicines/{id} (204, System Admin): delete a medicine; audited."""
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")

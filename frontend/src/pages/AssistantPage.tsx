@@ -46,7 +46,7 @@ export const AssistantPage: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      text: 'Welcome to the ZeroOut Decision Assistant. Ask any operational question about stockout risks, transferable surplus, expiry batches, or procurement planning.',
+      text: 'Welcome to the ZeroOut Decision Assistant. Ask an operational question about stockout risks, transferable surplus, expiry batches, or procurement planning.',
       provider: 'Grounded Supply-Chain Intelligence',
     },
   ]);

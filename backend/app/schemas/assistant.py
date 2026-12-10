@@ -1,18 +1,23 @@
+"""Pydantic v2 schemas for assistant request/response and grounded-evidence context."""
+
 
 from pydantic import BaseModel, Field
 
 
 class AssistantChatRequest(BaseModel):
+    """Assistant chat request: question plus optional facility scope."""
     question: str = Field(min_length=2, max_length=1000)
     facility_id: int | None = None
 
 
 class IncomingOrderInfo(BaseModel):
+    """Confirmed inbound PO evidence attachable to assistant context."""
     delivery_date: str
     quantity: int
 
 
 class SurgeInfo(BaseModel):
+    """What-if surge projection evidence (+30% demand) in assistant context."""
     daily_demand: float
     days_of_stock: float | None = None
     predicted_stockout_date: str | None = None
@@ -20,6 +25,7 @@ class SurgeInfo(BaseModel):
 
 
 class CriticalShortageInfo(BaseModel):
+    """One Critical/High shortage with root-cause factors in assistant context."""
     facility: int
     facility_name: str
     medicine_name: str
@@ -35,6 +41,7 @@ class CriticalShortageInfo(BaseModel):
 
 
 class ExpiringBatchInfo(BaseModel):
+    """One at-risk batch with its FEFO recommended action in assistant context."""
     batch_number: str
     facility_name: str
     medicine_name: str
@@ -46,6 +53,7 @@ class ExpiringBatchInfo(BaseModel):
 
 
 class PendingRedistributionInfo(BaseModel):
+    """One pending redistribution proposal summarized for the assistant."""
     quantity: int
     priority: str
     explanation: str
@@ -57,6 +65,7 @@ class PendingRedistributionInfo(BaseModel):
 
 
 class PendingProcurementInfo(BaseModel):
+    """One pending procurement recommendation summarized for the assistant."""
     facility_id: int = 0
     facility_name: str = "Unknown"
     medicine_id: int = 0
@@ -77,6 +86,7 @@ class AssistantContext(BaseModel):
 
 
 class AssistantChatResponse(BaseModel):
+    """Assistant response: answer, provider, structured evidence, intent, matched entities."""
     answer: str
     provider: str
     supporting_data: AssistantContext

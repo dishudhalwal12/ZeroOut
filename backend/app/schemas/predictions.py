@@ -1,14 +1,18 @@
+"""Pydantic v2 schemas for prediction run/list/status/compare contracts."""
+
 from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class PredictionRunRequest(BaseModel):
+    """Optional facility/medicine filters for POST /api/predictions/run."""
     facility_id: int | None = None
     medicine_id: int | None = None
 
 
 class PredictionOut(BaseModel):
+    """Serialized prediction incl. demand/DOS uncertainty bands and drivers."""
     id: int
     facility_id: int
     facility_name: str
@@ -57,6 +61,7 @@ class PredictionJobOut(BaseModel):
 
 
 class PredictionStatusOut(BaseModel):
+    """Worker/persisted job status incl. scoped persisted count."""
     is_running: bool
     status: str
     last_error: str | None = None
@@ -68,12 +73,14 @@ class PredictionStatusOut(BaseModel):
 
 
 class ModelComparisonOut(BaseModel):
+    """One candidate model's MAE/RMSE in a comparison."""
     model: str
     mae: float | None = None
     rmse: float | None = None
 
 
 class PredictionCompareOut(BaseModel):
+    """Fresh MA/RF/GB comparison for one prediction's pair."""
     prediction_id: int
     selected_model: str
     history_days: int

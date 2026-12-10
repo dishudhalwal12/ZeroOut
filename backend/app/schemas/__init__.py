@@ -1,3 +1,9 @@
+"""
+Pydantic v2 schemas re-exported by domain (auth, facilities,
+inventory, predictions, procurement, redistribution, reports,
+simulation, transfers, dashboard, assistant).
+"""
+
 from app.schemas.assistant import (
     AssistantChatRequest,
     AssistantChatResponse,

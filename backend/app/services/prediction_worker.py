@@ -1,3 +1,12 @@
+"""
+Bounded background prediction worker.
+
+Single daemon thread executes scoped prediction jobs sequentially;
+same-scope submits coalesce, different scopes queue (never dropped),
+tracked jobs are capped at MAX_TRACKED_JOBS, and outcomes persist
+through caller callbacks. On Vercel, run_inline executes synchronously.
+"""
+
 import logging
 import threading
 import uuid
@@ -6,7 +15,7 @@ from collections.abc import Callable, Sequence
 from sqlalchemy.orm import Session
 
 from app.database.session import SessionLocal
-from app.models import Prediction
+from app.services import prediction_execution
 from app.services.prediction_job_types import PredictionJobStatus, WorkerStatus, _JobSpec
 from app.services.predictions_service import run_predictions
 
@@ -26,6 +35,7 @@ class PredictionBackgroundWorker:
     """
 
     def __init__(self) -> None:
+        """Initialize lock-protected worker state (idle, no thread running)."""
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
@@ -41,6 +51,7 @@ class PredictionBackgroundWorker:
 
     # -- status ------------------------------------------------------------
     def get_status(self) -> WorkerStatus:
+        """Thread-safe snapshot of worker-wide status."""
         with self._lock:
             return {
                 "is_running": self._is_running,
@@ -53,6 +64,7 @@ class PredictionBackgroundWorker:
 
     @staticmethod
     def _copy_job(job: PredictionJobStatus) -> PredictionJobStatus:
+        """Defensive copy of a tracked job status dict."""
         return PredictionJobStatus(
             job_id=job["job_id"],
             status=job["status"],
@@ -64,16 +76,21 @@ class PredictionBackgroundWorker:
         )
 
     def get_job(self, job_id: str) -> PredictionJobStatus | None:
+        """Copy of one tracked job's status, or None for an unknown id."""
         with self._lock:
             job = self._jobs.get(job_id)
             return self._copy_job(job) if job is not None else None
 
     def list_jobs(self) -> list[PredictionJobStatus]:
+        """Copies of every tracked job status (bounded map)."""
         with self._lock:
             return [self._copy_job(job) for job in self._jobs.values()]
 
     # -- submission ----------------------------------------------------------
     def _evict_jobs_locked(self) -> None:
+        """
+        Evict oldest completed/failed/stopped jobs until the map is within MAX_TRACKED_JOBS. Caller holds the lock.
+        """
         while len(self._jobs) > MAX_TRACKED_JOBS:
             victim: str | None = None
             for candidate_id, job in self._jobs.items():
@@ -89,6 +106,7 @@ class PredictionBackgroundWorker:
             del self._jobs[victim]
 
     def _register_job_locked(self, spec: _JobSpec, status: str) -> None:
+        """Insert a fresh tracked-job entry and evict overflow. Caller holds the lock."""
         self._jobs[spec.job_id] = {
             "job_id": spec.job_id,
             "status": status,
@@ -101,6 +119,7 @@ class PredictionBackgroundWorker:
         self._evict_jobs_locked()
 
     def _start_locked(self, spec: _JobSpec) -> None:
+        """Mark running and spawn the daemon worker thread for spec. Caller holds the lock."""
         self._stop_event.clear()
         self._is_running = True
         self._status = "running"
@@ -249,6 +268,7 @@ class PredictionBackgroundWorker:
             return True
 
     def _record_job(self, job_id: str | None, **updates: object) -> None:
+        """Patch fields of a tracked job entry (no-op for unknown ids)."""
         if job_id is None:
             return
         with self._lock:
@@ -270,83 +290,16 @@ class PredictionBackgroundWorker:
 
     # -- execution -----------------------------------------------------------
     def _thread_main(self, first: _JobSpec) -> None:
-        spec: _JobSpec | None = first
-        while spec is not None:
-            self._execute_spec(spec)
-            with self._lock:
-                if self._stop_event.is_set() or not self._pending:
-                    self._is_running = False
-                    self._current_spec = None
-                    # Keep _current_job_id pointing at the last job for status polls.
-                    return
-                spec = self._pending.pop(0)
-                self._current_spec = spec
-                self._current_job_id = spec.job_id
-                self._status = "running"
-                self._last_error = None
-            self._record_job(spec.job_id, status="running")
+        """Execute the first spec, then drain queued specs in submission order."""
+        prediction_execution.thread_main(self, first)
 
     def _execute_spec(self, spec: _JobSpec) -> None:
-        job_id = spec.job_id
-        attempt = 0
-        succeeded = False
-        while attempt <= spec.max_retries and not self._stop_event.is_set():
-            attempt += 1
-            db: Session | None = None
-            try:
-                db = spec.session_factory()
-                if not spec.force and db.query(Prediction).count() > 0:
-                    with self._lock:
-                        self._last_count = db.query(Prediction).count()
-                        self._status = "completed"
-                        self._attempts = attempt
-                    self._record_job(job_id, status="completed", last_count=self._last_count, attempts=attempt)
-                    succeeded = True
-                    self._notify_complete(spec, self._last_count)
-                    break
-
-                preds = spec.runner(db)
-                with self._lock:
-                    self._last_count = len(preds)
-                    self._status = "completed"
-                    self._last_error = None
-                    self._attempts = attempt
-                self._record_job(job_id, status="completed", last_count=len(preds), attempts=attempt, last_error=None)
-                succeeded = True
-                self._notify_complete(spec, len(preds))
-                logger.info("Background prediction job completed (%d predictions).", len(preds))
-                break
-            except Exception:
-                # Raw exception detail (which may contain DSNs/driver text)
-                # is logged server-side only; /status exposes a generic text.
-                logger.exception("Background prediction job attempt %d failed", attempt)
-                with self._lock:
-                    self._last_error = "Prediction warmup failed; see server logs"
-                    self._attempts = attempt
-                    self._status = "retrying" if attempt <= spec.max_retries else "failed"
-                self._record_job(
-                    job_id,
-                    status="retrying" if attempt <= spec.max_retries else "failed",
-                    attempts=attempt,
-                    last_error="Prediction warmup failed; see server logs",
-                )
-                if attempt <= spec.max_retries and not self._stop_event.is_set():
-                    self._stop_event.wait(timeout=spec.retry_delay_seconds)
-            finally:
-                if db is not None:
-                    db.close()
-
-        if not succeeded:
-            with self._lock:
-                if self._stop_event.is_set():
-                    self._status = "stopped"
-                else:
-                    self._status = "failed"
-            self._record_job(job_id, status=self._status)
-            self._notify_failure(spec)
+        """Run one spec with retries/backoff, notify callbacks, and record the outcome."""
+        prediction_execution.execute_spec(self, spec)
 
     @staticmethod
     def _notify_complete(spec: _JobSpec, count: int) -> None:
+        """Invoke the completion callback (count) if provided; callback errors are logged, never fatal."""
         if spec.on_complete is None:
             return
         try:
@@ -356,6 +309,7 @@ class PredictionBackgroundWorker:
 
     @staticmethod
     def _notify_failure(spec: _JobSpec) -> None:
+        """Invoke the failure callback (generic error) if provided; callback errors are logged, never fatal."""
         if spec.on_failure is None:
             return
         try:
@@ -364,12 +318,14 @@ class PredictionBackgroundWorker:
             logger.exception("Prediction job failure callback failed")
 
     def wait(self, timeout: float | None = None) -> bool:
+        """Block until the worker goes idle or timeout elapses; returns whether idle was reached."""
         thread = self._thread
         if thread is not None and thread.is_alive():
             thread.join(timeout=timeout)
         return not (thread is not None and thread.is_alive())
 
     def shutdown(self, timeout: float = 2.0) -> None:
+        """Stop accepting work, signal the thread to stop, and join it within timeout."""
         self._stop_event.set()
         self.wait(timeout=timeout)
 

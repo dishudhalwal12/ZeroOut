@@ -5,7 +5,7 @@ import { api, getErrorMessage } from '../services/api';
 import { Button, Card, ErrorBanner, ZeroOutMark } from './UI';
 
 /**
- * Forced password-change gate: intercepts any authenticated user whose
+ * Forced password-change gate: intercepts each authenticated user whose
  * account has must_change_password=true (API-created users, bootstrap
  * admin) and unlocks the app only after a successful password change.
  * The backend enforces the same rule (403 on all non-exempt routes).

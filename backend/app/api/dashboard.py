@@ -1,3 +1,11 @@
+"""
+Dashboard aggregation endpoints (prefix /api/dashboard).
+
+Read-only network KPIs, risk distribution, consumption trends,
+facility comparison, and recent activity, all resolved through the
+caller's facility scope before querying.
+"""
+
 import os
 from datetime import date, timedelta
 
@@ -42,6 +50,7 @@ def dashboard_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> DashboardSummaryOut:
+    """GET /api/dashboard/summary: network KPIs for the caller's facility scope."""
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     if db.query(Prediction).count() == 0 and os.getenv("VERCEL") != "1":
@@ -130,6 +139,7 @@ def risk_distribution(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[RiskDistributionOut]:
+    """GET /api/dashboard/risk-distribution: prediction counts per risk tier in scope."""
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     q = db.query(Prediction.risk_level, func.count(Prediction.id))
@@ -149,6 +159,7 @@ def consumption_trends(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[ConsumptionTrendOut]:
+    """GET /api/dashboard/consumption-trends: daily consumption totals over a bounded day window (7-180)."""
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     start_date = date.today() - timedelta(days=days)
@@ -167,6 +178,7 @@ def facility_comparison(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[FacilityComparisonOut]:
+    """GET /api/dashboard/facility-comparison: per-facility stock/risk comparison for network-wide callers."""
     facility_id = resolve_facility_scope(current_user, None)
     fac_q = (
         db.query(
@@ -202,6 +214,7 @@ def recent_activity(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> DashboardActivityOut:
+    """GET /api/dashboard/activity: recent alerts and audit activity in scope."""
     facility_id = resolve_facility_scope(current_user, None)
     alert_q = db.query(Alert)
     audit_q = db.query(AuditLog)

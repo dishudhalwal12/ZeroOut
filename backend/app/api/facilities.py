@@ -1,3 +1,11 @@
+"""
+Facility endpoints (prefix /api/facilities).
+
+Listing is fail-closed for facility-scoped users; create/update are
+System/Network Administrator actions and delete is System
+Administrator only, each audited.
+"""
+
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
@@ -26,6 +34,7 @@ def list_facilities(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[Facility]:
+    """GET /api/facilities: bounded list; facility-scoped users see only their own facility (fail-closed)."""
     q = db.query(Facility)
     if not is_network_wide_role(current_user):
         # Fail closed: a facility-scoped user without a facility sees nothing.
@@ -39,6 +48,7 @@ def create_facility(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
 ) -> Facility:
+    """POST /api/facilities (201, System/Network Admin): create a facility; audited."""
     if db.query(Facility).filter(Facility.facility_code == payload.facility_code).first():
         raise HTTPException(status_code=400, detail="Facility code already exists")
     fac = Facility(**payload.model_dump())
@@ -56,6 +66,7 @@ def get_facility(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Facility:
+    """GET /api/facilities/{id}: one facility, 403 when outside the caller's scope."""
     verify_facility_access(current_user, facility_id)
     fac = db.query(Facility).filter(Facility.id == facility_id).first()
     if not fac:
@@ -70,6 +81,7 @@ def update_facility(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
 ) -> Facility:
+    """PUT /api/facilities/{id} (System/Network Admin): update a facility; audited."""
     fac = db.query(Facility).filter(Facility.id == facility_id).first()
     if not fac:
         raise HTTPException(status_code=404, detail="Facility not found")
@@ -88,6 +100,7 @@ def delete_facility(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
 ) -> None:
+    """DELETE /api/facilities/{id} (204, System Admin): delete a facility; audited."""
     fac = db.query(Facility).filter(Facility.id == facility_id).first()
     if not fac:
         raise HTTPException(status_code=404, detail="Facility not found")

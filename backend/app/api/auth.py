@@ -1,3 +1,12 @@
+"""
+Authentication and user-administration endpoints.
+
+Login/refresh/logout issue httpOnly cookie tokens (Argon2id password
+verification, account lockout, jti rotation/revocation); register,
+list, and update are System-Administrator-only; demo-login is
+server-gated and never issues privileged roles in production.
+"""
+
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -52,6 +61,9 @@ def login(
     response: Response,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
+    """
+    POST /api/auth/login (15/min): verify Argon2id credentials with lockout/timing equalization; set auth cookies.
+    """
     user = db.query(User).filter(User.email == payload.email).first()
     if user is None:
         # Equalize timing so unknown emails are indistinguishable (CWE-208).
@@ -106,6 +118,7 @@ def refresh_session(
     payload: RefreshRequest | None = None,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
+    """POST /api/auth/refresh (30/min): rotate the refresh-token jti, revoke the presented one, issue a fresh pair."""
     presented = (
         (payload.refresh_token if payload else None)
         or request.cookies.get(REFRESH_COOKIE)
@@ -146,6 +159,7 @@ def logout(
     payload: RefreshRequest | None = None,
     db: Session = Depends(get_db),
 ) -> LogoutResponse:
+    """POST /api/auth/logout (30/min): revoke presented access/refresh jtis and clear cookies."""
     access_presented = request.cookies.get(ACCESS_COOKIE) or bearer_token(request)
     refresh_presented = (
         (payload.refresh_token if payload else None)
@@ -202,6 +216,7 @@ def register_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
 ) -> User:
+    """POST /api/auth/register (System Administrator, 201): create a user who must change password at first login."""
     if payload.role not in ALL_ROLES:
         raise HTTPException(status_code=400, detail=f"Invalid role. Must be one of: {sorted(ALL_ROLES)}")
     if payload.facility_id is not None and not db.query(Facility).filter(Facility.id == payload.facility_id).first():
@@ -229,6 +244,7 @@ def register_user(
 
 @router.get("/auth/me", response_model=UserOut)
 def get_me(current_user: User = Depends(get_current_user)) -> User:
+    """GET /api/auth/me: the authenticated user's own profile."""
     return current_user
 
 
@@ -321,6 +337,7 @@ def list_users(
     db: Session = Depends(get_db),
     _: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
 ) -> list[User]:
+    """GET /api/users (System Administrator): bounded user list."""
     return db.query(User).order_by(User.id.asc()).offset(offset).limit(limit).all()
 
 
@@ -331,6 +348,7 @@ def update_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
 ) -> User:
+    """PUT /api/users/{id} (System Administrator): update role/facility/active/password fields with admin policy."""
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")

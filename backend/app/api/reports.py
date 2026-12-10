@@ -1,3 +1,11 @@
+"""
+Reports, alerts, audit-log, and demo-reset endpoints.
+
+CSV export streams rows (StreamingResponse) with formula-injection
+escaping; audit logs are System/Network Administrator only; demo
+reset is production-blocked unless ALLOW_DEMO_SEED=true.
+"""
+
 import csv
 import io
 from collections.abc import Iterator
@@ -48,6 +56,7 @@ def reports_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> ReportsSummaryOut:
+    """GET /api/reports/summary: cross-network totals and simulated-data disclosure for the caller's scope."""
     facility_id = resolve_facility_scope(current_user, None)
     pred_q = db.query(Prediction)
     if facility_id is not None:
@@ -94,6 +103,7 @@ def export_predictions_csv(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> StreamingResponse:
+    """GET /api/reports/export: streamed CSV of predictions (bounded) with formula-injection escaping."""
     facility_id = resolve_facility_scope(current_user, None)
     fac_map, med_map = get_facility_and_medicine_maps(db)
     pred_q = db.query(Prediction)
@@ -102,6 +112,7 @@ def export_predictions_csv(
     preds = pred_q.order_by(Prediction.days_of_stock.asc()).limit(limit).all()
 
     def _rows() -> Iterator[str]:
+        """Yield CSV header then one escaped row per prediction (streaming, bounded by limit)."""
         out = io.StringIO()
         writer = csv.writer(out)
         writer.writerow(["Facility", "Medicine", "Predicted Daily Demand", "Days of Stock", "Predicted Stockout Date", "Risk Level", "Model Name", "MAE", "RMSE", "Reorder Point"])
@@ -127,6 +138,7 @@ def list_alerts(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[Alert]:
+    """GET /api/alerts: facility-scoped bounded alert list, optionally unresolved-only."""
     facility_id = resolve_facility_scope(current_user, None)
     q = db.query(Alert)
     if facility_id is not None:
@@ -140,6 +152,7 @@ def resolve_alert(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Alert:
+    """POST /api/alerts/{id}/resolve: mark an alert resolved in an accessible facility."""
     alert = db.query(Alert).filter(Alert.id == alert_id).first()
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
@@ -156,6 +169,7 @@ def list_audit_logs(
     db: Session = Depends(get_db),
     _: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
 ) -> list[AuditLog]:
+    """GET /api/audit-logs (System/Network Admin): bounded append-only audit trail."""
     return db.query(AuditLog).order_by(AuditLog.timestamp.desc()).limit(100).all()
 
 
@@ -166,6 +180,9 @@ def reset_demo_data(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN])),
 ) -> DemoResetOut:
+    """
+    POST /api/admin/reset-demo (3/min, System Admin): reseed the demo sandbox; blocked in production unless ALLOW_DEMO_SEED.
+    """
     settings = get_settings()
     if settings.ENVIRONMENT == "production" and not settings.allow_demo_seed:
         raise HTTPException(status_code=403, detail="Forbidden")

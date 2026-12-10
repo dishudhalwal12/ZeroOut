@@ -1,9 +1,12 @@
+"""Pydantic v2 schemas for facility create/update/read contracts."""
+
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class FacilityBase(BaseModel):
+    """Shared facility fields (name, code, type, address, geo, capacity)."""
     facility_name: str = Field(min_length=2, max_length=150)
     facility_code: str = Field(min_length=2, max_length=50)
     facility_type: str = Field(min_length=2, max_length=80)
@@ -15,10 +18,12 @@ class FacilityBase(BaseModel):
 
 
 class FacilityCreate(FacilityBase):
+    """Facility creation payload."""
     pass
 
 
 class FacilityUpdate(BaseModel):
+    """Partial facility update payload."""
     facility_name: str | None = Field(default=None, min_length=2, max_length=150)
     facility_type: str | None = Field(default=None, min_length=2, max_length=80)
     address: str | None = Field(default=None, min_length=2, max_length=255)
@@ -29,6 +34,7 @@ class FacilityUpdate(BaseModel):
 
 
 class FacilityOut(FacilityBase):
+    """Serialized facility with id/timestamps."""
     model_config = ConfigDict(from_attributes=True)
 
     id: int

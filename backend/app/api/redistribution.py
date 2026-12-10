@@ -1,3 +1,11 @@
+"""
+Redistribution endpoints (prefix /api/redistribution).
+
+POST /analyze (System/Network Administrator, rate-limited) runs the
+OR-Tools/FEFO optimizer and persists pending proposals; GET
+recommendations lists them facility-scoped with bounded pagination.
+"""
+
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -25,6 +33,7 @@ def run_redistribution_analysis(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
 ) -> list[RedistributionProposalOut]:
+    """POST /api/redistribution/analyze (5/min, System/Network Admin): optimize and persist proposals; audited."""
     proposals = analyze_redistribution(db, payload)
     log_audit(
         db,
@@ -46,6 +55,7 @@ def get_redistribution_recommendations(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[RedistributionProposalOut]:
+    """GET /api/redistribution/recommendations: facility-scoped bounded list of persisted proposals."""
     facility_id = resolve_facility_scope(current_user, None)
     q = db.query(Recommendation).filter(Recommendation.recommendation_type == "redistribution")
     if facility_id is not None:

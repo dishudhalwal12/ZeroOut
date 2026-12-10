@@ -1,3 +1,11 @@
+"""
+Transfer lifecycle endpoints (prefix /api/transfers).
+
+Propose/approve/reject/dispatch/receive delegate to transfer_service
+(row-locked state machine); serializers batch-load facility and
+medicine names so listing is not N+1.
+"""
+
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
@@ -34,6 +42,7 @@ def _serialize_transfer(
     med_map: dict[int, Medicine] | None = None,
     batch_map: dict[int, MedicineBatch] | None = None,
 ) -> TransferOut:
+    """Serialize one transfer with batch-loaded facility/medicine/batch names."""
     if fac_map is None or med_map is None:
         fac_map, med_map = get_facility_and_medicine_maps(db)
     src = fac_map.get(t.source_facility_id)
@@ -72,6 +81,7 @@ def list_transfers(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[TransferOut]:
+    """GET /api/transfers: facility-scoped bounded list with optional status filter."""
     q = db.query(Transfer)
     if not is_network_wide_role(current_user):
         # Fail closed: facility_id None matches nothing (columns are NOT NULL).
@@ -108,6 +118,7 @@ def propose_transfer(
     ),
 ) -> TransferOut:
     # A facility-scoped user may only propose transfers out of their own facility.
+    """POST /api/transfers (201): create a validated transfer proposal via transfer_service; audited."""
     verify_facility_access(current_user, payload.source_facility_id)
     t = create_transfer_proposal(
         db=db,
@@ -128,6 +139,7 @@ def approve(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
 ) -> TransferOut:
+    """POST /api/transfers/{id}/approve (System/Network Admin): approve a proposed transfer."""
     t = approve_transfer(db, transfer_id, current_user.id)
     return _serialize_transfer(db, t)
 
@@ -138,6 +150,7 @@ def reject(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
 ) -> TransferOut:
+    """POST /api/transfers/{id}/reject (System/Network Admin): reject a proposed transfer."""
     t = reject_transfer(db, transfer_id, current_user.id)
     return _serialize_transfer(db, t)
 
@@ -148,6 +161,7 @@ def dispatch(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])),
 ) -> TransferOut:
+    """POST /api/transfers/{id}/dispatch: dispatch an approved transfer (source-facility checked)."""
     t = dispatch_transfer(db, transfer_id, current_user.id, actor=current_user)
     return _serialize_transfer(db, t)
 
@@ -158,5 +172,6 @@ def receive(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])),
 ) -> TransferOut:
+    """POST /api/transfers/{id}/receive: confirm receipt and reconcile stock (destination-facility checked)."""
     t = receive_transfer(db, transfer_id, current_user.id, actor=current_user)
     return _serialize_transfer(db, t)

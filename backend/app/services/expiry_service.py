@@ -17,6 +17,9 @@ from app.models import ConsumptionHistory, Facility, Inventory, Medicine, Medici
 
 
 class ExpiryBatchData(TypedDict):
+    """
+    Serialized FEFO row: batch identity, quantities, category, expected consumption, at-risk units, action, demand source.
+    """
     batch_id: int
     batch_number: str
     facility_id: int
@@ -36,6 +39,9 @@ class ExpiryBatchData(TypedDict):
 
 
 class ExpiryOverviewPayload(TypedDict):
+    """
+    Expiry overview aggregate: per-category batch/unit counts plus the at-risk batch list sorted by days remaining.
+    """
     counts: dict[str, int]
     units: dict[str, int]
     total_batches: int
@@ -57,11 +63,13 @@ _expiry_overview_cache: dict[tuple[int | None, int], ExpiryOverviewPayload] = {}
 
 
 def get_data_version() -> int:
+    """Current cache data-version (monotonic; bumped on every stock mutation)."""
     with _data_version_lock:
         return _data_version
 
 
 def bump_data_version() -> int:
+    """Atomically increment the data-version and return the new value."""
     global _data_version
     with _data_version_lock:
         _data_version += 1
@@ -76,6 +84,13 @@ def invalidate_expiry_cache() -> None:
 
 
 def get_expiry_overview(db: Session, facility_id: int | None = None) -> ExpiryOverviewPayload:
+    """
+    Version-keyed FEFO overview for a facility scope (None = network-wide).
+
+    Demand resolves per pair prediction -> consumption-history mean ->
+    no_history (0.0), always labelled via demand_source. Results are cached
+    under (scope, version) and only stored when no mutation intervened.
+    """
     version_before = get_data_version()
     with _cache_lock:
         cached = _expiry_overview_cache.get((facility_id, version_before))

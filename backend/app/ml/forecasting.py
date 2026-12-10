@@ -29,36 +29,15 @@ from __future__ import annotations
 import hashlib
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date
 from typing import TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
     import numpy as np
 
-FEATURE_NAMES: tuple[str, ...] = (
-    "lag_1",
-    "lag_2",
-    "lag_3",
-    "lag_7",
-    "lag_14",
-    "lag_21",
-    "roll7_mean",
-    "roll14_mean",
-    "roll28_mean",
-    "roll7_std",
-    "roll14_std",
-    "momentum_7",
-    "momentum_28",
-    "dow_sin",
-    "dow_cos",
-    "doy_sin",
-    "doy_cos",
-    "outbreak_accel",
-    "trend_index",
-)
+from app.ml.features import FEATURE_NAMES, _build_lag_features, _feature_row, _series_dates
+
 _ROLL7_IDX = FEATURE_NAMES.index("roll7_mean")
-# First target index with complete lag/rolling windows.
-_FEATURE_WARMUP = 28
 # Minimum series length for ML training (warmup + a usable holdout).
 ML_MIN_SERIES = 35
 
@@ -89,6 +68,7 @@ MOVING_AVERAGE_LAG_WEIGHTS: dict[str, float] = {name: 0.0 for name in FEATURE_NA
 
 
 class ModelMetrics(TypedDict):
+    """MAE/RMSE pair for one candidate model (None metrics for the short-series fallback)."""
     model: str
     mae: float | None
     rmse: float | None
@@ -96,6 +76,7 @@ class ModelMetrics(TypedDict):
 
 @dataclass(frozen=True)
 class ForecastModelResult:
+    """Selected forecast: point demand, 80% band, metrics, comparison table, feature importances, note."""
     predicted_daily_demand: float
     model_name: str
     mae: float | None
@@ -133,6 +114,12 @@ def forecast_cache_key(
     end_date: date | None = None,
     censored: list[bool] | None = None,
 ) -> str:
+    """
+    SHA-256 cache key over (facility, medicine, end_date, censoring flags, series).
+
+    Every change to history or censoring produces a different key, so a cached
+    forecast is only reused for a byte-identical training input.
+    """
     censor_sig = "".join("1" if c else "0" for c in censored) if censored else ""
     end_sig = end_date.isoformat() if end_date else ""
     payload = f"{facility_id}|{medicine_id}|{end_sig}|{censor_sig}|{','.join(str(int(q)) for q in daily_quantities)}"
@@ -140,143 +127,10 @@ def forecast_cache_key(
 
 
 def clear_forecast_cache() -> None:
+    """Drop every cached forecast (cold-refresh timing and tests)."""
     _forecast_cache.clear()
 
 
-def _series_dates(n: int, end_date: date | None = None) -> list[date]:
-    """Consecutive daily dates ending at end_date (default: today)."""
-    end = end_date or date.today()
-    return [end - timedelta(days=n - 1 - i) for i in range(n)]
-
-
-def _feature_row(y: np.ndarray, idx: int, dates: list[date]) -> np.ndarray:
-    """Feature vector for target day ``idx`` (idx == len(y) for next-day)."""
-    import numpy as np
-
-    def window(end: int, size: int) -> np.ndarray:
-        return y[max(0, end - size) : end]
-
-    def wmean(end: int, size: int) -> float:
-        w = window(end, size)
-        return float(w.mean()) if len(w) else 0.0
-
-    def wstd(end: int, size: int) -> float:
-        w = window(end, size)
-        return float(w.std()) if len(w) else 0.0
-
-    roll7 = wmean(idx, 7)
-    roll14 = wmean(idx, 14)
-    momentum_7 = roll7 - wmean(idx - 7, 7)
-    outbreak_accel = momentum_7 - (wmean(idx - 7, 7) - wmean(idx - 14, 7))
-    if idx < len(dates):
-        target_date = dates[idx]
-    elif dates:
-        target_date = dates[-1] + timedelta(days=idx - len(dates) + 1)
-    else:
-        target_date = date.today()
-    dow = target_date.weekday()
-    doy = target_date.timetuple().tm_yday
-    return np.array(
-        [
-            y[idx - 1],
-            y[idx - 2],
-            y[idx - 3],
-            y[idx - 7],
-            y[idx - 14],
-            y[idx - 21],
-            roll7,
-            roll14,
-            wmean(idx, 28),
-            wstd(idx, 7),
-            wstd(idx, 14),
-            momentum_7,
-            roll7 - wmean(idx, 28),
-            np.sin(2 * np.pi * dow / 7.0),
-            np.cos(2 * np.pi * dow / 7.0),
-            np.sin(2 * np.pi * doy / 365.0),
-            np.cos(2 * np.pi * doy / 365.0),
-            outbreak_accel,
-            float(idx),
-        ],
-        dtype=float,
-    )
-
-
-def _build_lag_features(
-    y: np.ndarray,
-    dates: list[date] | None = None,
-    censored: list[bool] | None = None,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Lag/calendar feature matrix (vectorized). Training rows whose target
-    day was stockout-censored are excluded when ``censored`` flags are given."""
-    import numpy as np
-
-    n = len(y)
-    if n <= _FEATURE_WARMUP:
-        return np.empty((0, len(FEATURE_NAMES)), dtype=float), np.empty(0, dtype=float)
-    all_dates = dates if dates is not None and len(dates) == n else _series_dates(n)
-
-    csum = np.concatenate(([0.0], np.cumsum(y)))
-    csq = np.concatenate(([0.0], np.cumsum(y * y)))
-
-    def roll_mean(size: int) -> np.ndarray:
-        out = np.zeros(n, dtype=float)
-        if n >= size:
-            out[size:] = (csum[size:n] - csum[: n - size]) / size
-            out[:size] = csum[1 : size + 1] / np.arange(1, size + 1)
-        return out
-
-    def roll_std(size: int) -> np.ndarray:
-        means = roll_mean(size)
-        out = np.zeros(n, dtype=float)
-        idx = np.arange(size, n)
-        if len(idx):
-            window_sq = (csq[idx] - csq[idx - size]) / size
-            out[size:] = np.sqrt(np.maximum(0.0, window_sq - means[size:] ** 2))
-        return out
-
-    roll7 = roll_mean(7)
-    roll14 = roll_mean(14)
-    roll28 = roll_mean(28)
-    momentum_7 = np.zeros(n, dtype=float)
-    momentum_7[7:] = roll7[7:] - roll7[:-7]
-    accel = np.zeros(n, dtype=float)
-    accel[14:] = momentum_7[14:] - momentum_7[7:-7]
-    dow = np.array([d.weekday() for d in all_dates], dtype=float)
-    doy = np.array([d.timetuple().tm_yday for d in all_dates], dtype=float)
-
-    idx = np.arange(_FEATURE_WARMUP, n)
-    X = np.column_stack(
-        (
-            y[idx - 1],
-            y[idx - 2],
-            y[idx - 3],
-            y[idx - 7],
-            y[idx - 14],
-            y[idx - 21],
-            roll7[idx],
-            roll14[idx],
-            roll28[idx],
-            roll_std(7)[idx],
-            roll_std(14)[idx],
-            momentum_7[idx],
-            roll7[idx] - roll28[idx],
-            np.sin(2 * np.pi * dow[idx] / 7.0),
-            np.cos(2 * np.pi * dow[idx] / 7.0),
-            np.sin(2 * np.pi * doy[idx] / 365.0),
-            np.cos(2 * np.pi * doy[idx] / 365.0),
-            accel[idx],
-            idx.astype(float),
-        )
-    )
-    targets = y[idx]
-    if censored is not None:
-        keep = np.array([not (idx_i < len(censored) and censored[idx_i]) for idx_i in idx])
-        X = X[keep]
-        targets = targets[keep]
-    if len(X) == 0:
-        return np.empty((0, len(FEATURE_NAMES)), dtype=float), np.empty(0, dtype=float)
-    return X, targets
 
 def forecast_daily_demand(
     daily_quantities: list[int],
@@ -312,6 +166,12 @@ def forecast_daily_demand(
 def _fallback_result(
     series: np.ndarray, note: str, comparison: list[ModelMetrics]
 ) -> ForecastModelResult:
+    """
+    Transparent Moving Average result for short/empty series.
+
+    Point forecast is the mean of the last up-to-7 days; the uncertainty band
+    uses residuals of the last up-to-14 observations around that forecast.
+    """
     import numpy as np
 
     n = len(series)
@@ -337,6 +197,13 @@ def _forecast_daily_demand_uncached(
     end_date: date | None = None,
     censored: list[bool] | None = None,
 ) -> ForecastModelResult:
+    """
+    Train/select on a chronological 80/20 holdout (no shuffling).
+
+    Returns the lowest-RMSE candidate among 7-day MA, Random Forest, and
+    Gradient Boosting with its real feature importances and an 80% residual
+    band; falls back to Moving Average below ML_MIN_SERIES observations.
+    """
     import numpy as np
 
     if not daily_quantities:

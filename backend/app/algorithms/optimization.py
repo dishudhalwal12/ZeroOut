@@ -1,88 +1,49 @@
+"""Smart redistribution: constrained FEFO/CBC allocation of surplus stock.
+
+Pure decision logic (no DB, no HTTP): donor batch options and receiver
+needs are matched only when storage is compatible (``can_store``), the
+batch survives transit plus the usage buffer, and the donor keeps its
+safety stock. The CBC mixed-integer program in ``_solver`` minimises
+unmet demand and transport cost (with an expiry-urgency bonus); any
+solver failure falls back to the deterministic FEFO-then-distance
+allocator so a valid plan is always produced.
+"""
+
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
 from datetime import date
-from typing import Protocol, cast
 
-# --- OR-Tools solver surface (structural protocol; ortools has no stubs) ---
+from app.algorithms._plan_types import (
+    AllocationTuple,
+    DonorBatchOption,
+    EdgeTuple,
+    OptimizedTransferPlan,
+    ReceiverNeed,
+)
+from app.algorithms._solver import MAX_SOLVER_EDGES as MAX_SOLVER_EDGES
+from app.algorithms._solver import SOLVER_TIME_LIMIT_MS as SOLVER_TIME_LIMIT_MS
+from app.algorithms._solver import _ortools_allocate as _ortools_allocate_impl
 
-
-class _SolverConstraint(Protocol):
-    pass
-
-
-class _LinearExpression(Protocol):
-    """A solver variable or linear combination of variables.
-
-    ``__eq__`` is intentionally not overridden here: OR-Tools overloads it
-    at runtime to build constraints, and ``solver.Add`` accepts the result
-    opaquely; typing it would clash with ``object.__eq__``.
-    """
-
-    def solution_value(self) -> float: ...
-    def __add__(self, other: object) -> _LinearExpression: ...
-    def __radd__(self, other: object) -> _LinearExpression: ...
-    def __le__(self, other: float) -> _SolverConstraint: ...
-
-
-class _SolverObjective(Protocol):
-    def SetCoefficient(self, var: _LinearExpression, coefficient: float) -> None: ...
-    def SetMinimization(self) -> None: ...
-
-
-
-class _Solver(Protocol):
-    def SetTimeLimit(self, milliseconds: int) -> None: ...
-    def IntVar(self, lb: float, ub: float, name: str) -> _LinearExpression: ...
-    def NumVar(self, lb: float, ub: float, name: str) -> _LinearExpression: ...
-    def Add(self, constraint: object) -> _SolverConstraint: ...
-    def Objective(self) -> _SolverObjective: ...
-    def Solve(self) -> int: ...
-
-
-class _SolverFactory(Protocol):
-    OPTIMAL: int
-    FEASIBLE: int
-
-    @staticmethod
-    def CreateSolver(name: str) -> _Solver | None: ...
-
-
-class _Pywraplp(Protocol):
-    Solver: _SolverFactory
-
-
-# Lazy OR-Tools: the solver library is imported on first use inside
-# _load_pywraplp(), not at module import, so importing the FastAPI app on a
-# serverless cold start does not pay the ortools import cost. Setting
-# ORTOOLS_AVAILABLE=False forces the deterministic FEFO fallback without
-# ever importing ortools (used by tests).
+# Kill-switch for the OR-Tools path (tests flip this to force the FEFO
+# fallback); the wrapper below reads the module global at call time.
 ORTOOLS_AVAILABLE = True
-_pywraplp: _Pywraplp | None = None
 
-
-def _load_pywraplp() -> _Pywraplp | None:
-    """Import and cache ``ortools.linear_solver.pywraplp``; None if unavailable."""
-    global _pywraplp
-    if _pywraplp is None:
-        try:
-            from ortools.linear_solver import pywraplp
-        except ImportError:
-            return None
-        _pywraplp = cast(_Pywraplp, pywraplp)
-    return _pywraplp
-
-# Hard guards so an oversized instance can never stall a request: instances
-# with more candidate edges than this skip OR-Tools entirely and use the
-# deterministic FEFO allocator; the CBC solver itself is time-limited.
-MAX_SOLVER_EDGES = 2000
-SOLVER_TIME_LIMIT_MS = 5000
-
-# (donor_idx, receiver_idx, distance_km, transport_days, days_to_expiry)
-EdgeTuple = tuple[int, int, float, float, int]
-# (donor_idx, receiver_idx, quantity, distance_km, transport_days)
-AllocationTuple = tuple[int, int, int, float, float]
+__all__ = [
+    "MAX_SOLVER_EDGES",
+    "SOLVER_TIME_LIMIT_MS",
+    "AllocationTuple",
+    "DonorBatchOption",
+    "EdgeTuple",
+    "OptimizedTransferPlan",
+    "ReceiverNeed",
+    "_greedy_fefo_allocate",
+    "_ortools_allocate",
+    "can_store",
+    "estimate_transport_days",
+    "haversine_km",
+    "optimize_redistribution",
+]
 
 
 def can_store(medicine_storage: str, facility_storage: str) -> bool:
@@ -108,6 +69,7 @@ def can_store(medicine_storage: str, facility_storage: str) -> bool:
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance in km between two lat/lon points, rounded to 2dp."""
     r = 6371.0
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
     dphi = math.radians(lat2 - lat1)
@@ -118,60 +80,8 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 def estimate_transport_days(distance_km: float) -> float:
     # Base dispatch + transit time (approx 300 km/day regional medical courier)
+    """Transit estimate: max(0.25, 0.25 + distance_km/300) days (regional courier, ~300 km/day)."""
     return max(0.25, round(0.25 + (distance_km / 300.0), 2))
-
-
-@dataclass
-class DonorBatchOption:
-    facility_id: int
-    facility_name: str
-    latitude: float
-    longitude: float
-    total_usable_stock: int
-    safety_stock: int
-    eligible_surplus: int
-    batch_id: int
-    batch_number: str
-    batch_quantity: int
-    batch_expiry_date: date
-    storage_requirements: str
-
-
-@dataclass
-class ReceiverNeed:
-    facility_id: int
-    facility_name: str
-    latitude: float
-    longitude: float
-    usable_stock: int
-    safety_stock: int
-    daily_demand: float
-    requirement_qty: int
-    storage_requirements: str
-
-
-@dataclass
-class OptimizedTransferPlan:
-    source_facility_id: int
-    source_facility_name: str
-    destination_facility_id: int
-    destination_facility_name: str
-    batch_id: int
-    batch_number: str
-    batch_expiry_date: date
-    recommended_quantity: int
-    distance_km: float
-    estimated_transport_days: float
-    donor_stock_before: int
-    donor_stock_after: int
-    donor_safety_stock: int
-    receiver_stock_before: int
-    receiver_stock_after: int
-    expiry_validation: str
-    expected_benefit: str
-    validation_status: str
-    reason: str
-    priority: str
 
 
 def _ortools_allocate(
@@ -182,100 +92,16 @@ def _ortools_allocate(
     weight_unmet_demand: float,
     weight_expiry_saving: float,
 ) -> tuple[list[AllocationTuple], bool]:
-    """Solve the redistribution MIP with CBC.
-
-    Returns ``(allocations, failed)``. ``failed`` is True whenever the engine is
-    unavailable or the solver returns a non-optimal/non-feasible status, so the
-    caller can fall back to the deterministic FEFO plan instead of silently
-    returning an empty proposal list.
-    """
-    if not ORTOOLS_AVAILABLE:
-        return [], True
-    if len(edges) > MAX_SOLVER_EDGES:
-        return [], True
-
-    pywraplp = _load_pywraplp()
-    if pywraplp is None:
-        return [], True
-
-    solver = pywraplp.Solver.CreateSolver("CBC")
-    if solver is None:
-        return [], True
-    solver.SetTimeLimit(SOLVER_TIME_LIMIT_MS)
-
-    x = {}
-    for d_idx, r_idx, _dist, _transport, _days in edges:
-        ub = min(
-            donors[d_idx].eligible_surplus,
-            donors[d_idx].batch_quantity,
-            receivers[r_idx].requirement_qty,
-        )
-        x[(d_idx, r_idx)] = solver.IntVar(0, ub, f"x_{d_idx}_{r_idx}")
-
-    unmet = {
-        r_idx: solver.NumVar(0, receivers[r_idx].requirement_qty, f"unmet_{r_idx}")
-        for r_idx in range(len(receivers))
-    }
-
-    # Index edges once so each constraint is built in O(edges), not O(F*D*E).
-    edges_by_donor: dict[int, list[EdgeTuple]] = {}
-    edges_by_receiver: dict[int, list[EdgeTuple]] = {}
-    for edge in edges:
-        edges_by_donor.setdefault(edge[0], []).append(edge)
-        edges_by_receiver.setdefault(edge[1], []).append(edge)
-
-    # Donor facility surplus constraint: the conservative (minimum) per-facility
-    # eligible surplus bounds the sum of all of that facility's batch variables.
-    facility_batches: dict[int, list[int]] = {}
-    for d_idx, d in enumerate(donors):
-        facility_batches.setdefault(d.facility_id, []).append(d_idx)
-
-    for _fac_id, d_indices in facility_batches.items():
-        fac_surplus = min(donors[di].eligible_surplus for di in d_indices)
-        vars_for_fac = [
-            x[(edge[0], edge[1])] for di in d_indices for edge in edges_by_donor.get(di, [])
-        ]
-        if vars_for_fac:
-            solver.Add(sum(vars_for_fac) <= fac_surplus)
-
-    # Individual batch capacity constraint
-    for d_idx, d in enumerate(donors):
-        vars_for_batch = [x[(edge[0], edge[1])] for edge in edges_by_donor.get(d_idx, [])]
-        if vars_for_batch:
-            solver.Add(sum(vars_for_batch) <= d.batch_quantity)
-
-    # Receiver demand balance
-    for r_idx, r in enumerate(receivers):
-        vars_for_rec = [x[(edge[0], edge[1])] for edge in edges_by_receiver.get(r_idx, [])]
-        # OR-Tools overloads __eq__ to build the equality constraint; calling
-        # it directly avoids a static overlap check against int.
-        solver.Add((sum(vars_for_rec) + unmet[r_idx]).__eq__(r.requirement_qty))
-
-    # Objective function
-    objective = solver.Objective()
-    for r_idx in range(len(receivers)):
-        objective.SetCoefficient(unmet[r_idx], weight_unmet_demand)
-
-    for d_idx, r_idx, dist_km, _, days_to_expiry in edges:
-        dist_norm = dist_km / 100.0
-        # Higher urgency bonus if the batch expires sooner (within 60 days)
-        expiry_urgency = max(0.0, (60.0 - min(60, days_to_expiry)) / 60.0)
-        cost_coeff = (weight_transport_cost * dist_norm) - (weight_expiry_saving * expiry_urgency)
-        objective.SetCoefficient(x[(d_idx, r_idx)], cost_coeff)
-
-    objective.SetMinimization()
-    status = solver.Solve()
-
-    if status not in (pywraplp.Solver.OPTIMAL, pywraplp.Solver.FEASIBLE):
-        # INFEASIBLE / UNBOUNDED / ABNORMAL / NOT_SOLVED -> deterministic fallback
-        return [], True
-
-    allocations: list[AllocationTuple] = []
-    for d_idx, r_idx, dist_km, transport_days, _ in edges:
-        qty = int(round(x[(d_idx, r_idx)].solution_value()))
-        if qty > 0:
-            allocations.append((d_idx, r_idx, qty, dist_km, transport_days))
-    return allocations, False
+    """Delegate to the CBC solver, passing the module kill-switch flag."""
+    return _ortools_allocate_impl(
+        donors,
+        receivers,
+        edges,
+        weight_transport_cost,
+        weight_unmet_demand,
+        weight_expiry_saving,
+        ortools_available=ORTOOLS_AVAILABLE,
+    )
 
 
 def _greedy_fefo_allocate(
@@ -389,6 +215,13 @@ def _build_plans(
     min_usage_buffer_days: int,
 ) -> list[OptimizedTransferPlan]:
     # Build rich proposal objects
+    """
+    Materialize allocations into OptimizedTransferPlan rows.
+
+    Running donor/receiver stock is decremented/incremented per allocation so
+    before-after figures stay consistent when a facility appears in several
+    plans; expiry_validation records remaining days vs transit + buffer.
+    """
     donor_running_stock = {d.facility_id: d.total_usable_stock for d in donors}
     receiver_running_stock = {r.facility_id: r.usable_stock for r in receivers}
     plans: list[OptimizedTransferPlan] = []

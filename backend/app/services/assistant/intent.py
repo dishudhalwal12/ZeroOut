@@ -6,6 +6,7 @@ from enum import StrEnum
 
 
 class Intent(StrEnum):
+    """Assistant intent taxonomy routed by classify_intent."""
     STOCKOUT_RISK = "stockout_risk"
     EXPIRY = "expiry"
     REDISTRIBUTION = "redistribution"

@@ -26,6 +26,14 @@ def analyze_redistribution(
     db: Session,
     req: RedistributionAnalyzeRequest,
 ) -> list[RedistributionProposalOut]:
+    """
+    Build donor/receiver sets, optimize, and persist pending proposals.
+
+    Refreshes stale predictions first; donors must keep safety stock plus
+    7 days of demand, receivers are Critical/High or below planning_days
+    of cover. Old pending redistribution recommendations for the medicine
+    scope are replaced atomically in the same transaction.
+    """
     ref_date = date.today()
     # Refresh predictions when missing or stale vs latest stock mutations.
     if predictions_are_stale(db, medicine_id=req.medicine_id):

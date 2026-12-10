@@ -1,3 +1,13 @@
+"""
+FastAPI application assembly and SPA hosting.
+
+Registers middleware (gzip, CORS, trusted hosts in production),
+security/cache headers, the 13 API routers, /health, and the
+path-traversal-guarded SPA static serving for frontend/dist.
+Production secret validation and Vercel schema reconciliation are
+delegated to core.config and database.reconcile.
+"""
+
 import logging
 import os
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -13,7 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from sqlalchemy import inspect, text
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -32,9 +42,10 @@ from app.api import (
     simulation,
     transfers,
 )
-from app.core.config import Settings, get_settings
+from app.core.config import get_settings, validate_production_secret
 from app.core.security import limiter
 from app.database.base import Base
+from app.database.reconcile import reconcile_vercel_schema
 from app.database.session import SessionLocal, engine, get_db
 from app.models import Prediction, User
 from app.services.prediction_worker import prediction_worker
@@ -44,95 +55,9 @@ settings = get_settings()
 logger = logging.getLogger("zeroout")
 
 
-_WEAK_SECRET_SUBSTRINGS = (
-    "dev-insecure",
-    "replace-with",
-    "changeme",
-    "change-in-production",
-    "your-secret",
-    "placeholder",
-    "example",
-    "secret-key-min",
-)
-
-
-def validate_production_secret(cfg: Settings) -> None:
-    """Fail fast on a missing/default/placeholder/short/low-entropy SECRET_KEY.
-
-    There is no hardcoded fallback secret. In production the secret must be
-    at least 32 characters with real entropy and no placeholder marker;
-    outside production a SECRET must still be supplied (tests set an
-    explicit test-only secret via the environment in conftest.py).
-    """
-    secret = cfg.SECRET_KEY or ""
-    if len(secret) < 32:
-        raise RuntimeError(
-            "SECRET_KEY environment variable is required in all environments (>= 32 characters); "
-            "set a random secret (the test suite sets an explicit test-only value)."
-        )
-    if cfg.ENVIRONMENT != "production":
-        return
-    normalized = secret.lower().replace("_", "-")
-    weak = (
-        len(secret) < 32
-        or len(set(secret)) < 10
-        or any(marker in normalized for marker in _WEAK_SECRET_SUBSTRINGS)
-    )
-    if weak:
-        raise RuntimeError(
-            "Refusing to start in production with a default, placeholder, short, "
-            "or low-entropy SECRET_KEY; set a random SECRET_KEY of at least "
-            "32 characters with high entropy."
-        )
-
-
 def _reconcile_vercel_schema() -> None:
-    """Additive-only schema reconciliation for Vercel deployments.
-
-    Vercel functions have no release-phase migration step, and databases
-    first provisioned via create_all have no alembic_version stamp. After
-    create_all (new tables), this adds any missing columns to pre-existing
-    tables (idempotent) and stamps alembic head so future schema state is
-    tracked. Alembic remains the canonical migration path on Render/Docker.
-    """
-    inspector = inspect(engine)
-    existing_tables = set(inspector.get_table_names())
-    statements: list[str] = []
-    for table in Base.metadata.sorted_tables:
-        if table.name not in existing_tables:
-            continue
-        existing_cols = {c["name"] for c in inspector.get_columns(table.name)}
-        for col in table.columns:
-            if col.name in existing_cols:
-                continue
-            ddl = f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col.type.compile(dialect=engine.dialect)}'
-            if not col.nullable and col.default is not None and col.default.is_scalar:
-                default: object = getattr(col.default, "arg", None)
-                if isinstance(default, bool):
-                    literal = ("true" if default else "false") if engine.dialect.name == "postgresql" else ("1" if default else "0")
-                    ddl += f" DEFAULT {literal}"
-                elif isinstance(default, (int, float)):
-                    ddl += f" DEFAULT {default}"
-                elif isinstance(default, str):
-                    ddl += " DEFAULT '" + default.replace("'", "''") + "'"
-            statements.append(ddl)
-    if statements:
-        with engine.begin() as conn:
-            for ddl in statements:
-                conn.execute(text(ddl))
-    if "alembic_version" not in existing_tables:
-        try:
-            from alembic.config import Config
-
-            from alembic import command
-
-            backend_dir = Path(__file__).resolve().parents[1]
-            cfg = Config(str(backend_dir / "alembic.ini"))
-            cfg.set_main_option("path_separator", "os")
-            cfg.set_main_option("script_location", str(backend_dir / "alembic"))
-            command.stamp(cfg, "head")
-        except Exception:
-            logger.exception("Could not stamp alembic head during Vercel schema reconcile")
+    """Reconcile the ``app.main`` engine (wrapper keeping the legacy name)."""
+    reconcile_vercel_schema(engine)
 
 
 @asynccontextmanager
@@ -149,6 +74,14 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     # daemon threads freeze after each invocation, so predictions are
     # warmed inline -- never via the background thread -- the one time
     # the demo seed first populates an empty database.
+    """
+    Startup/shutdown lifecycle.
+
+    Validates the production secret, creates/reconciles schema only in
+    dev or on Vercel, seeds/bootstraps per policy, warms predictions
+    (inline once on Vercel seed, background thread elsewhere), and shuts
+    the worker down outside serverless freezes.
+    """
     validate_production_secret(settings)
     is_vercel = os.getenv("VERCEL") == "1"
     needs_warmup = False
@@ -202,6 +135,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 def _is_production(environment: str) -> bool:
+    """True when the environment string is exactly 'production' (docs disabled, HSTS on)."""
     return environment == "production"
 
 
@@ -282,6 +216,7 @@ app.openapi()
 
 @app.get("/health", response_model=None)
 def health_check(db: Session = Depends(get_db)) -> dict[str, str] | JSONResponse:
+    """GET /health: constant-shape liveness/readiness probe (503 with a generic payload on DB failure, CWE-209)."""
     try:
         db.execute(text("SELECT 1"))
         return {"status": "healthy", "database": "connected", "app": settings.APP_NAME}
@@ -312,6 +247,9 @@ _DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
 
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+    """
+    Middleware: nosniff, X-Frame-Options DENY, Referrer/Permissions policies, CSP (except docs), HSTS in production.
+    """
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
@@ -344,6 +282,7 @@ if _HAS_FRONTEND and (FRONTEND_DIST / "assets").exists():
 
 @app.middleware("http")
 async def add_cache_headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+    """Middleware: hashed /assets immutable forever; HTML shell no-store so deploys never serve a stale index."""
     response = await call_next(request)
     if request.url.path.startswith("/assets/"):
         # Hashed JS/CSS chunks are content-addressed: cache forever.
@@ -359,6 +298,7 @@ async def add_cache_headers(request: Request, call_next: Callable[[Request], Awa
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon() -> Response:
+    """Serve favicon.ico/favicon.svg from the built frontend when present, else 204."""
     for name in ("favicon.ico", "favicon.svg"):
         icon_path = FRONTEND_DIST / name
         if icon_path.exists() and icon_path.is_file():
@@ -368,6 +308,7 @@ async def favicon() -> Response:
 
 @app.get("/", include_in_schema=False)
 async def serve_root() -> Response:
+    """GET /: serve the SPA shell when built, else a JSON pointer to docs/health."""
     if _HAS_FRONTEND:
         return FileResponse(str(FRONTEND_DIST / "index.html"))
     return JSONResponse(
@@ -397,6 +338,9 @@ def resolve_static_candidate(full_path: str) -> Path | None:
 
 @app.get("/{full_path:path}", include_in_schema=False)
 async def serve_spa(request: Request, full_path: str) -> Response:
+    """
+    SPA catch-all (traversal-guarded): serve an exact frontend file when safe, else the SPA shell; API paths 404.
+    """
     if full_path.startswith("api/") or full_path in ("health", "docs", "openapi.json", "redoc"):
         return JSONResponse(status_code=404, content={"detail": "Not found"})
     if not _HAS_FRONTEND:

@@ -1,3 +1,11 @@
+"""
+Procurement and purchase-order endpoints (prefix /api).
+
+Analysis delegates to procurement_service; approving a recommendation
+atomically creates its linked PurchaseOrder, and receiving a PO
+reconciles batch/inventory stock under row locks.
+"""
+
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -51,6 +59,9 @@ def run_procurement_analysis(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[ProcurementRecommendationOut]:
+    """
+    POST /api/procurement/analyze (10/min): run procurement_service for the caller's scope and serialize results.
+    """
     fac_id = resolve_facility_scope(current_user, payload.facility_id)
     recs = analyze_procurement(
         db,
@@ -88,6 +99,7 @@ def list_procurement_recommendations(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[ProcurementRecommendationOut]:
+    """GET /api/procurement/recommendations: facility-scoped bounded list with linked-PO status."""
     facility_id = resolve_facility_scope(current_user, facility_id)
     q = db.query(Recommendation).filter(Recommendation.recommendation_type == "procurement")
     if facility_id is not None:
@@ -113,6 +125,9 @@ def approve_procurement_rec(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER])),
 ) -> ProcurementRecommendationOut:
+    """
+    POST /api/procurement/recommendations/{id}/approve: approve and atomically create the linked PurchaseOrder (409 on stale state).
+    """
     rec = (
         db.query(Recommendation)
         .filter(
@@ -192,6 +207,7 @@ def reject_procurement_rec(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER])),
 ) -> ProcurementRecommendationOut:
+    """POST /api/procurement/recommendations/{id}/reject: reject a pending recommendation (409 on stale state)."""
     rec = (
         db.query(Recommendation)
         .filter(
@@ -220,6 +236,7 @@ def list_suppliers(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ) -> list[Supplier]:
+    """GET /api/suppliers: bounded supplier list for any authenticated user."""
     return db.query(Supplier).order_by(Supplier.id.asc()).offset(offset).limit(limit).all()
 
 
@@ -229,6 +246,7 @@ def create_supplier(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_PROCUREMENT_OFFICER])),
 ) -> Supplier:
+    """POST /api/suppliers (201, System Admin/Procurement Officer): create a supplier; audited."""
     sup = Supplier(**payload.model_dump())
     db.add(sup)
     db.flush()
@@ -245,6 +263,7 @@ def list_purchase_orders(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[PurchaseOrderOut]:
+    """GET /api/purchase-orders: facility-scoped bounded PO list with facility/supplier/medicine names."""
     q = db.query(PurchaseOrder)
     fac_scope = resolve_facility_scope(current_user, None)
     if fac_scope is not None:
@@ -267,6 +286,7 @@ def create_purchase_order(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER])),
 ) -> PurchaseOrderOut:
+    """POST /api/purchase-orders (201): create a PO against an accessible facility; audited."""
     sup = db.query(Supplier).filter(Supplier.id == payload.supplier_id).first()
     if not sup:
         raise HTTPException(status_code=404, detail="Supplier not found")
@@ -307,6 +327,7 @@ def receive_purchase_order(
         require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER, ROLE_FACILITY_MANAGER])
     ),
 ) -> PurchaseOrderReceiveOut:
+    """POST /api/purchase-orders/{id}/receive: mark received and atomically add stock (row-locked); audited."""
     po = db.query(PurchaseOrder).filter(PurchaseOrder.id == po_id).with_for_update().first()
     if not po:
         raise HTTPException(status_code=404, detail="Purchase order not found")

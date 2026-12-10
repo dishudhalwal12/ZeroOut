@@ -8,6 +8,7 @@ from app.schemas import ProcurementRecommendationOut, PurchaseOrderOut
 
 
 def serialize_po_row(po: PurchaseOrder, fac: Facility | None, sup_name: str, med: Medicine | None) -> PurchaseOrderOut:
+    """Serialize one purchase order with resolved facility/supplier/medicine names."""
     return PurchaseOrderOut(
         id=po.id, facility_id=po.facility_id, facility_name=fac.facility_name if fac else "Unknown",
         supplier_id=po.supplier_id, supplier_name=sup_name, medicine_id=po.medicine_id,
@@ -25,6 +26,7 @@ def serialize_proc_rec(
     purchase_order_id: int | None = None,
     supplier_id: int | None = None,
 ) -> ProcurementRecommendationOut:
+    """Serialize one procurement recommendation, attaching linked-PO id/status when present."""
     fac = fac_map.get(r.facility_id)
     med = med_map.get(r.medicine_id)
     return ProcurementRecommendationOut(
@@ -48,6 +50,7 @@ def serialize_proc_rec(
 
 
 def po_link_map(db: Session, rec_ids: list[int]) -> dict[int, PurchaseOrder]:
+    """Bulk map recommendation_id -> linked PurchaseOrder for a page of recommendations (one query)."""
     if not rec_ids:
         return {}
     rows = (

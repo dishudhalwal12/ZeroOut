@@ -43,6 +43,14 @@ def supply_chain_action(risk_level: str) -> str:
 
 
 def _gather_context(db: Session, facility_id: int | None = None) -> AssistantContext:
+    """
+    Assemble the grounded AssistantContext from live DB evidence.
+
+    Runs predictions first when none exist; collects critical shortages,
+    expiring batches (FEFO overview), pending redistribution/procurement,
+    incoming POs, affected facilities, and a real +30% surge projection
+    scoped to facility_id when given (network-wide otherwise).
+    """
     if db.query(Prediction).count() == 0:
         run_predictions(db, facility_id=facility_id)
 

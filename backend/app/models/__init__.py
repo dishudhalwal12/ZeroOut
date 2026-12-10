@@ -1,3 +1,5 @@
+"""Public ORM re-exports: all 16 tables via app.models.<Name> imports."""
+
 from app.models.models import (
     Alert,
     AuditLog,

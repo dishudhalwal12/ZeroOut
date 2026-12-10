@@ -1,3 +1,11 @@
+"""
+AI Decision Intelligence endpoint (POST /api/assistant/chat).
+
+HTTP adapter only: resolves the caller's facility scope, delegates to
+services.assistant.engine.answer_assistant_query, and shapes the
+grounded answer plus structured evidence for the frontend.
+"""
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
@@ -20,6 +28,7 @@ def chat_assistant(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> AssistantChatResponse:
+    """POST /api/assistant/chat (20/min): facility-scoped grounded answer with intent + matched entities."""
     fac_id = resolve_facility_scope(current_user, payload.facility_id)
     result = answer_assistant_query(db, payload.question, facility_id=fac_id)
     return AssistantChatResponse(

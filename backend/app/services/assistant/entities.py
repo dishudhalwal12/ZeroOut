@@ -8,6 +8,7 @@ from app.services.assistant.intent import _PERCENT_RE
 
 @dataclass(frozen=True)
 class AssistantEntities:
+    """Entities extracted from a question: facility, medicine, and optional surge percent."""
     facility_name: str | None = None
     medicine_name: str | None = None
     surge_percent: float | None = None
@@ -17,6 +18,7 @@ class AssistantEntities:
 
 
 def _candidate_facility_names(ctx: AssistantContext) -> list[str]:
+    """Deduplicated facility names mentioned anywhere in the gathered context."""
     names: list[str] = []
     seen: set[str] = set()
     candidates = (
@@ -34,6 +36,7 @@ def _candidate_facility_names(ctx: AssistantContext) -> list[str]:
 
 
 def _candidate_medicine_names(ctx: AssistantContext) -> list[str]:
+    """Deduplicated medicine names mentioned anywhere in the gathered context."""
     names: list[str] = []
     seen: set[str] = set()
     candidates = (
@@ -50,6 +53,7 @@ def _candidate_medicine_names(ctx: AssistantContext) -> list[str]:
 
 
 def _match_entity(question_lower: str, candidates: list[str]) -> str | None:
+    """Longest candidate occurring in the lowercased question (most specific name wins), else None."""
     matches = [c for c in candidates if c.lower() in question_lower]
     if not matches:
         return None

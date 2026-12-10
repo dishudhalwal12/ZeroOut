@@ -1,15 +1,27 @@
+"""
+Days-of-stock, reorder point, risk tiers, and stockout projection.
+
+Pure deterministic rules shared by predictions, the assistant surge
+projection, and simulations. evaluate_stockout is the single entry
+point and also propagates the ML uncertainty band into DOS/date ranges.
+"""
+
 from dataclasses import dataclass
 from datetime import date, timedelta
 
 
 @dataclass
 class IncomingStock:
+    """One confirmed inbound delivery (date + quantity) credited by project_stockout_date."""
     delivery_date: date
     quantity: int
 
 
 @dataclass
 class StockoutResult:
+    """
+    Full stockout evaluation: DOS point/range, reorder point, risk tier, contributing factors, stockout date range.
+    """
     usable_stock: int
     average_daily_demand: float
     days_of_stock: float | None
@@ -39,6 +51,7 @@ def calculate_reorder_point(
     lead_time_days: int,
     safety_stock: int,
 ) -> float:
+    """ROP = max(0, daily_demand) * max(0, lead_time_days) + max(0, safety_stock), rounded to 2dp."""
     return round((max(0.0, average_daily_demand) * max(0, lead_time_days)) + max(0, safety_stock), 2)
 
 
@@ -81,6 +94,13 @@ def project_stockout_date(
     incoming_orders: list[IncomingStock] | None = None,
     horizon_days: int = 180,
 ) -> date | None:
+    """
+    First date the daily balance reaches zero within horizon_days (default 180).
+
+    Same-day deliveries credit immediately; later deliveries credit on their
+    date before that day's demand is subtracted. Returns None when demand
+    is not positive or stock survives the horizon; ref_date when already empty.
+    """
     if average_daily_demand <= 0:
         return None
     if usable_stock <= 0:
@@ -119,6 +139,14 @@ def evaluate_stockout(
 ) -> StockoutResult:
     # Uncertainty propagation: demand_high (pessimistic) -> earliest stockout
     # and lowest DOS; demand_low (optimistic) -> latest stockout / highest DOS.
+    """
+    Combine DOS, ROP, risk tier, stockout projection, and human-readable factors.
+
+    demand_low/demand_high (ML uncertainty band) propagate pessimistically
+    (high demand -> earliest date/lowest DOS) and optimistically (low demand
+    -> latest date/highest DOS). Inputs are floored at zero so inverted or
+    negative bands cannot produce negative coverage.
+    """
     eff_low = max(0.0, demand_low) if demand_low is not None else max(0.0, average_daily_demand)
     eff_high = max(eff_low, demand_high) if demand_high is not None else max(0.0, average_daily_demand)
     if eff_high < eff_low:  # defensive: inverted band input

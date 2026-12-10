@@ -1,3 +1,12 @@
+"""
+SQLAlchemy engine and session factory.
+
+SQLite connections enable foreign_keys + WAL via a connect event;
+on Vercel (VERCEL=1) NullPool + pool_pre_ping avoid handing a frozen
+serverless instance a stale pooled socket. get_db is the FastAPI
+dependency every router uses.
+"""
+
 import os
 from collections.abc import Generator
 from typing import Protocol
@@ -39,6 +48,7 @@ engine = create_engine(
 if db_url.startswith("sqlite"):
     @event.listens_for(engine, "connect")
     def _set_sqlite_pragma(dbapi_connection: DBAPIConnection, _connection_record: _PoolConnectionRecord) -> None:
+        """Per-connection SQLite pragmas: foreign_keys ON, WAL journal, synchronous NORMAL."""
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute("PRAGMA journal_mode=WAL")
@@ -49,6 +59,7 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
 def get_db() -> Generator[Session, None, None]:
+    """Yield a scoped session and always close it (FastAPI dependency)."""
     db = SessionLocal()
     try:
         yield db

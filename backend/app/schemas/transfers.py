@@ -1,9 +1,12 @@
+"""Pydantic v2 schemas for transfer proposal/response contracts."""
+
 from datetime import datetime
 
 from pydantic import BaseModel, Field
 
 
 class TransferCreate(BaseModel):
+    """Transfer proposal payload (source/destination/medicine/batch/quantity)."""
     source_facility_id: int
     destination_facility_id: int
     medicine_id: int
@@ -13,6 +16,7 @@ class TransferCreate(BaseModel):
 
 
 class TransferOut(BaseModel):
+    """Serialized transfer with resolved names and lifecycle status."""
     id: int
     source_facility_id: int
     source_facility_name: str

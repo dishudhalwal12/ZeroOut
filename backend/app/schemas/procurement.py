@@ -1,9 +1,12 @@
+"""Pydantic v2 schemas for supplier, purchase-order, and recommendation contracts."""
+
 from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class SupplierCreate(BaseModel):
+    """Supplier creation payload (lead/price/reliability/MOQ)."""
     supplier_name: str = Field(min_length=2, max_length=150)
     contact_information: str = Field(min_length=2, max_length=255)
     average_lead_time_days: int = Field(ge=1, le=180, default=7)
@@ -14,11 +17,13 @@ class SupplierCreate(BaseModel):
 
 
 class SupplierOut(SupplierCreate):
+    """Serialized supplier with id."""
     model_config = ConfigDict(from_attributes=True)
     id: int
 
 
 class PurchaseOrderCreate(BaseModel):
+    """Purchase-order creation payload."""
     facility_id: int
     supplier_id: int
     medicine_id: int
@@ -28,6 +33,7 @@ class PurchaseOrderCreate(BaseModel):
 
 
 class PurchaseOrderOut(BaseModel):
+    """Serialized PO with resolved facility/supplier/medicine names."""
     id: int
     facility_id: int
     facility_name: str
@@ -46,5 +52,6 @@ class PurchaseOrderOut(BaseModel):
 
 
 class PurchaseOrderReceiveOut(BaseModel):
+    """PO receipt result incl. quantity added to stock."""
     status: str
     purchase_order_id: int

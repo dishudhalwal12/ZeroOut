@@ -1,3 +1,8 @@
+"""
+Shared query helpers: facility-scope resolution and bulk
+facility/medicine name maps (one query each, no N+1 in serializers).
+"""
+
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session

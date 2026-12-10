@@ -1,8 +1,11 @@
+"""Pydantic v2 schemas for medicine catalog contracts."""
+
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class MedicineBase(BaseModel):
+    """Shared medicine fields (supply, storage, criticality, price)."""
     medicine_name: str = Field(min_length=2, max_length=150)
     generic_name: str = Field(min_length=2, max_length=150)
     medicine_code: str = Field(min_length=2, max_length=50)
@@ -17,10 +20,12 @@ class MedicineBase(BaseModel):
 
 
 class MedicineCreate(MedicineBase):
+    """Medicine creation payload."""
     pass
 
 
 class MedicineUpdate(BaseModel):
+    """Partial medicine update payload."""
     medicine_name: str | None = Field(default=None, min_length=2, max_length=150)
     generic_name: str | None = Field(default=None, min_length=2, max_length=150)
     category: str | None = Field(default=None, min_length=2, max_length=80)
@@ -34,6 +39,7 @@ class MedicineUpdate(BaseModel):
 
 
 class MedicineOut(MedicineBase):
+    """Serialized medicine with id/timestamps."""
     model_config = ConfigDict(from_attributes=True)
 
     id: int

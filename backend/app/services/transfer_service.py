@@ -1,5 +1,13 @@
-import math
-from datetime import UTC, date, datetime, timedelta
+"""
+Transfer state machine with atomic stock reconciliation.
+
+propose -> approve/reject -> dispatch -> receive, each transition
+guarded by status checks and SELECT ... FOR UPDATE row locks on
+Transfer/Inventory/MedicineBatch; invalid transitions raise 409 /
+422-style domain errors, never partial writes.
+"""
+
+from datetime import UTC, date, datetime
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -8,32 +16,8 @@ from app.core.permissions import verify_facility_access
 from app.models import Facility, Inventory, Medicine, MedicineBatch, Transfer, User
 from app.services._common import get_usable_stock
 from app.services.expiry_service import invalidate_expiry_cache
+from app.services.transfer_validation import _validate_batch_transferable
 from app.utils.audit import log_audit
-
-
-def _validate_batch_transferable(batch: MedicineBatch, medicine: Medicine | None, transportation_time_days: float, ref_date: date) -> None:
-    """Enforce the solver's expiry/storage rules on the manual transfer path too.
-
-    A batch may only move when it survives transit plus a 7-day usage buffer and
-    its storage condition matches the medicine's declared requirement.
-    """
-    buffer_days = math.ceil(transportation_time_days) + 7
-    if batch.expiry_date <= ref_date + timedelta(days=buffer_days):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                f"Batch expires ({batch.expiry_date}) within transit + 7-day buffer "
-                f"({transportation_time_days} days transit); cannot be transferred"
-            ),
-        )
-    if medicine is not None and batch.storage_requirements != medicine.storage_requirements:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                f"Batch storage ({batch.storage_requirements}) does not match medicine "
-                f"storage requirement ({medicine.storage_requirements})"
-            ),
-        )
 
 
 def create_transfer_proposal(
@@ -46,6 +30,13 @@ def create_transfer_proposal(
     transportation_time_days: float,
     proposed_by: int,
 ) -> Transfer:
+    """
+    Validate and persist a proposed transfer (row-locked).
+
+    Enforces storage compatibility (can_store), donor safety buffer, batch
+    quantity, and expiry > transit + 7d before inserting status=proposed.
+    Direct proposals skip the optimizer but never its safety rules.
+    """
     if source_facility_id == destination_facility_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -124,6 +115,7 @@ def create_transfer_proposal(
 
 
 def approve_transfer(db: Session, transfer_id: int, approver_id: int) -> Transfer:
+    """Transition proposed -> approved under row lock; 404 unknown id, 409 wrong status."""
     transfer = db.query(Transfer).filter(Transfer.id == transfer_id).with_for_update().first()
     if not transfer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transfer not found")
@@ -191,6 +183,7 @@ def approve_transfer(db: Session, transfer_id: int, approver_id: int) -> Transfe
 
 
 def reject_transfer(db: Session, transfer_id: int, user_id: int) -> Transfer:
+    """Transition proposed -> rejected under row lock; audited by the caller-facing service."""
     transfer = db.query(Transfer).filter(Transfer.id == transfer_id).with_for_update().first()
     if not transfer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transfer not found")
@@ -229,6 +222,10 @@ def reject_transfer(db: Session, transfer_id: int, user_id: int) -> Transfer:
 
 
 def dispatch_transfer(db: Session, transfer_id: int, user_id: int, actor: User | None = None) -> Transfer:
+    """
+    Transition approved -> in_transit under row locks, re-validating the
+    batch (quantity/expiry/storage) at dispatch time; 409 on stale state.
+    """
     transfer = db.query(Transfer).filter(Transfer.id == transfer_id).with_for_update().first()
     if not transfer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transfer not found")
@@ -287,6 +284,11 @@ def dispatch_transfer(db: Session, transfer_id: int, user_id: int, actor: User |
 
 
 def receive_transfer(db: Session, transfer_id: int, user_id: int, actor: User | None = None) -> Transfer:
+    """
+    Transition in_transit -> completed under row locks and atomically move
+    quantity between source/destination inventory + batches (destination
+    batch created by FEFO when absent); 409 on stale state.
+    """
     transfer = db.query(Transfer).filter(Transfer.id == transfer_id).with_for_update().first()
     if not transfer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transfer not found")

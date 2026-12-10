@@ -33,6 +33,15 @@ def run_predictions(
     facility_id: int | None = None,
     medicine_id: int | None = None,
 ) -> list[Prediction]:
+    """
+    Forecast + evaluate + persist predictions for the requested scope.
+
+    Bulk-loads inventories (eager facility/medicine), consumption history,
+    incoming POs, existing predictions, and unresolved alerts with explicit
+    caps; upserts one Prediction per pair, raises Critical/High alerts
+    once, commits atomically, and invalidates the expiry cache. Returns
+    the persisted Prediction rows (fresh query when ids exist).
+    """
     ref_date = date.today()
     lead_time = get_average_lead_time(db)
 

@@ -10,6 +10,7 @@ from app.models import ConsumptionHistory, Inventory, MedicineBatch, Prediction,
 
 
 def get_usable_stock(db: Session, inv: Inventory, ref_date: date) -> int:
+    """Usable stock for one inventory: non-expired batch units minus reserved (aggregate fallback)."""
     batches = db.query(MedicineBatch).filter(MedicineBatch.inventory_id == inv.id).all()
     if batches:
         non_expired_qty = sum(b.quantity for b in batches if b.expiry_date > ref_date)
@@ -47,11 +48,13 @@ def get_usable_stock_map(db: Session, inventories: list[Inventory], ref_date: da
 
 
 def get_average_lead_time(db: Session) -> int:
+    """Mean lead time over active suppliers, rounded, floored at 3 days (default 7 when none)."""
     avg_lt = db.query(func.avg(Supplier.average_lead_time_days)).filter(Supplier.is_active.is_(True)).scalar()
     return max(3, int(round(avg_lt))) if avg_lt else 7
 
 
 def get_incoming_orders(db: Session, facility_id: int, medicine_id: int, ref_date: date) -> list[IncomingStock]:
+    """Confirmed/in-transit POs due on/after ref_date for one pair, as IncomingStock rows."""
     pos = (
         db.query(PurchaseOrder)
         .filter(
@@ -66,6 +69,7 @@ def get_incoming_orders(db: Session, facility_id: int, medicine_id: int, ref_dat
 
 
 def _as_aware(value: datetime | None) -> datetime | None:
+    """Coerce a possibly-naive datetime to timezone-aware UTC (SQLite returns naive values)."""
     if value is None:
         return None
     return value if value.tzinfo is not None else value.replace(tzinfo=UTC)

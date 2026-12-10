@@ -1,3 +1,12 @@
+"""
+Procurement sizing and transparent multi-criteria supplier scoring.
+
+Pure functions: calculate_procurement sizes an order from demand,
+safety stock, confirmed incoming POs and planned transfers (MOQ/pack
+aware); score_suppliers ranks active suppliers on lead time, price
+and reliability/MOQ fit with normalized weights.
+"""
+
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -7,6 +16,7 @@ from typing import Protocol
 
 @dataclass
 class ProcurementPlan:
+    """Sized purchase recommendation: quantity, required-by date, urgency, estimated cost, explanation."""
     recommended_quantity: int
     required_by_date: date | None
     urgency: str
@@ -106,6 +116,7 @@ class SupplierCriteria(Protocol):
 
 @dataclass
 class SupplierScore:
+    """One supplier's normalized lead/price/reliability components and weighted total score."""
     supplier_id: int
     supplier_name: str
     score: float

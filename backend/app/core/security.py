@@ -1,3 +1,11 @@
+"""
+Password hashing and JWT primitives.
+
+Argon2id hashing (argon2-cffi) plus typed HS256 tokens carrying
+type/jti/iat/exp claims; refresh tokens rotate and revoked jtis are
+denylisted by the auth layer.
+"""
+
 import logging
 import uuid
 from collections.abc import Mapping
@@ -30,10 +38,12 @@ DUMMY_PASSWORD_HASH = ph.hash("zeroout-timing-equalization-dummy-password")
 
 
 def hash_password(password: str) -> str:
+    """Hash a plaintext password with Argon2id (argon2-cffi defaults)."""
     return ph.hash(password)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """Constant-work Argon2id verification; False on mismatch or malformed hashes."""
     try:
         return ph.verify(hashed_password, plain_password)
     except VerifyMismatchError:
@@ -43,6 +53,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 
 def new_jti() -> str:
+    """Fresh random token identifier (uuid4 hex) for rotation/revocation tracking."""
     return uuid.uuid4().hex
 
 
@@ -51,6 +62,7 @@ def _encode_token(
     expires_delta: timedelta,
     token_type: str,
 ) -> tuple[str, str, datetime]:
+    """Sign a typed JWT payload (type/iat/exp/jti) with HS256 and SECRET_KEY."""
     settings = get_settings()
     now = datetime.now(UTC)
     expire = now + expires_delta
@@ -80,6 +92,7 @@ def create_refresh_token(
 
 
 def decode_token(token: str, expected_type: str | None = None) -> dict[str, object] | None:
+    """Verify signature/expiry and expected type; return claims or None (never raises)."""
     settings = get_settings()
     try:
         payload: dict[str, object] = jwt.decode(
@@ -99,4 +112,5 @@ def decode_token(token: str, expected_type: str | None = None) -> dict[str, obje
 
 
 def decode_access_token(token: str) -> dict[str, object] | None:
+    """Decode an access-type token; None for refresh/other/malformed tokens."""
     return decode_token(token, expected_type="access")

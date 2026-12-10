@@ -1,4 +1,13 @@
-from datetime import UTC, date, datetime
+"""SQLAlchemy 2 ORM models for the ZeroOut supply network (16 tables).
+
+Domain tables live here; security-token/audit tables live in
+``app.models.security_models`` and are imported below so metadata
+registration is unchanged. No schema change is introduced by the
+split: table names, columns, constraints, and indexes are identical
+to the Alembic-managed schema.
+"""
+
+from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy import (
@@ -16,14 +25,14 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.database.base import Base
-
-
-def utcnow() -> datetime:
-    return datetime.now(UTC)
+from app.database.base import Base, utcnow
+from app.models.security_models import AuditLog as AuditLog
+from app.models.security_models import RefreshToken as RefreshToken
+from app.models.security_models import RevokedToken as RevokedToken
 
 
 class Facility(Base):
+    """One healthcare facility/depot in the simulated network."""
     __tablename__ = "facilities"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -42,6 +51,7 @@ class Facility(Base):
 
 
 class User(Base):
+    """Account with role, optional home facility, lockout counters, and must-change flag."""
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -62,6 +72,7 @@ class User(Base):
 
 
 class Medicine(Base):
+    """Essential-medicine catalog entry (safety stock, lead-time inputs, storage, criticality, price)."""
     __tablename__ = "medicines"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -81,6 +92,7 @@ class Medicine(Base):
 
 
 class Inventory(Base):
+    """Facility-medicine stock row (unique pair) with total/reserved quantities."""
     __tablename__ = "inventory"
     __table_args__ = (
         UniqueConstraint("facility_id", "medicine_id", name="uq_inventory_facility_medicine"),
@@ -110,6 +122,7 @@ class Inventory(Base):
 
 
 class MedicineBatch(Base):
+    """Batch-level stock with expiry and storage; the FEFO/redistribution unit of truth."""
     __tablename__ = "medicine_batches"
     __table_args__ = (
         CheckConstraint("quantity >= 0", name="ck_batch_quantity_non_negative"),
@@ -132,6 +145,7 @@ class MedicineBatch(Base):
 
 
 class ConsumptionHistory(Base):
+    """One day of dispensed consumption for a pair, flagged when stockout-censored."""
     __tablename__ = "consumption_history"
     __table_args__ = (
         CheckConstraint("quantity_consumed >= 0", name="ck_consumption_non_negative"),
@@ -153,6 +167,7 @@ class ConsumptionHistory(Base):
 
 
 class Supplier(Base):
+    """Supplier with lead time, price factor, reliability score, and minimum order quantity."""
     __tablename__ = "suppliers"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -167,6 +182,7 @@ class Supplier(Base):
 
 
 class PurchaseOrder(Base):
+    """Supplier order linked optionally to a procurement recommendation; received units add stock."""
     __tablename__ = "purchase_orders"
     __table_args__ = (
         CheckConstraint("quantity > 0", name="ck_po_quantity_positive"),
@@ -198,6 +214,7 @@ class PurchaseOrder(Base):
 
 
 class Transfer(Base):
+    """Inter-facility stock movement through proposed/approved/in_transit/completed states."""
     __tablename__ = "transfers"
     __table_args__ = (
         CheckConstraint("quantity > 0", name="ck_transfer_quantity_positive"),
@@ -230,6 +247,7 @@ class Transfer(Base):
 
 
 class Prediction(Base):
+    """Latest persisted forecast + stockout evaluation per facility-medicine pair."""
     __tablename__ = "predictions"
     __table_args__ = (
         Index("ix_predictions_fac_med", "facility_id", "medicine_id"),
@@ -293,6 +311,7 @@ class PredictionJob(Base):
 
 
 class Recommendation(Base):
+    """Persisted redistribution or procurement recommendation with status/priority/explanation."""
     __tablename__ = "recommendations"
     __table_args__ = (
         Index("ix_recommendations_type_status", "recommendation_type", "status"),
@@ -322,6 +341,7 @@ class Recommendation(Base):
 
 
 class Alert(Base):
+    """Operational alert (e.g. stockout risk) with severity and resolution state."""
     __tablename__ = "alerts"
     __table_args__ = (Index("ix_alerts_severity_resolved", "severity", "is_resolved"),)
 
@@ -338,48 +358,3 @@ class Alert(Base):
     message: Mapped[str] = mapped_column(Text, nullable=False)
     is_resolved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
-
-
-class RefreshToken(Base):
-    """Server-side rotating refresh-token store keyed by JWT ``jti``."""
-
-    __tablename__ = "refresh_tokens"
-    __table_args__ = (Index("ix_refresh_tokens_user_revoked", "user_id", "revoked_at"),)
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    user_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    jti: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    replaced_by_jti: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
-
-
-class RevokedToken(Base):
-    """Denylist for access-token ``jti`` values revoked at logout."""
-
-    __tablename__ = "revoked_tokens"
-
-    jti: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
-    user_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
-    )
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    revoked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
-
-
-class AuditLog(Base):
-    __tablename__ = "audit_logs"
-    __table_args__ = (Index("ix_audit_timestamp", "timestamp"),)
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    user_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
-    action: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
-    entity_type: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
-    entity_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    description: Mapped[str] = mapped_column(Text, nullable=False)
-    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

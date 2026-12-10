@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 
 class WorkerStatus(TypedDict):
+    """Worker-wide status snapshot returned by GET /api/predictions/status payloads."""
     is_running: bool
     status: str
     last_error: str | None
@@ -17,6 +18,7 @@ class WorkerStatus(TypedDict):
 
 
 class PredictionJobStatus(TypedDict):
+    """Per-job tracked status (id, state, count, attempts, error, scope)."""
     job_id: str
     status: str
     last_count: int
@@ -28,6 +30,7 @@ class PredictionJobStatus(TypedDict):
 
 @dataclass
 class _JobSpec:
+    """Immutable unit of work submitted to PredictionBackgroundWorker."""
     job_id: str
     runner: Callable[[Session], Sequence[object]]
     session_factory: Callable[[], Session]

@@ -1,3 +1,11 @@
+"""
+Inventory and consumption endpoints (prefix /api/inventory).
+
+Inventory rows serialize usable stock (non-expired batches minus
+reserved) via one aggregate query; writes are role-gated, facility-
+scoped, audited, and invalidate the expiry cache.
+"""
+
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -32,6 +40,7 @@ router = APIRouter(prefix="/api/inventory", tags=["Inventory"])
 
 
 def _serialize_inventory(db: Session, inv: Inventory, usable: int | None = None) -> InventoryOut:
+    """Serialize one inventory row with names and usable stock (computed or bulk-supplied)."""
     if usable is None:
         usable = get_usable_stock(db, inv, date.today())
     return InventoryOut(
@@ -60,6 +69,7 @@ def list_inventory(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[InventoryOut]:
+    """GET /api/inventory: facility-scoped bounded list; usable stock via one aggregate query (no N+1)."""
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     q = db.query(Inventory).options(joinedload(Inventory.facility), joinedload(Inventory.medicine))
@@ -80,6 +90,9 @@ def create_inventory(
         require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])
     ),
 ) -> InventoryOut:
+    """
+    POST /api/inventory (201): create a facility-medicine inventory row (unique pair); audited, expiry cache invalidated.
+    """
     verify_facility_access(current_user, payload.facility_id)
     if payload.reserved_quantity > payload.total_quantity:
         raise HTTPException(status_code=400, detail="Reserved quantity cannot exceed total quantity")
@@ -121,6 +134,7 @@ def update_inventory(
         require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])
     ),
 ) -> InventoryOut:
+    """PUT /api/inventory/{id}: update quantities in an accessible facility; audited."""
     inv = db.query(Inventory).filter(Inventory.id == inventory_id).first()
     if not inv:
         raise HTTPException(status_code=404, detail="Inventory record not found")
@@ -191,6 +205,7 @@ def get_inventory_history(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[ConsumptionHistory]:
+    """GET /api/inventory/{id}/history: consumption history for one inventory pair, facility-checked."""
     inv = db.query(Inventory).filter(Inventory.id == inventory_id).first()
     if not inv:
         raise HTTPException(status_code=404, detail="Inventory record not found")
@@ -216,6 +231,7 @@ def record_consumption(
         require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_FACILITY_MANAGER])
     ),
 ) -> ConsumptionHistory:
+    """POST /api/inventory/consumption (201): append a consumption record and refresh stock totals; audited."""
     verify_facility_access(current_user, payload.facility_id)
     inv = (
         db.query(Inventory)

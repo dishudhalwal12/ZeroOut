@@ -1,9 +1,12 @@
+"""Pydantic v2 schemas for redistribution analysis requests and proposals (finite weights)."""
+
 from datetime import date, datetime
 
 from pydantic import BaseModel, Field, model_validator
 
 
 class RedistributionAnalyzeRequest(BaseModel):
+    """Optimizer inputs: optional medicine filter, planning days, finite weights."""
     medicine_id: int | None = None
     planning_days: int = Field(ge=7, le=90, default=14)
     weight_transport_cost: float = Field(ge=0.0, le=1000.0, allow_inf_nan=False, default=1.0)
@@ -12,6 +15,7 @@ class RedistributionAnalyzeRequest(BaseModel):
 
     @model_validator(mode="after")
     def _weights_must_be_finite(self) -> "RedistributionAnalyzeRequest":
+        """Reject non-finite optimizer weights (NaN/inf) before they reach the solver."""
         import math
 
         for name in ("weight_transport_cost", "weight_unmet_demand", "weight_expiry_saving"):
@@ -21,6 +25,7 @@ class RedistributionAnalyzeRequest(BaseModel):
 
 
 class RedistributionProposalOut(BaseModel):
+    """One validated redistribution proposal with before-after stock and benefit."""
     id: int | None = None
     source_facility_id: int
     source_facility_name: str
@@ -49,12 +54,14 @@ class RedistributionProposalOut(BaseModel):
 
 
 class ProcurementAnalyzeRequest(BaseModel):
+    """Procurement analysis filters (facility/medicine/planning period)."""
     facility_id: int | None = None
     medicine_id: int | None = None
     planning_period_days: int = Field(ge=7, le=180, default=30)
 
 
 class ProcurementRecommendationOut(BaseModel):
+    """Serialized procurement recommendation with linked-PO information."""
     id: int
     facility_id: int
     facility_name: str
@@ -74,4 +81,5 @@ class ProcurementRecommendationOut(BaseModel):
 
 
 class ProcurementApproveRequest(BaseModel):
+    """Optional supplier override when approving a recommendation."""
     supplier_id: int | None = None

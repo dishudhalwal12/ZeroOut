@@ -19,6 +19,12 @@ from app.services._common import (
 
 
 def run_simulation(db: Session, req: SimulationRequest) -> SimulationResponse | None:
+    """
+    What-if demand/stock/lead-time scenario for one facility-medicine pair.
+
+    Returns None when no inventory row matches; otherwise baseline vs
+    simulated DOS, risk, and procurement deltas with no database writes.
+    """
     ref_date = date.today()
     inv = (
         db.query(Inventory)
@@ -91,6 +97,7 @@ def run_simulation(db: Session, req: SimulationRequest) -> SimulationResponse | 
         exp_shift: int,
         demand_source: str = "prediction",
     ) -> SimulationMetrics:
+        """Compute DOS/risk/stockout metrics for one demand/lead-time scenario."""
         so = evaluate_stockout(
             usable_stock=usable,
             average_daily_demand=demand,
@@ -188,6 +195,7 @@ def run_simulation(db: Session, req: SimulationRequest) -> SimulationResponse | 
     delta_proc = simulated.recommended_procurement_qty - original.recommended_procurement_qty
 
     def _fmt_dos(value: float | None) -> str:
+        """Format days-of-stock for display: value with 1dp, or 'N/A' when unbounded/unknown."""
         return f"{value}d" if value is not None else "unbounded (no demand)"
 
     delta_text = f"{delta_dos:+.1f} day shift" if delta_dos is not None else "unbounded-coverage change"

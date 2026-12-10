@@ -25,12 +25,14 @@ __all__ = [
 
 
 def _normalize_ctx(ctx: AssistantContext | dict[str, object]) -> AssistantContext:
+    """Accept an AssistantContext or plain dict (tests) and return a typed context."""
     if isinstance(ctx, AssistantContext):
         return ctx
     return AssistantContext.model_validate(ctx)
 
 
 def _filter_shortages(ctx: AssistantContext, entities: AssistantEntities) -> list[CriticalShortageInfo]:
+    """Shortages filtered to the extracted medicine/facility entities when present."""
     result = ctx.critical_shortages
     if entities.medicine_name:
         matched = [s for s in result if s.medicine_name == entities.medicine_name]
@@ -49,6 +51,13 @@ def _deterministic_answer(
     intent: Intent | None = None,
     entities: AssistantEntities | None = None,
 ) -> str:
+    """
+    Build WHY / affected facilities / recommended action from typed context.
+
+    Every number and batch action comes verbatim from stored records
+    (contributing_factors, recommended_action, surge projection), so the
+    fallback answer is grounded by construction with no model call.
+    """
     context = _normalize_ctx(ctx)
     resolved_intent = intent or classify_intent(question)
     resolved_entities = entities or extract_entities(question, context)
@@ -158,6 +167,7 @@ _TYPED_NUMERIC_KEYS = {
 
 
 def _collect_typed_numbers(node: object, key: str | None, allowed: list[float]) -> None:
+    """Recursively collect numeric values stored under whitelisted context keys."""
     if isinstance(node, bool):
         return
     if isinstance(node, (int, float)):
@@ -173,6 +183,7 @@ def _collect_typed_numbers(node: object, key: str | None, allowed: list[float]) 
 
 
 def _typed_context_numbers(ctx: AssistantContext) -> list[float]:
+    """All whitelisted numeric evidence values that may ground an LLM claim."""
     allowed: list[float] = []
     _collect_typed_numbers(ctx.model_dump(mode="json"), None, allowed)
     return allowed
@@ -199,6 +210,7 @@ def _grounded_names_ok(text: str, ctx: AssistantContext) -> bool:
 
 
 def _context_facility_names(ctx: AssistantContext) -> list[str]:
+    """Facility names present in the context evidence."""
     names = [s.facility_name for s in ctx.critical_shortages]
     names.extend(ctx.affected_facilities)
     names.extend(b.facility_name for b in ctx.expiring_batches)
@@ -208,6 +220,7 @@ def _context_facility_names(ctx: AssistantContext) -> list[str]:
 
 
 def _context_medicine_names(ctx: AssistantContext) -> list[str]:
+    """Medicine names present in the context evidence."""
     names = [s.medicine_name for s in ctx.critical_shortages]
     names.extend(b.medicine_name for b in ctx.expiring_batches)
     names.extend(r.medicine_name for r in ctx.pending_redistributions)
@@ -245,6 +258,7 @@ def _gemini_answer_is_grounded(
 
 
 class AssistantResult(TypedDict):
+    """Answer envelope: text, provider label, structured evidence, disclaimer, routed intent/entities."""
     answer: str
     provider: str
     supporting_data: AssistantContext
@@ -259,6 +273,14 @@ def answer_assistant_query(
     question: str,
     facility_id: int | None = None,
 ) -> AssistantResult:
+    """
+    Answer a supply-chain question with live evidence and typed grounding.
+
+    Gathers scoped context, routes intent/entities, tries the optional
+    Gemini narrative (header-carried key), verifies it against typed
+    context numbers/names, and falls back to the deterministic template
+    on any failure or ungrounded claim.
+    """
     settings = get_settings()
     ctx = _gather_context(db, facility_id=facility_id)
     intent = classify_intent(question)

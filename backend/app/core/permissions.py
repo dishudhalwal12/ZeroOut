@@ -1,3 +1,11 @@
+"""
+Authentication dependencies and facility-scoped RBAC/BOLA guards.
+
+get_current_user resolves the cookie/Bearer JWT and enforces the
+must_change_password gate; require_roles and verify_facility_access
+fail closed (403) for out-of-scope callers.
+"""
+
 from collections.abc import Callable, Iterable
 
 from fastapi import Depends, HTTPException, Request, status
@@ -39,6 +47,7 @@ def _get_authenticated_user(
     token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> User:
+    """Resolve the current user from cookie/Bearer JWT plus active-account and revocation checks."""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate authentication credentials",
@@ -90,6 +99,7 @@ def get_current_user(
     token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> User:
+    """Required-auth dependency: 401 unauthenticated, 403 while must_change_password is set (exempt paths aside)."""
     user = _get_authenticated_user(request, token, db)
     if user.must_change_password and request.url.path not in _PASSWORD_CHANGE_EXEMPT_PATHS:
         raise HTTPException(
@@ -100,9 +110,11 @@ def get_current_user(
 
 
 def require_roles(allowed_roles: Iterable[str]) -> Callable[[User], User]:
+    """Dependency factory returning a checker that allows only the listed roles (403 otherwise)."""
     allowed_set = set(allowed_roles)
 
     def _role_checker(current_user: User = Depends(get_current_user)) -> User:
+        """Role checker dependency: pass the user through iff their role is allowed."""
         if current_user.role not in allowed_set:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -114,10 +126,12 @@ def require_roles(allowed_roles: Iterable[str]) -> Callable[[User], User]:
 
 
 def is_network_wide_role(user: User) -> bool:
+    """True for System/Network Administrator roles that see every facility."""
     return user.role in {ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN, ROLE_PROCUREMENT_OFFICER}
 
 
 def verify_facility_access(user: User, facility_id: int | None) -> None:
+    """Raise 403 unless the user is network-wide, facility-less users fail closed (None never matches)."""
     if is_network_wide_role(user):
         return
     if user.facility_id is None or facility_id != user.facility_id:

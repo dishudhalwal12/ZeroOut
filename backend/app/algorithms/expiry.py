@@ -1,9 +1,19 @@
+"""
+FEFO expiry projection and deterministic wastage actions.
+
+Pure functions (no DB/HTTP): batches are simulated in first-expiry-
+first-out order against daily demand to compute quantity_at_risk,
+then recommend_expiry_action maps (days_remaining, quantity_at_risk)
+to a deterministic action plus rationale.
+"""
+
 from dataclasses import dataclass
 from datetime import date
 from typing import TypedDict
 
 
 class BatchInput(TypedDict):
+    """TypedDict batch row consumed by analyze_fefo_batches (id, batch_number, quantity, expiry_date)."""
     id: int
     batch_number: str
     quantity: int
@@ -12,6 +22,9 @@ class BatchInput(TypedDict):
 
 @dataclass
 class BatchExpiryStatus:
+    """
+    FEFO projection result for one batch: days remaining, category, expected consumption, quantity at risk, action.
+    """
     batch_id: int
     batch_number: str
     quantity: int
@@ -92,6 +105,7 @@ def recommend_expiry_action(
 
 
 def classify_expiry_category(expiry_date: date, ref_date: date) -> str:
+    """Bucket expiry_date vs ref_date: Expired (<=0d), Critical (<=15d), Approaching Expiry (<=45d), else Safe."""
     days_remaining = (expiry_date - ref_date).days
     if days_remaining <= 0:
         return "Expired"

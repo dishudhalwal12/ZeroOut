@@ -1,17 +1,33 @@
-import json
+"""
+Stockout prediction endpoints (prefix /api/predictions).
+
+POST /run persists a prediction_jobs row first (202 queued locally,
+200 completed inline on Vercel); GET endpoints serve persisted
+predictions and job status scoped to the caller. Serialization and
+job-outcome persistence live in predictions_helpers.
+"""
+
 import logging
 import os
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app.api.predictions_helpers import (
+    _parse_feature_importances as _parse_feature_importances,
+)
+from app.api.predictions_helpers import (
+    _serialize_prediction,
+    _serialize_predictions,
+    persist_job_outcome,
+)
 from app.core.permissions import get_current_user, verify_facility_access
 from app.core.security import limiter
 from app.database.session import SessionLocal, get_db
 from app.ml.forecasting import forecast_daily_demand
-from app.models import ConsumptionHistory, Inventory, Prediction, PredictionJob, User
+from app.models import ConsumptionHistory, Prediction, PredictionJob, User
 from app.schemas import (
     ModelComparisonOut,
     PredictionCompareOut,
@@ -20,11 +36,10 @@ from app.schemas import (
     PredictionRunRequest,
     PredictionStatusOut,
 )
-from app.services._common import get_usable_stock_map
 from app.services.prediction_worker import prediction_worker
 from app.services.predictions_service import run_predictions
 from app.utils.audit import log_audit
-from app.utils.queries import get_facility_and_medicine_maps, resolve_facility_scope
+from app.utils.queries import resolve_facility_scope
 
 router = APIRouter(prefix="/api/predictions", tags=["Predictions"])
 
@@ -32,20 +47,8 @@ logger = logging.getLogger("zeroout.predictions")
 
 
 def _persist_job_outcome(job_pk: int, status: str, count: int | None, error: str | None) -> None:
-    """Record a worker job's terminal outcome in prediction_jobs (own session)."""
-    db = SessionLocal()
-    try:
-        row = db.get(PredictionJob, job_pk)
-        if row is None:
-            return
-        row.status = status
-        if count is not None:
-            row.predictions_count = count
-        row.error_message = error
-        row.completed_at = datetime.now(UTC)
-        db.commit()
-    finally:
-        db.close()
+    """Persist a worker outcome via the session factory (keeps the legacy name)."""
+    persist_job_outcome(SessionLocal, job_pk, status, count, error)
 
 
 def _reconcile_job(db: Session, row: PredictionJob) -> PredictionJob:
@@ -66,79 +69,6 @@ def _reconcile_job(db: Session, row: PredictionJob) -> PredictionJob:
     db.refresh(row)
     return row
 
-
-def _parse_feature_importances(raw: str | None) -> dict[str, float]:
-    if not raw:
-        return {}
-    try:
-        parsed = json.loads(raw)
-    except (TypeError, ValueError):
-        return {}
-    if not isinstance(parsed, dict):
-        return {}
-    result: dict[str, float] = {}
-    for key, value in parsed.items():
-        if isinstance(value, (int, float)):
-            result[str(key)] = float(value)
-    return result
-
-
-def _serialize_predictions(db: Session, preds: list[Prediction]) -> list[PredictionOut]:
-    if not preds:
-        return []
-    fac_map, med_map = get_facility_and_medicine_maps(db)
-    fac_ids = list({p.facility_id for p in preds})
-    med_ids = list({p.medicine_id for p in preds})
-    invs = (
-        db.query(Inventory)
-        .filter(Inventory.facility_id.in_(fac_ids), Inventory.medicine_id.in_(med_ids))
-        .all()
-    )
-    inv_map = {(inv.facility_id, inv.medicine_id): inv for inv in invs}
-    usable_map = get_usable_stock_map(db, invs, date.today())
-
-    out: list[PredictionOut] = []
-    for p in preds:
-        fac = fac_map.get(p.facility_id)
-        med = med_map.get(p.medicine_id)
-        inv = inv_map.get((p.facility_id, p.medicine_id))
-        usable = usable_map.get(inv.id, 0) if inv else 0
-        out.append(
-            PredictionOut(
-                id=p.id,
-                facility_id=p.facility_id,
-                facility_name=fac.facility_name if fac else "Unknown",
-                medicine_id=p.medicine_id,
-                medicine_name=med.medicine_name if med else "Unknown",
-                medicine_code=med.medicine_code if med else "",
-                available_stock=usable,
-                safety_stock=med.minimum_safety_stock if med else 0,
-                predicted_daily_demand=p.predicted_daily_demand,
-                demand_low=p.demand_low,
-                demand_high=p.demand_high,
-                days_of_stock=p.days_of_stock,
-                dos_low=p.dos_low,
-                dos_high=p.dos_high,
-                predicted_stockout_date=p.predicted_stockout_date,
-                stockout_date_earliest=p.stockout_date_earliest,
-                stockout_date_latest=p.stockout_date_latest,
-                risk_level=p.risk_level,
-                model_name=p.model_name,
-                mae=p.mae,
-                rmse=p.rmse,
-                reorder_point=p.reorder_point,
-                confidence_note=p.confidence_note,
-                contributing_factors=p.contributing_factors,
-                model_feature_importances=_parse_feature_importances(p.model_feature_importances),
-                generated_at=p.generated_at,
-            )
-        )
-    return out
-
-
-def _serialize_prediction(db: Session, p: Prediction) -> PredictionOut:
-    """Serialize a single prediction through the shared bulk serializer."""
-    return _serialize_predictions(db, [p])[0]
 
 
 @router.post("/run")
@@ -202,6 +132,7 @@ def trigger_predictions(
         return JSONResponse(status_code=200, content=PredictionJobOut.model_validate(job).model_dump(mode="json"))
 
     def _runner(session: Session) -> list[Prediction]:
+        """Worker runner: mark the persisted job running, then execute run_predictions on the worker session."""
         row = session.get(PredictionJob, job_pk)
         if row is not None:
             row.status = "running"
@@ -210,9 +141,11 @@ def trigger_predictions(
         return run_predictions(session, facility_id=fac_id, medicine_id=payload.medicine_id)
 
     def _on_complete(count: int) -> None:
+        """Worker completion callback: persist completed outcome + count for the job."""
         _persist_job_outcome(job_pk, "completed", count, None)
 
     def _on_failure(error: str) -> None:
+        """Worker failure callback: persist failed outcome with the generic error string."""
         _persist_job_outcome(job_pk, "failed", None, error)
 
     prediction_worker.submit(
@@ -331,6 +264,7 @@ def get_prediction(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> PredictionOut:
+    """GET /api/predictions/{id}: one persisted prediction, facility-checked (403 out of scope)."""
     p = db.query(Prediction).filter(Prediction.id == prediction_id).first()
     if not p:
         raise HTTPException(status_code=404, detail="Prediction not found")
@@ -344,6 +278,7 @@ def compare_prediction_models(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> PredictionCompareOut:
+    """GET /api/predictions/{id}/compare: fresh MA/RF/GB comparison for the pair's full history."""
     p = db.query(Prediction).filter(Prediction.id == prediction_id).first()
     if not p:
         raise HTTPException(status_code=404, detail="Prediction not found")

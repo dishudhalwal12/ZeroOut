@@ -1,3 +1,12 @@
+"""
+Database seeding orchestration and production bootstrap policy.
+
+Demo seeding runs only outside production or with
+ALLOW_DEMO_SEED=true; in production the first admin is bootstrapped
+from ADMIN_EMAIL/ADMIN_PASSWORD. Catalog data and builders live in
+seed_catalog/seed_consumption.
+"""
+
 import random
 from datetime import date
 
@@ -28,12 +37,12 @@ from app.utils.seed_catalog import (
     FACILITIES_DATA,
     MEDICINES_DATA,
     add_inventory_with_batches,
-    build_consumption_rows,
     create_demo_users,
     create_suppliers,
     populate_remaining_inventory,
     seed_orders_alerts,
 )
+from app.utils.seed_consumption import build_consumption_rows
 
 
 def seed_database(db: Session, force_reset: bool = False) -> dict[str, "int | str"]:

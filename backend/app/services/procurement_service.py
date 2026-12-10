@@ -25,6 +25,14 @@ def analyze_procurement(
     medicine_id: int | None = None,
     planning_period_days: int = 30,
 ) -> list[Recommendation]:
+    """
+    Create/update procurement recommendations for the requested scope.
+
+    Refreshes stale predictions first; sizes orders via calculate_procurement
+    (stock, confirmed POs, planned transfers). Deduplicates against pending/
+    approved recommendations and open POs, and deletes pending rows whose
+    need has disappeared. Returns the persisted Recommendation rows.
+    """
     ref_date = date.today()
     lead_time = get_average_lead_time(db)
 

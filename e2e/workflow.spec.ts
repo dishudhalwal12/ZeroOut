@@ -10,49 +10,78 @@ import AxeBuilder from '@axe-core/playwright';
  * A second test runs a real-browser axe audit (color-contrast enabled).
  */
 
+interface InventoryRow {
+  facility_id: number;
+  facility_name: string;
+  medicine_code: string;
+  medicine_id: number;
+  medicine_name: string;
+  total_quantity: number;
+}
+
+interface TransferRow {
+  id: number;
+  destination_facility_name: string;
+  medicine_name: string;
+  quantity: number;
+}
+
+interface PurchaseOrderRow {
+  facility_id: number;
+  id: number;
+  medicine_id: number;
+  quantity: number;
+  recommendation_id: number | null;
+  status: string;
+}
+
+interface NamedIdRow {
+  id: number;
+}
+
 async function confirmAction(page: Page, label: RegExp) {
   await page.getByRole('button', { name: label }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: /^confirm$/i }).click();
 }
 
-async function apiJson(page: Page, path: string): Promise<any> {
+async function apiJson<T>(page: Page, path: string): Promise<T> {
   const res = await page.request.get(path);
   expect(res.status(), `${path} -> ${res.status()}`).toBe(200);
-  return res.json();
+  return (await res.json()) as T;
 }
 
 async function inventoryTotalByName(page: Page, facilityFragment: string, medicineName: string): Promise<number> {
-  const rows = await apiJson(page, '/api/inventory?limit=1000');
+  const rows = await apiJson<InventoryRow[]>(page, '/api/inventory?limit=1000');
   const row = rows.find(
-    (r: any) => r.facility_name.includes(facilityFragment) && r.medicine_name === medicineName,
+    (r) => r.facility_name.includes(facilityFragment) && r.medicine_name === medicineName,
   );
   expect(row, `inventory row ${facilityFragment}/${medicineName}`).toBeTruthy();
-  return row.total_quantity as number;
+  return row?.total_quantity ?? 0;
 }
 
 async function inventoryTotal(page: Page, facilityFragment: string, medicineCode: string): Promise<number> {
-  const rows = await apiJson(page, '/api/inventory?limit=1000');
+  const rows = await apiJson<InventoryRow[]>(page, '/api/inventory?limit=1000');
   const row = rows.find(
-    (r: any) => r.facility_name.includes(facilityFragment) && r.medicine_code === medicineCode,
+    (r) => r.facility_name.includes(facilityFragment) && r.medicine_code === medicineCode,
   );
   expect(row, `inventory row ${facilityFragment}/${medicineCode}`).toBeTruthy();
-  return row.total_quantity as number;
+  return row?.total_quantity ?? 0;
 }
 
 
 async function inventoryTotalOrZero(page: Page, facilityFragment: string, medicineCode: string): Promise<number> {
-  const rows = await apiJson(page, '/api/inventory?limit=1000');
+  const rows = await apiJson<InventoryRow[]>(page, '/api/inventory?limit=1000');
   const row = rows.find(
-    (r: any) => r.facility_name.includes(facilityFragment) && r.medicine_code === medicineCode,
+    (r) => r.facility_name.includes(facilityFragment) && r.medicine_code === medicineCode,
   );
-  return row ? (row.total_quantity as number) : 0;
+  return row ? row.total_quantity : 0;
 }
 
 
 async function inventoryTotalByIds(page: Page, facilityId: number, medicineId: number): Promise<number> {
-  const rows = await apiJson(page, '/api/inventory?limit=1000');
-  const row = rows.find((r: any) => r.facility_id === facilityId && r.medicine_id === medicineId);
-  return row ? (row.total_quantity as number) : 0;
+  const rows = await apiJson<InventoryRow[]>(page, '/api/inventory?limit=1000');
+  const row = rows.find((r) => r.facility_id === facilityId && r.medicine_id === medicineId);
+  return row ? row.total_quantity : 0;
 }
 
 async function signInDemo(page: Page, roleName: RegExp) {
@@ -82,8 +111,8 @@ test('full supply-chain operator workflow', async ({ page }) => {
 
   // 4. Transfer lifecycle: approve -> dispatch -> confirm receipt, with the
   // destination stock increase verified against the created transfer qty.
-  const createdTransfers = await apiJson(page, '/api/transfers?status=proposed&limit=1000');
-  const createdTransfer = [...createdTransfers].sort((a: any, b: any) => b.id - a.id)[0];
+  const createdTransfers = await apiJson<TransferRow[]>(page, '/api/transfers?status=proposed&limit=1000');
+  const createdTransfer = [...createdTransfers].sort((a, b) => b.id - a.id)[0];
   expect(createdTransfer, 'created transfer proposal exists').toBeTruthy();
   const destBefore = await inventoryTotalByName(
     page,
@@ -99,8 +128,8 @@ test('full supply-chain operator workflow', async ({ page }) => {
   await confirmAction(page, /confirm receipt/i);
   await expect(page.getByText(/status updated to 'completed'/i)).toBeVisible({ timeout: 60_000 });
 
-  const completed = await apiJson(page, '/api/transfers?status=completed&limit=1000');
-  const latestCompleted = [...completed].sort((a: any, b: any) => b.id - a.id)[0];
+  const completed = await apiJson<TransferRow[]>(page, '/api/transfers?status=completed&limit=1000');
+  const latestCompleted = [...completed].sort((a, b) => b.id - a.id)[0];
   expect(latestCompleted, 'a completed transfer exists').toBeTruthy();
   const destAfter = await inventoryTotalByName(
     page,
@@ -121,16 +150,17 @@ test('full supply-chain operator workflow', async ({ page }) => {
   await expect(approvedText).toBeVisible({ timeout: 60_000 });
   const recId = Number(/recommendation #(\d+)/i.exec((await approvedText.textContent()) ?? '')?.[1]);
 
-  const pos = await apiJson(page, '/api/purchase-orders?limit=1000');
-  const linkedPo = pos.find((po: any) => po.recommendation_id === recId);
+  const pos = await apiJson<PurchaseOrderRow[]>(page, '/api/purchase-orders?limit=1000');
+  const linkedPo = pos.find((po) => po.recommendation_id === recId);
   expect(linkedPo, 'approve created a linked purchase order').toBeTruthy();
+  if (!linkedPo) throw new Error('approve created a linked purchase order');
   expect(linkedPo.status).toBe('confirmed');
 
-  const poFac = (await apiJson(page, '/api/facilities?limit=1000')).find(
-    (f: any) => f.id === linkedPo.facility_id,
+  const poFac = (await apiJson<NamedIdRow[]>(page, '/api/facilities?limit=1000')).find(
+    (f) => f.id === linkedPo.facility_id,
   );
-  const poMed = (await apiJson(page, '/api/medicines?limit=1000')).find(
-    (m: any) => m.id === linkedPo.medicine_id,
+  const poMed = (await apiJson<NamedIdRow[]>(page, '/api/medicines?limit=1000')).find(
+    (m) => m.id === linkedPo.medicine_id,
   );
   const poBefore = await inventoryTotalByIds(page, linkedPo.facility_id, linkedPo.medicine_id);
   await page
@@ -182,10 +212,13 @@ test('forced password-change gate blocks then unlocks the app', async ({ page })
   await signInDemo(page, /system admin/i);
   await expect(page.getByText('Central Command Dashboard')).toBeVisible({ timeout: 60_000 });
 
+  // Unique email per run: the dev-server SQLite DB persists across local
+  // reruns (reuseExistingServer), and re-registering the same email is 400.
+  const gateEmail = `gate.e2e.${Date.now()}@zeroout.ai`;
   const created = await page.request.post('/api/auth/register', {
     data: {
       full_name: 'Gate E2E User',
-      email: 'gate.e2e@zeroout.ai',
+      email: gateEmail,
       password: 'GateE2EInitial!26',
       role: 'Facility Manager',
       facility_id: 1,
@@ -198,7 +231,7 @@ test('forced password-change gate blocks then unlocks the app', async ({ page })
   // Sign out through the UI, then sign in with the initial password.
   await page.getByRole('button', { name: /sign out/i }).click();
   await expect(page.getByRole('button', { name: /^sign in$/i })).toBeVisible({ timeout: 60_000 });
-  await page.getByLabel(/email address/i).fill('gate.e2e@zeroout.ai');
+  await page.getByLabel(/email address/i).fill(gateEmail);
   await page.getByLabel(/^password$/i).fill('GateE2EInitial!26');
   await page.getByRole('button', { name: /^sign in$/i }).click();
 

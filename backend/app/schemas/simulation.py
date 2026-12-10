@@ -1,9 +1,12 @@
+"""Pydantic v2 schemas for what-if simulation request/response contracts."""
+
 from datetime import date
 
 from pydantic import BaseModel, Field
 
 
 class SimulationRequest(BaseModel):
+    """What-if inputs: pair, demand/stock/lead-time overrides."""
     facility_id: int
     medicine_id: int
     current_inventory_override: int | None = Field(default=None, ge=0)
@@ -15,6 +18,7 @@ class SimulationRequest(BaseModel):
 
 
 class SimulationMetrics(BaseModel):
+    """Baseline or simulated DOS/risk metrics for one scenario."""
     usable_stock: int
     daily_demand: float
     days_of_stock: float | None = None
@@ -30,6 +34,7 @@ class SimulationMetrics(BaseModel):
 
 
 class SimulationResponse(BaseModel):
+    """Baseline-vs-simulated deltas returned by the simulation endpoint."""
     facility_id: int
     facility_name: str
     medicine_id: int

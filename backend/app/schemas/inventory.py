@@ -1,9 +1,12 @@
+"""Pydantic v2 schemas for inventory, batch, expiry, and consumption contracts."""
+
 from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class InventoryCreate(BaseModel):
+    """Inventory creation payload for a facility-medicine pair."""
     facility_id: int
     medicine_id: int
     total_quantity: int = Field(ge=0)
@@ -11,11 +14,13 @@ class InventoryCreate(BaseModel):
 
 
 class InventoryUpdate(BaseModel):
+    """Partial inventory update payload."""
     total_quantity: int | None = Field(default=None, ge=0)
     reserved_quantity: int | None = Field(default=None, ge=0)
 
 
 class InventoryOut(BaseModel):
+    """Serialized inventory row incl. computed usable stock."""
     id: int
     facility_id: int
     facility_name: str
@@ -32,6 +37,7 @@ class InventoryOut(BaseModel):
 
 
 class BatchCreate(BaseModel):
+    """Batch creation payload on an existing inventory row."""
     inventory_id: int
     batch_number: str = Field(min_length=2, max_length=80)
     quantity: int = Field(ge=0)
@@ -41,12 +47,14 @@ class BatchCreate(BaseModel):
 
 
 class BatchUpdate(BaseModel):
+    """Partial batch update payload."""
     quantity: int | None = Field(default=None, ge=0)
     expiry_date: date | None = None
     storage_requirements: str | None = Field(default=None, max_length=120)
 
 
 class BatchOut(BaseModel):
+    """Serialized batch with days-remaining and expiry category."""
     id: int
     inventory_id: int
     facility_id: int
@@ -85,6 +93,7 @@ class ExpiryBatchOut(BaseModel):
 
 
 class ExpiryOverviewOut(BaseModel):
+    """Expiry overview aggregate (counts/units per category + at-risk rows)."""
     counts: dict[str, int]
     units: dict[str, int]
     total_batches: int
@@ -92,6 +101,7 @@ class ExpiryOverviewOut(BaseModel):
 
 
 class ConsumptionCreate(BaseModel):
+    """Consumption recording payload for one pair/day."""
     facility_id: int
     medicine_id: int
     consumption_date: date
@@ -99,6 +109,7 @@ class ConsumptionCreate(BaseModel):
 
 
 class ConsumptionOut(BaseModel):
+    """Serialized consumption history record."""
     model_config = ConfigDict(from_attributes=True)
 
     id: int
