@@ -1,12 +1,11 @@
 from datetime import date, datetime
-from typing import Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class PredictionRunRequest(BaseModel):
-    facility_id: Optional[int] = None
-    medicine_id: Optional[int] = None
+    facility_id: int | None = None
+    medicine_id: int | None = None
 
 
 class PredictionOut(BaseModel):
@@ -19,24 +18,24 @@ class PredictionOut(BaseModel):
     available_stock: int
     safety_stock: int
     predicted_daily_demand: float
-    demand_low: Optional[float] = None
-    demand_high: Optional[float] = None
-    days_of_stock: Optional[float] = None
-    dos_low: Optional[float] = None
-    dos_high: Optional[float] = None
-    predicted_stockout_date: Optional[date] = None
-    stockout_date_earliest: Optional[date] = None
-    stockout_date_latest: Optional[date] = None
+    demand_low: float | None = None
+    demand_high: float | None = None
+    days_of_stock: float | None = None
+    dos_low: float | None = None
+    dos_high: float | None = None
+    predicted_stockout_date: date | None = None
+    stockout_date_earliest: date | None = None
+    stockout_date_latest: date | None = None
     risk_level: str
     model_name: str
-    mae: Optional[float] = None
-    rmse: Optional[float] = None
+    mae: float | None = None
+    rmse: float | None = None
     reorder_point: float
     confidence_note: str
     contributing_factors: str
     # Real ML feature drivers (RF/GB feature_importances_ or MA lag weights),
     # separate from the rule-based contributing_factors above.
-    model_feature_importances: Dict[str, float] = Field(default_factory=dict)
+    model_feature_importances: dict[str, float] = Field(default_factory=dict)
     generated_at: datetime
 
 
@@ -47,31 +46,31 @@ class PredictionJobOut(BaseModel):
 
     id: int
     status: str
-    facility_id: Optional[int] = None
-    medicine_id: Optional[int] = None
-    requested_by_user_id: Optional[int] = None
+    facility_id: int | None = None
+    medicine_id: int | None = None
+    requested_by_user_id: int | None = None
     predictions_count: int
-    error_message: Optional[str] = None
+    error_message: str | None = None
     created_at: datetime
-    started_at: Optional[datetime] = None
-    completed_at: Optional[datetime] = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
 
 
 class PredictionStatusOut(BaseModel):
     is_running: bool
     status: str
-    last_error: Optional[str] = None
+    last_error: str | None = None
     last_count: int
     attempts: int
-    job_id: Optional[str] = None
-    job: Optional[PredictionJobOut] = None
+    job_id: str | None = None
+    job: PredictionJobOut | None = None
     persisted_predictions: int
 
 
 class ModelComparisonOut(BaseModel):
     model: str
-    mae: Optional[float] = None
-    rmse: Optional[float] = None
+    mae: float | None = None
+    rmse: float | None = None
 
 
 class PredictionCompareOut(BaseModel):
@@ -79,7 +78,7 @@ class PredictionCompareOut(BaseModel):
     selected_model: str
     history_days: int
     confidence_note: str
-    models: List[ModelComparisonOut]
+    models: list[ModelComparisonOut]
     demand_low: float
     demand_high: float
-    model_feature_importances: Dict[str, float] = Field(default_factory=dict)
+    model_feature_importances: dict[str, float] = Field(default_factory=dict)

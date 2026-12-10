@@ -1,4 +1,4 @@
-from typing import Dict, List, Optional
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
@@ -30,9 +30,9 @@ router = APIRouter(prefix="/api/transfers", tags=["Transfers"])
 def _serialize_transfer(
     db: Session,
     t: Transfer,
-    fac_map: Optional[Dict[int, Facility]] = None,
-    med_map: Optional[Dict[int, Medicine]] = None,
-    batch_map: Optional[Dict[int, MedicineBatch]] = None,
+    fac_map: dict[int, Facility] | None = None,
+    med_map: dict[int, Medicine] | None = None,
+    batch_map: dict[int, MedicineBatch] | None = None,
 ) -> TransferOut:
     if fac_map is None or med_map is None:
         fac_map, med_map = get_facility_and_medicine_maps(db)
@@ -64,14 +64,14 @@ def _serialize_transfer(
     )
 
 
-@router.get("", response_model=List[TransferOut])
+@router.get("", response_model=list[TransferOut])
 def list_transfers(
-    status_filter: Optional[str] = Query(default=None, alias="status"),
+    status_filter: str | None = Query(default=None, alias="status"),
     limit: int = Query(default=200, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[TransferOut]:
+) -> list[TransferOut]:
     q = db.query(Transfer)
     if not is_network_wide_role(current_user):
         # Fail closed: facility_id None matches nothing (columns are NOT NULL).

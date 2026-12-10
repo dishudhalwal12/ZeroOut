@@ -1,4 +1,3 @@
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -22,16 +21,16 @@ class MedicineCreate(MedicineBase):
 
 
 class MedicineUpdate(BaseModel):
-    medicine_name: Optional[str] = Field(default=None, min_length=2, max_length=150)
-    generic_name: Optional[str] = Field(default=None, min_length=2, max_length=150)
-    category: Optional[str] = Field(default=None, min_length=2, max_length=80)
-    unit: Optional[str] = Field(default=None, min_length=1, max_length=40)
-    criticality: Optional[str] = Field(default=None, max_length=30)
-    minimum_safety_stock: Optional[int] = Field(default=None, ge=0)
-    unit_price: Optional[float] = Field(default=None, ge=0.0)
-    storage_requirements: Optional[str] = Field(default=None, max_length=120)
-    default_shelf_life_days: Optional[int] = Field(default=None, ge=1, le=3650)
-    is_active: Optional[bool] = None
+    medicine_name: str | None = Field(default=None, min_length=2, max_length=150)
+    generic_name: str | None = Field(default=None, min_length=2, max_length=150)
+    category: str | None = Field(default=None, min_length=2, max_length=80)
+    unit: str | None = Field(default=None, min_length=1, max_length=40)
+    criticality: str | None = Field(default=None, max_length=30)
+    minimum_safety_stock: int | None = Field(default=None, ge=0)
+    unit_price: float | None = Field(default=None, ge=0.0)
+    storage_requirements: str | None = Field(default=None, max_length=120)
+    default_shelf_life_days: int | None = Field(default=None, ge=1, le=3650)
+    is_active: bool | None = None
 
 
 class MedicineOut(MedicineBase):

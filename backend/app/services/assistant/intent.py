@@ -2,12 +2,10 @@
 
 import difflib
 import re
-from enum import Enum
-
-from typing import Dict, Tuple
+from enum import StrEnum
 
 
-class Intent(str, Enum):
+class Intent(StrEnum):
     STOCKOUT_RISK = "stockout_risk"
     EXPIRY = "expiry"
     REDISTRIBUTION = "redistribution"
@@ -19,7 +17,7 @@ class Intent(str, Enum):
 
 # tie-break priority (surge > expiry > redistribution > procurement >
 # stockout > general) so classification is fully deterministic.
-INTENT_EVIDENCE: Dict[Intent, Dict[str, float]] = {
+INTENT_EVIDENCE: dict[Intent, dict[str, float]] = {
     Intent.STOCKOUT_RISK: {
         "stockout": 3.0,
         "run out": 3.0,
@@ -84,7 +82,7 @@ INTENT_EVIDENCE: Dict[Intent, Dict[str, float]] = {
     },
 }
 
-_TIE_BREAK: Tuple[Intent, ...] = (
+_TIE_BREAK: tuple[Intent, ...] = (
     Intent.SURGE_SIMULATION,
     Intent.EXPIRY,
     Intent.REDISTRIBUTION,
@@ -99,7 +97,7 @@ _TOKEN_RE = re.compile(r"[a-z]+")
 
 # Stemmed synonym cues for the fuzzy fallback (paraphrases whose wording
 # shares no exact phrase with INTENT_EVIDENCE).
-_FUZZY_SYNONYMS: Dict[str, Intent] = {
+_FUZZY_SYNONYMS: dict[str, Intent] = {
     "outofstock": Intent.STOCKOUT_RISK,
     "low": Intent.STOCKOUT_RISK,
     "deplet": Intent.STOCKOUT_RISK,
@@ -126,7 +124,7 @@ def _stem(token: str) -> str:
     return t
 
 
-def _fuzzy_scores(question: str) -> Dict[Intent, float]:
+def _fuzzy_scores(question: str) -> dict[Intent, float]:
     """Token-overlap + edit-distance fallback scores (zero heavy deps).
 
     Each token is stemmed and compared with every single-word intent
@@ -134,7 +132,7 @@ def _fuzzy_scores(question: str) -> Dict[Intent, float]:
     add the keyword weight scaled by similarity, so misspellings like
     ``stokout``/``expriry``/``redistibute`` still route correctly.
     """
-    scores: Dict[Intent, float] = {intent: 0.0 for intent in INTENT_EVIDENCE}
+    scores: dict[Intent, float] = {intent: 0.0 for intent in INTENT_EVIDENCE}
     keywords: list[tuple[str, Intent, float]] = []
     for intent, phrases in INTENT_EVIDENCE.items():
         for phrase, weight in phrases.items():
@@ -159,7 +157,7 @@ def _fuzzy_scores(question: str) -> Dict[Intent, float]:
 def classify_intent(question: str) -> Intent:
     """Deterministic weighted intent classification for ``question``."""
     q = question.lower()
-    scores: Dict[Intent, float] = {intent: 0.0 for intent in INTENT_EVIDENCE}
+    scores: dict[Intent, float] = {intent: 0.0 for intent in INTENT_EVIDENCE}
     for intent, phrases in INTENT_EVIDENCE.items():
         for phrase, weight in phrases.items():
             if phrase in q:

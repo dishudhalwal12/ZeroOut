@@ -64,7 +64,7 @@ def _get_authenticated_user(
     try:
         user_id = int(str(sub))
     except (TypeError, ValueError):
-        raise credentials_exception
+        raise credentials_exception from None
 
     user = db.query(User).filter(User.id == user_id).first()
     if user is None or not user.is_active:

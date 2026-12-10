@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     # Demo seeding is disabled by default in production. Set explicitly to
     # "true" only for local development / demo deployments.
     ALLOW_DEMO_SEED: str = "false"
+    # Public (unauthenticated) demo-login is separate from seeding:
+    # unset = False in production / True elsewhere (see property below).
+    ALLOW_PUBLIC_DEMO_LOGIN: str = ""
+    REDIS_URL: str = ""
     ADMIN_EMAIL: str = ""
     ADMIN_PASSWORD: str = ""
 
@@ -65,6 +69,45 @@ class Settings(BaseSettings):
     @property
     def allow_demo_seed(self) -> bool:
         return self.ALLOW_DEMO_SEED.strip().lower() == "true"
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() == "production"
+
+    @property
+    def allow_public_demo_login(self) -> bool:
+        raw = self.ALLOW_PUBLIC_DEMO_LOGIN.strip().lower()
+        if raw in ("true", "1", "yes"):
+            return True
+        if raw in ("false", "0", "no"):
+            return False
+        return not self.is_production
+
+    @property
+    def effective_rate_limit_storage_uri(self) -> str:
+        configured = self.RATE_LIMIT_STORAGE_URI.strip()
+        if configured and configured != "memory://":
+            return configured
+        redis = self.REDIS_URL.strip()
+        if redis:
+            return redis
+        return configured or "memory://"
+
+    @property
+    def demo_roles(self) -> list[str]:
+        """Roles issuable via unauthenticated POST /api/auth/demo-login.
+
+        Production never issues privileged roles unauthenticated: at most
+        facility_manager/procurement_officer when ALLOW_PUBLIC_DEMO_LOGIN
+        is explicitly true. Non-production keeps all four demo roles.
+        """
+        if self.is_production:
+            if self.allow_public_demo_login:
+                return ["facility_manager", "procurement_officer"]
+            return []
+        if self.allow_demo_seed or self.allow_public_demo_login:
+            return ["network_admin", "system_admin", "facility_manager", "procurement_officer"]
+        return []
 
     @property
     def cookie_secure(self) -> bool:

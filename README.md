@@ -13,9 +13,9 @@ Built for the PromptWars × Technical Community University challenge:
 |---|---|
 | **Stack** | React 18 + TypeScript + Vite + Tailwind · FastAPI + SQLAlchemy 2 + Pydantic v2 · PostgreSQL / SQLite · scikit-learn · Google OR-Tools |
 | **Live demo** | **https://zeroout-promptwars.vercel.app** (Vercel CDN + FastAPI serverless function + Neon PostgreSQL) — sign in as Network Administrator (`network@zeroout.ai`) |
-| **Tests** | **405 automated tests passing** (279 backend pytest · 126 frontend vitest) + 2 Playwright E2E · 2 PostgreSQL-gated (pass with `TEST_DATABASE_URL`) |
-| **Coverage** | **95.79 %** backend statements (4,466 stmts, 188 missed) / **84.91 %** backend branches (`coverage.xml` branch-rate, 934/1100) · **98.67 %** frontend statements (90.82 % branches, 78.42 % funcs) |
-| **Repo size** | **< 3 MB including `.git`** (2.98 MB measured for this change set pre-commit; CI enforces < 10 MB) · single branch `main` on `origin` |
+| **Tests** | **444 automated tests passing** (317 backend pytest · 127 frontend vitest) + 4 Playwright E2E · 2 PostgreSQL-gated (pass with `TEST_DATABASE_URL`) |
+| **Coverage** | **97.90 %** backend statements (4,434/4,529, 95 missed) / **90.14 %** backend branches (`coverage.xml` branch-rate, 1,024/1,136) · **98.65 %** frontend statements (90.70 % branches, 78.6 % funcs) |
+| **Repo size** | **< 5 MB including `.git`** (4.38 MB measured pre-commit for this change set; CI enforces < 10 MB) · single branch `main` on `origin` |
 | **Data** | 100 % simulated (`seed=42`) — no patient or hospital data |
 
 ---
@@ -65,7 +65,7 @@ Built for the PromptWars × Technical Community University challenge:
                                    ▼
         ┌──────────────────────────────────────────────────────┐
         │  PostgreSQL (prod)  /  SQLite (local + tests)        │
-        │  15 tables: users · facilities · medicines ·         │
+        │  16 tables: users · facilities · medicines ·         │
         │  inventory · medicine_batches · consumption_history ·│
         │  suppliers · purchase_orders · transfers ·           │
         │  predictions · recommendations · alerts · audit_logs │
@@ -183,8 +183,8 @@ for primary pairs, 45-day for others). No patient or hospital operational data i
 | Item | Detail |
 |---|---|
 | Features (19) | lags `1/2/3/7/14/21`, rolling mean/std `7d/14d/28d`, momentum `7d-vs-14d`/`7d-vs-28d`, outbreak acceleration, cyclical `sin/cos` day-of-week + day-of-year, `trend_index`; stockout-censored target days are excluded from training rows |
-| Random Forest | `n_estimators=50, max_depth=4, min_samples_leaf=2, random_state=42, n_jobs=1` |
-| Gradient Boosting | `n_estimators=50, max_depth=3, learning_rate=0.1, subsample=0.9, random_state=42` |
+| Random Forest | `n_estimators=16, max_depth=5, min_samples_leaf=2, random_state=42, n_jobs=1` |
+| Gradient Boosting | `n_estimators=20, max_depth=3, learning_rate=0.15, subsample=0.9, random_state=42` |
 | Moving Average fallback | Explicit lag weights: `roll7_mean = 1.0`, all other features `0.0` (< 35 observations) |
 | Selection | Lowest RMSE on a chronological 80/20 holdout (no shuffling) |
 | Uncertainty | 80% empirical residual interval (10th/90th percentile of holdout residuals) around the point forecast, floored at >= 0 |
@@ -192,24 +192,25 @@ for primary pairs, 45-day for others). No patient or hospital operational data i
 
 Chronological backtest gate (`backend/scripts/backtest_gate.py`, wired into CI and
 reproduced identically on re-run): one-step-ahead origins at 70%/80%/90% of each
-series across the seeded network (352 pairs evaluated, 713 origins, 59
-stockout-censored targets skipped). Internal 80/20 holdout aggregates over 707
+series across the seeded network (353 pairs evaluated, 694 origins, 78
+stockout-censored targets skipped). Internal 80/20 holdout aggregates over 674
 forecasts per model, plus the external one-step gate:
 
 | Model | Internal MAE | Internal RMSE |
 |---|---:|---:|
-| Moving Average (Baseline) | 1.0213 | 1.1746 |
-| Random Forest Regressor | 1.0083 | 1.1441 |
-| Gradient Boosting Regressor | 1.0247 | 1.1771 |
+| Moving Average (Baseline) | 2.7556 | 3.0198 |
+| Random Forest Regressor | 2.4033 | 2.6261 |
+| Gradient Boosting Regressor | 1.9511 | 2.1947 |
 
 | External one-step strategy | MAE | RMSE |
 |---|---:|---:|
-| Selected strategy (internal selection) | 0.9658 | **1.5106** |
-| 7-day Moving Average baseline | 0.9970 | 1.5920 |
+| Selected strategy (internal selection) | 2.1989 | **3.5766** |
+| 7-day Moving Average baseline | 2.8024 | 4.1987 |
 
-Selected strategy wins on 153/352 pairs and beats the 7-day moving average on
-aggregate holdout RMSE (1.5106 < 1.5920) — `backtest_gate.py` fails CI otherwise.
-Measured cold-cache full-network refresh is 6767.8 ms for all 356 pairs
+Selected strategy wins on 231/353 pairs (65.4%) with a 14.8% aggregate RMSE
+margin over the 7-day moving average (3.5766 < 4.1987); both RF and GB also beat
+the baseline on internal holdout RMSE — `backtest_gate.py` fails CI otherwise.
+Measured cold-cache full-network refresh is 3109.1 ms for all 356 pairs
 (`backend/scripts/smoke_bench.py`); cache hits are ~0 ms.
 
 ## 3. How It Works
@@ -308,7 +309,7 @@ Measured cold-cache full-network refresh is 6767.8 ms for all 356 pairs
 |---|---|
 | Password hashing | Argon2id (`argon2-cffi`) |
 | Authentication | Typed JWT HS256 (`type`, `jti`, `exp`/`iat`) in **`httpOnly`, `SameSite=Lax`, `Secure`-in-production cookies** — 15-min access + rotating 7-day refresh (`POST /api/auth/refresh`), server-side `jti` revocation store (`refresh_tokens`/`revoked_tokens`, Alembic), real `POST /api/auth/logout` revoking active `jti`s (rotated/revoked reuse -> 401); Bearer accepted only as API/CLI fallback; **no JWT in web storage** |
-| Password policy & lockout | Min **8 chars** on login/register/update, **12 chars** for System Administrator creation/bootstrap (identical backend Pydantic + frontend Zod); **5 consecutive failures -> 15-min account lockout (429)** on top of IP rate limiting (`RATE_LIMIT_STORAGE_URI` configurable) |
+| Password policy & lockout | Min **8 chars** on login/register/update, **12 chars** for System Administrator creation/bootstrap (identical backend Pydantic + frontend Zod); **5 consecutive failures -> 15-min account lockout (429)** on top of IP rate limiting (`REDIS_URL` fallback / `RATE_LIMIT_STORAGE_URI` configurable; production warns if still `memory://`) |
 | Production seeding | Demo seed runs only outside production or with `ALLOW_DEMO_SEED=true`; in production the initial admin comes solely from `ADMIN_EMAIL`/`ADMIN_PASSWORD` (>= 12 chars, startup fails cleanly when unset with zero users); seeded accounts carry `must_change_password` |
 | Authorization | 4-role RBAC **plus** object-level `verify_facility_access` on every facility-scoped route; facility-less managers fail closed (403); audit logs and network-wide redistribution analysis are System/Network Admin only; transfer dispatch/receive verify source/destination facility |
 | Path traversal | SPA catch-all resolves and requires containment inside `frontend/dist` (`resolve_static_candidate`) |
@@ -331,7 +332,7 @@ Full detail, including OWASP Top-10 mapping and the tests that prove each contro
 | Skip link | `sr-only focus:not-sr-only` → `#main-content` (dashboard layout and Login page) |
 | Dialogs | `role="dialog"`, `aria-modal`, `aria-labelledby`, `aria-describedby`, Escape, focus trap, focus restoration via the shared `useAccessibleDialog` hook (ConfirmDialog + Predictions compare modal; callback held in a ref so parent re-renders never re-steal focus); ConfirmDialog focuses Cancel first, disables both buttons while busy, and ignores Escape/backdrop dismissal while busy (`dismissible: !busy`); the mobile navigation drawer reuses the same hook — closed on mobile it is `inert` + `aria-hidden` + `max-lg:invisible`, open it traps Tab with the background `inert` and restores focus to the `aria-expanded`/`aria-controls` toggle on Escape |
 | Async state | `LoadingSpinner` → `role="status" aria-live="polite"`; `SuccessBanner` → `role="status"`; `ErrorBanner` → `role="alert"` |
-| Tables | `scope="col"` on all 68 column headers |
+| Tables | `scope="col"` on all 70 column headers |
 | Contrast | Body `#0f172a` 17.85:1, muted floor `slate-600` (`#475569`) 7.58:1, brand-800 obsidian `#18181b` 17.72:1 on white; light-surface focus rings **`brand-700` `#27272a` = 14.89:1** on white (>= 4.5:1, asserted by `contrast.test.ts`; up from brand-600 `#7a7a85` 4.24:1); input borders `slate-500` (`#64748b`) 4.76:1 on white; dark sidebar audited separately — `emerald-100` subtitle 17.54:1 on `brand-900`, weakest dark pairing (`slate-300` on `bg-white/10` nav hover over `brand-900`) 10.71:1, Sign Out `text-white` on `brand-700` hover 14.89:1, zero dark-on-dark pairings; zero `text-slate-400/500` in `frontend/src` |
 | Keyboard | Mobile overlay is a `<button>`; all actions reachable by Tab with a global `:focus-visible` ring (`index.css`, brand-700 14.89:1 on white) plus `@media (prefers-reduced-motion: reduce)` handling plus explicit `focus-visible:ring-2` utilities on raw buttons — `emerald-300` rings (13.05:1 on `brand-900`, 11.62:1 on `brand-800`) inside dark sidebar containers |
 
@@ -343,19 +344,19 @@ Measured in this repository at this commit.
 
 | Suite | Tests | Passed | Failed | Coverage |
 |---|---:|---:|---:|---|
-| Backend — `cd backend && pytest -v --cov=app --cov-branch` | 281 | **279** (+2 PostgreSQL-gated skip locally; both pass against local PostgreSQL 16) | 0 | **95.79 %** statements (4,466 stmts, 188 missed; `coverage.xml` line-rate 0.9579, 4,278/4,466) / **84.91 %** branches (`coverage.xml` branch-rate 0.8491, 934/1100); combined 94 % |
-| Frontend — `cd frontend && npm run test:coverage` | 126 | **126** | 0 | **98.67 %** statements / **90.82 %** branches / **78.42 %** funcs (zero stderr warnings) |
-| Backend types — `mypy app` (strict: `disallow_untyped_defs`) | — | ✅ 0 errors (64 files) | 0 | — |
-| Playwright E2E — `npx playwright test` | 2 | **2** | 0 | Chromium workflow with API-verified stock increases + real-browser axe (color-contrast enabled) |
+| Backend — `cd backend && pytest -v --cov=app --cov-branch` | 319 | **317** (+2 PostgreSQL-gated skip locally; both pass against local PostgreSQL 16) | 0 | **97.90 %** statements (4,434 stmts covered / 4,529 valid, 95 missed; `coverage.xml` line-rate 0.9790) / **90.14 %** branches (`coverage.xml` branch-rate 0.9014, 1,024/1,136); combined 96 % |
+| Frontend — `cd frontend && npm run test:coverage` | 127 | **127** | 0 | **98.65 %** statements / **90.70 %** branches / **78.6 %** funcs (zero stderr warnings) |
+| Backend types — `mypy app` (strict: `disallow_untyped_defs`) | — | ✅ 0 errors (68 files) | 0 | — |
+| Playwright E2E — `npx playwright test` | 4 | **4** | 0 | Chromium workflow with API-verified stock increases + real-browser axe (color-contrast enabled) on 6 routes (`/login`, `/`, `/predictions`, `/expiry`, `/redistribution`, `/assistant`) |
 | PostgreSQL CI — `alembic upgrade head` + `alembic check` + PG suite | 2 | **2 passed** against local PostgreSQL 16 (Docker) with `TEST_DATABASE_URL`; CI job (`postgres:16-alpine`) runs the same suite | 0 | — |
 | TypeScript — `npx tsc --noEmit` (strict + noUnusedLocals/Parameters) | — | ✅ 0 errors | 0 | — |
-| Lint — `ruff check app tests` · `npm run lint` (oxlint) | — | ✅ 0 errors, 0 warnings | 0 | — |
-| Production build — `npm run build` | — | ✅ Vite phase 1.14 s (final measured run; 20 JS chunks, 300,066 bytes gzip via `gzip -c dist/assets/*.js | wc -c`) | 0 | — |
-| **Total** | **407** | **405** locally (+2 PG-gated, passing with `TEST_DATABASE_URL`) | **0** | |
+| Lint — `ruff check app tests` (E,F,I,B,S,UP,W incl. Bandit) · `npm run lint` (oxlint) | — | ✅ 0 errors, 0 warnings | 0 | — |
+| Production build — `npm run build` | — | ✅ Vite phase 1.06 s (final measured run; 20 JS chunks, 300,189 bytes gzip via `gzip -c dist/assets/*.js | wc -c`) | 0 | — |
+| **Total** | **446** | **444** locally (+2 PG-gated, passing with `TEST_DATABASE_URL`) | **0** | |
 
-Backend coverage highlights (per-module combined cover): `app/algorithms/expiry.py`, `app/api/assistant.py`, `app/api/dashboard.py`, `app/api/facilities.py`, `app/api/medicines.py`, `app/api/simulation.py`, `app/api/transfers.py`, `app/core/config.py`, `app/database/base.py`, `app/models/models.py`, `app/schemas/assistant.py`, `app/schemas/facilities.py`, `app/schemas/inventory.py`, `app/schemas/medicines.py`, `app/schemas/predictions.py`, `app/schemas/procurement.py`, `app/schemas/reports.py`, `app/schemas/simulation.py`, `app/schemas/transfers.py`, `app/services/assistant/context.py`, `app/services/assistant/entities.py`, `app/services/assistant_service.py`, `app/services/expiry_service.py`, `app/services/intelligence_service.py`, `app/utils/audit.py`, `app/utils/queries.py` at 100 %;
-`app/algorithms/optimization.py` 95 %, `app/algorithms/procurement.py` 98 %, `app/algorithms/stockout.py` 99 %, `app/api/auth.py` 89 %, `app/api/batches.py` 98 %, `app/api/inventory.py` 97 %, `app/api/predictions.py` 86 %, `app/api/procurement.py` 91 %, `app/api/redistribution.py` 91 %, `app/api/reports.py` 98 %, `app/core/permissions.py` 90 %, `app/core/security.py` 98 %, `app/database/session.py` 91 %, `app/main.py` 78 %, `app/ml/forecasting.py` 93 %, `app/schemas/auth.py` 97 %, `app/schemas/redistribution.py` 97 %, `app/services/_common.py` 95 %, `app/services/assistant/engine.py` 88 %, `app/services/assistant/intent.py` 98 %, `app/services/prediction_worker.py` 89 %, `app/services/predictions_service.py` 97 %, `app/services/procurement_service.py` 87 %, `app/services/redistribution_service.py` 89 %, `app/services/simulation_service.py` 91 %, `app/services/transfer_service.py` 86 %, `app/utils/seed.py` 98 %, `app/utils/seed_catalog.py` 99 %.
-Frontend highlights: `PredictionsPage.tsx` 99.03 % statements / 97.43 % branches and `AuthContext.tsx` 99.08 % statements / 97.82 % branches after targeted branch tests; lowest statement coverage is `api.ts` at 93.87 %. Full per-file table: [`TESTING.md`](TESTING.md).
+Backend coverage highlights (per-module combined cover): `app/algorithms/expiry.py`, `app/api/assistant.py`, `app/api/auth_helpers.py`, `app/api/dashboard.py`, `app/api/facilities.py`, `app/api/medicines.py`, `app/api/simulation.py`, `app/api/transfers.py`, `app/database/base.py`, `app/models/models.py`, `app/schemas/assistant.py`, `app/schemas/facilities.py`, `app/schemas/inventory.py`, `app/schemas/medicines.py`, `app/schemas/predictions.py`, `app/schemas/procurement.py`, `app/schemas/reports.py`, `app/schemas/simulation.py`, `app/schemas/transfers.py`, `app/services/assistant/context.py`, `app/services/assistant/entities.py`, `app/services/assistant_service.py`, `app/services/intelligence_service.py`, `app/services/prediction_job_types.py`, `app/utils/audit.py`, `app/utils/queries.py` at 100 %;
+`app/algorithms/optimization.py` 95 %, `app/algorithms/procurement.py` 98 %, `app/algorithms/stockout.py` 99 %, `app/api/auth.py` 88 %, `app/api/batches.py` 98 %, `app/api/inventory.py` 97 %, `app/api/predictions.py` 99 %, `app/api/procurement.py` 90 %, `app/api/procurement_helpers.py` 96 %, `app/api/redistribution.py` 91 %, `app/api/reports.py` 98 %, `app/core/config.py` 94 %, `app/core/permissions.py` 90 %, `app/core/security.py` 96 %, `app/database/session.py` 91 %, `app/main.py` 96 %, `app/ml/forecasting.py` 93 %, `app/schemas/auth.py` 97 %, `app/schemas/redistribution.py` 97 %, `app/services/_common.py` 95 %, `app/services/assistant/engine.py` 98 %, `app/services/assistant/intent.py` 98 %, `app/services/expiry_service.py` 99 %, `app/services/prediction_worker.py` 98 %, `app/services/predictions_service.py` 97 %, `app/services/procurement_service.py` 87 %, `app/services/redistribution_service.py` 89 %, `app/services/simulation_service.py` 91 %, `app/services/transfer_service.py` 96 %, `app/utils/seed.py` 98 %, `app/utils/seed_catalog.py` 99 %.
+Frontend highlights: `PredictionsPage.tsx` 99.03 % statements / 97.43 % branches and `AuthContext.tsx` 100 % statements / 100 % branches after targeted branch tests; lowest statement coverage is `api.ts` at 93.87 %. Full per-file table: [`TESTING.md`](TESTING.md).
 
 Per-suite breakdown and the exact commands: [`TESTING.md`](TESTING.md).
 
@@ -453,13 +454,13 @@ ZeroOut/
 │   │   ├── core/                # config, security primitives, RBAC
 │   │   ├── database/            # engine, session, declarative base
 │   │   ├── ml/forecasting.py    # model comparison + selection
-│   │   ├── models/models.py     # 13 SQLAlchemy models
+│   │   ├── models/models.py     # 16 SQLAlchemy models
 │   │   ├── schemas/               # Pydantic v2 domain modules (auth, facilities, inventory, predictions, assistant, ...)
 │   │   ├── services/            # domain services + assistant/ package (intent, entities, context, engine) + facades
 │   │   ├── utils/               # audit, query helpers, deterministic seed
 │   │   └── main.py              # app assembly, security headers, SPA hosting
 │   ├── alembic/                 # migration environment + initial + security/uncertainty schemas
-│   ├── tests/                   # 281 collected pytest tests (279 passed + 2 PostgreSQL-gated; incl. auth-security, intent, uncertainty, hardening, Vercel suites)
+│   ├── tests/                   # 319 collected pytest tests (317 passed + 2 PostgreSQL-gated; incl. auth-security, intent, uncertainty, hardening, Vercel, coverage-lift suites)
 │   ├── requirements.txt
 │   ├── pyproject.toml         # ruff configuration
 │   └── pytest.ini
@@ -472,7 +473,7 @@ ZeroOut/
 │   │   ├── pages/               # 16 pages: 15 lazily-loaded + LoginPage (eager)
 │   │   ├── services/api.ts      # axios instance + error normalisation
 │   │   ├── hooks/               # useAccessibleDialog + useQueryResource (TanStack Query, AbortSignal)
-│   │   ├── test/                # 123 vitest tests, 10 files (a11y + axe-core 16-page audit + contrast, pages, interactions, predictions/auth branch suites, app routes, dialogs; typed factories)
+│   │   ├── test/                # 127 vitest tests, 10 files (a11y + axe-core 16-page audit + contrast, pages, interactions, predictions/auth branch suites, app routes, dialogs; typed factories)
 │   │   ├── App.tsx              # routes + code splitting
 │   │   ├── index.css            # Tailwind layers, pure-white base
 │   │   └── main.tsx

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
@@ -19,7 +19,7 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=128)
     role: str
-    facility_id: Optional[int] = None
+    facility_id: int | None = None
 
     @model_validator(mode="after")
     def _admin_password_min_length(self) -> "UserCreate":
@@ -31,11 +31,11 @@ class UserCreate(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    full_name: Optional[str] = Field(default=None, min_length=2, max_length=120)
-    password: Optional[str] = Field(default=None, min_length=PASSWORD_MIN_LENGTH, max_length=128)
-    role: Optional[str] = None
-    facility_id: Optional[int] = None
-    is_active: Optional[bool] = None
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    password: str | None = Field(default=None, min_length=PASSWORD_MIN_LENGTH, max_length=128)
+    role: str | None = None
+    facility_id: int | None = None
+    is_active: bool | None = None
 
     @model_validator(mode="after")
     def _admin_password_min_length(self) -> "UserUpdate":
@@ -61,7 +61,7 @@ class UserOut(BaseModel):
     full_name: str
     email: str
     role: str
-    facility_id: Optional[int] = None
+    facility_id: int | None = None
     is_active: bool
     must_change_password: bool = False
     created_at: datetime
@@ -71,23 +71,25 @@ class TokenResponse(BaseModel):
     # Default browser flow returns only {token_type: "cookie", user} with the
     # tokens in httpOnly cookies (None fields are excluded from the JSON).
     # Bearer tokens are included only on explicit X-Token-Response: bearer.
-    access_token: Optional[str] = None
+    access_token: str | None = None
     token_type: str = "cookie"
-    refresh_token: Optional[str] = None
+    refresh_token: str | None = None
     user: UserOut
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: Optional[str] = None
+    refresh_token: str | None = None
 
 
 class SessionInfo(BaseModel):
     """Session probe response: always HTTP 200; ``demo_enabled`` reports
-    whether server-gated demo sandbox login is available (ALLOW_DEMO_SEED)."""
+    whether any server-gated demo sandbox login is available, and
+    ``demo_roles`` lists exactly the roles permitted for demo-login."""
 
     authenticated: bool
-    user: Optional[UserOut] = None
+    user: UserOut | None = None
     demo_enabled: bool = False
+    demo_roles: list[str] = Field(default_factory=list)
 
 
 class DemoLoginRequest(BaseModel):

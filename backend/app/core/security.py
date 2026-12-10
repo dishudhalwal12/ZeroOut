@@ -1,6 +1,7 @@
+import logging
 import uuid
 from collections.abc import Mapping
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from argon2 import PasswordHasher
@@ -12,9 +13,15 @@ from app.core.config import get_settings
 
 ph = PasswordHasher()
 _settings = get_settings()
+_storage_uri = _settings.effective_rate_limit_storage_uri
+if _settings.is_production and _storage_uri == "memory://":
+    logging.getLogger("zeroout.security").warning(
+        "rate_limit_storage_memory_in_production storage_uri=memory:// "
+        "Set REDIS_URL or RATE_LIMIT_STORAGE_URI (e.g. redis://...) for shared-store rate limiting across instances."
+    )
 limiter = Limiter(
     key_func=get_remote_address,
-    storage_uri=_settings.RATE_LIMIT_STORAGE_URI or "memory://",
+    storage_uri=_storage_uri,
 )
 
 # Precomputed Argon2id hash verified against on unknown-email logins so the
@@ -45,7 +52,7 @@ def _encode_token(
     token_type: str,
 ) -> tuple[str, str, datetime]:
     settings = get_settings()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expire = now + expires_delta
     jti = new_jti()
     to_encode: dict[str, object] = dict(data)

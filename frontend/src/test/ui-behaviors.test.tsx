@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../contexts/AuthContext';
-import { AccessibleChart, Badge, ConfirmDialog } from '../components/UI';
+import { AccessibleChart, Badge, Button, ConfirmDialog } from '../components/UI';
 import { App } from '../App';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { AlertsPage } from '../pages/AlertsPage';
@@ -88,6 +88,15 @@ describe('ConfirmDialog busy guard', () => {
   });
 });
 
+describe('WCAG 2.2 target size (SC 2.5.8)', () => {
+  it('small Button carries explicit 32px minimum target sizing', () => {
+    render(<Button size="sm">Small action</Button>);
+    const btn = screen.getByRole('button', { name: /small action/i });
+    expect(btn.className).toContain('min-h-[32px]');
+    expect(btn.className).toContain('min-w-[32px]');
+  });
+});
+
 describe('LoginPage landmark and successful sign-in', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -95,6 +104,7 @@ describe('LoginPage landmark and successful sign-in', () => {
   });
 
   it('exposes a skip link and main landmark containing the form', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ authenticated: false, demo_enabled: true, demo_roles: ['network_admin', 'system_admin', 'facility_manager', 'procurement_officer'], user: null }));
     vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({
         access_token: 'tok-lift',
         user: {
@@ -574,6 +584,9 @@ describe('AccessibleChart data-table disclosure & badge icons', () => {
           expiry_breakdown: { Safe: 1 },
           predictions_warmup_status: 'completed',
         });
+      }
+      if (url.includes('/api/dashboard/activity')) {
+        return mockApiResponse({ recent_alerts: [], recent_audit_logs: [] });
       }
       return mockApiResponse([]);
     });

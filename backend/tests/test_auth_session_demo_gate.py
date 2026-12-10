@@ -16,17 +16,21 @@ NEW_USER_PASSWORD = "GateProbePass!26"
 CHANGED_PASSWORD = "GateProbeNewPass!26"
 
 
-def test_session_probe_unauthenticated_returns_200(client):
+def test_session_probe_unauthenticated_returns_200(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "ALLOW_DEMO_SEED", "false")
+    monkeypatch.setattr(get_settings(), "ALLOW_PUBLIC_DEMO_LOGIN", "false")
     resp = client.get("/api/auth/session")
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["authenticated"] is False
     assert body["user"] is None
-    assert body["demo_enabled"] is False  # suite default: ALLOW_DEMO_SEED off
+    assert body["demo_enabled"] is False
+    assert body["demo_roles"] == []
 
 
 def test_demo_login_disabled_returns_404(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "ALLOW_DEMO_SEED", "false")
+    monkeypatch.setattr(get_settings(), "ALLOW_PUBLIC_DEMO_LOGIN", "false")
     resp = client.post("/api/auth/demo-login", json={"role": "network_admin"})
     assert resp.status_code == 404, resp.text
 
@@ -47,6 +51,7 @@ def test_demo_login_enabled_issues_httponly_cookies_without_password(client, mon
     assert probe.status_code == 200
     assert probe.json()["authenticated"] is True
     assert probe.json()["demo_enabled"] is True
+    assert "network_admin" in probe.json()["demo_roles"]
 
 
 def test_must_change_password_gate_end_to_end(client, auth):
@@ -142,3 +147,33 @@ def test_seed_reconciles_legacy_sandbox_must_change_flag():
     finally:
         engine.dispose()
         os.remove(path)
+
+
+def test_demo_login_production_rejects_privileged_roles(client, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "ALLOW_DEMO_SEED", "true")
+    monkeypatch.setattr(settings, "ALLOW_PUBLIC_DEMO_LOGIN", "true")
+    for role in ("system_admin", "network_admin"):
+        resp = client.post("/api/auth/demo-login", json={"role": role})
+        assert resp.status_code == 403, (role, resp.text)
+        assert resp.json()["detail"] == "Privileged roles require credentialed authentication in production"
+    probe = client.get("/api/auth/session")
+    assert probe.json()["demo_roles"] == ["facility_manager", "procurement_officer"]
+
+
+def test_demo_login_production_allows_only_scoped_roles_when_public_enabled(client, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "ALLOW_PUBLIC_DEMO_LOGIN", "true")
+    resp = client.post("/api/auth/demo-login", json={"role": "facility_manager"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["user"]["role"] == "Facility Manager"
+
+
+def test_demo_login_production_blocks_nonprivileged_when_public_disabled(client, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "ALLOW_PUBLIC_DEMO_LOGIN", "false")
+    resp = client.post("/api/auth/demo-login", json={"role": "procurement_officer"})
+    assert resp.status_code == 404, resp.text

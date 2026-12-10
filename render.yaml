@@ -12,7 +12,8 @@
 #      wired from the free PostgreSQL database, and ALLOW_DEMO_SEED=true
 #      seeds the simulated demo network (incl. demo logins) on first boot.
 # Optional later (dashboard env vars): GEMINI_API_KEY (deterministic
-# fallback works without it), RATE_LIMIT_STORAGE_URI (default memory://).
+# fallback works without it), REDIS_URL / RATE_LIMIT_STORAGE_URI for a
+# shared rate-limit store (default memory:// warns in production).
 # Lock-down path for a non-demo production deploy: set ALLOW_DEMO_SEED=false
 # and add ADMIN_EMAIL / ADMIN_PASSWORD (min 12 chars) to bootstrap the
 # initial administrator instead of demo accounts.

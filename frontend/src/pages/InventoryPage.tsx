@@ -123,7 +123,7 @@ export const InventoryPage: React.FC = () => {
                             min={0}
                             value={editTotal}
                             onChange={(e) => setEditTotal(Number(e.target.value))}
-                            className="w-20 px-2 py-1 border border-slate-500 rounded"
+                            className="w-20 px-2 py-1 min-h-[32px] border border-slate-500 rounded"
                           />
                         ) : (
                           r.total_quantity

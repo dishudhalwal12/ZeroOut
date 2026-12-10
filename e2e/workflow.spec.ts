@@ -150,17 +150,31 @@ test('full supply-chain operator workflow', async ({ page }) => {
 });
 
 test('axe audit in real Chromium (color-contrast enabled)', async ({ page }) => {
+  const seriousFor = async (label: string) => {
+    const results = await new AxeBuilder({ page }).analyze();
+    const serious = results.violations.filter(
+      (v) => v.impact === 'serious' || v.impact === 'critical',
+    );
+    expect(
+      serious.map((v) => `${v.id}: ${v.help}`),
+      `no serious/critical axe violations on ${label} (incl. color-contrast)`,
+    ).toEqual([]);
+  };
+
+  // Unauthenticated login route first.
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'ZeroOut' })).toBeVisible({ timeout: 60_000 });
+  await seriousFor('/login');
+
   await signInDemo(page, /network admin/i);
   await expect(page.getByText('Central Command Dashboard')).toBeVisible({ timeout: 60_000 });
+  await seriousFor('/');
 
-  const results = await new AxeBuilder({ page }).analyze();
-  const serious = results.violations.filter(
-    (v) => v.impact === 'serious' || v.impact === 'critical',
-  );
-  expect(
-    serious.map((v) => `${v.id}: ${v.help}`),
-    'no serious/critical axe violations on the dashboard (incl. color-contrast)',
-  ).toEqual([]);
+  for (const route of ['/predictions', '/expiry', '/redistribution', '/assistant']) {
+    await page.goto(route);
+    await page.waitForTimeout(1500);
+    await seriousFor(route);
+  }
 });
 
 test('forced password-change gate blocks then unlocks the app', async ({ page }) => {

@@ -7,10 +7,10 @@ Model card (see also README "Model Card & Backtest"):
     and trend index. Calendar features use the series end date
     (``end_date`` param, default today). Stockout-censored target days
     (dispensed capped by zero stock) are excluded from training rows.
-  * Random Forest: n_estimators=50, max_depth=4, min_samples_leaf=2,
+  * Random Forest: n_estimators=16, max_depth=5, min_samples_leaf=2,
     random_state=42. Small/depth-bounded trees keep per-pair training fast
     and reproducible on CPU while capturing nonlinear lag interactions.
-  * Gradient Boosting: n_estimators=50, max_depth=3, learning_rate=0.1,
+  * Gradient Boosting: n_estimators=20, max_depth=3, learning_rate=0.15,
     subsample=0.9, random_state=42.
   * Selection: lowest RMSE on a chronological 80/20 holdout (no shuffling).
   * Uncertainty: 80% empirical residual interval (10th/90th percentile of
@@ -30,12 +30,12 @@ import hashlib
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
     import numpy as np
 
-FEATURE_NAMES: Tuple[str, ...] = (
+FEATURE_NAMES: tuple[str, ...] = (
     "lag_1",
     "lag_2",
     "lag_3",
@@ -62,9 +62,9 @@ _FEATURE_WARMUP = 28
 # Minimum series length for ML training (warmup + a usable holdout).
 ML_MIN_SERIES = 35
 
-RF_PARAMS: Dict[str, object] = {
-    "n_estimators": 50,
-    "max_depth": 4,
+RF_PARAMS: dict[str, object] = {
+    "n_estimators": 16,
+    "max_depth": 5,
     "min_samples_leaf": 2,
     "random_state": 42,
     # Pinned for byte-identical results across runs/CPUs (tree order fixed).
@@ -72,10 +72,10 @@ RF_PARAMS: Dict[str, object] = {
 }
 # GradientBoostingRegressor is single-threaded by construction in
 # scikit-learn (no n_jobs parameter); random_state=42 pins its determinism.
-GB_PARAMS: Dict[str, object] = {
-    "n_estimators": 50,
+GB_PARAMS: dict[str, object] = {
+    "n_estimators": 20,
     "max_depth": 3,
-    "learning_rate": 0.1,
+    "learning_rate": 0.15,
     "subsample": 0.9,
     "random_state": 42,
 }
@@ -83,31 +83,31 @@ GB_PARAMS: Dict[str, object] = {
 # Explicit lag weights attributed to the Moving Average fallback: the
 # forecast is the mean of the last 7 days, so the roll7_mean feature
 # carries all of the weight.
-MOVING_AVERAGE_LAG_WEIGHTS: Dict[str, float] = {name: 0.0 for name in FEATURE_NAMES} | {
+MOVING_AVERAGE_LAG_WEIGHTS: dict[str, float] = {name: 0.0 for name in FEATURE_NAMES} | {
     "roll7_mean": 1.0
 }
 
 
 class ModelMetrics(TypedDict):
     model: str
-    mae: Optional[float]
-    rmse: Optional[float]
+    mae: float | None
+    rmse: float | None
 
 
 @dataclass(frozen=True)
 class ForecastModelResult:
     predicted_daily_demand: float
     model_name: str
-    mae: Optional[float]
-    rmse: Optional[float]
+    mae: float | None
+    rmse: float | None
     confidence_note: str
-    model_comparison: List[ModelMetrics]
+    model_comparison: list[ModelMetrics]
     demand_low: float = 0.0
     demand_high: float = 0.0
-    model_feature_importances: Dict[str, float] = field(default_factory=dict)
+    model_feature_importances: dict[str, float] = field(default_factory=dict)
 
 
-def _uncertainty_band(prediction: float, residuals: np.ndarray) -> Tuple[float, float]:
+def _uncertainty_band(prediction: float, residuals: np.ndarray) -> tuple[float, float]:
     """80% empirical residual interval around ``prediction``, floored at 0."""
     import numpy as np
 
@@ -123,15 +123,15 @@ def _uncertainty_band(prediction: float, residuals: np.ndarray) -> Tuple[float, 
 # Bounded LRU: at most MAX_FORECAST_CACHE_ENTRIES trained forecasts are
 # retained; least-recently-used entries are evicted first.
 MAX_FORECAST_CACHE_ENTRIES = 1024
-_forecast_cache: "OrderedDict[str, ForecastModelResult]" = OrderedDict()
+_forecast_cache: OrderedDict[str, ForecastModelResult] = OrderedDict()
 
 
 def forecast_cache_key(
-    daily_quantities: List[int],
-    medicine_id: Optional[int] = None,
-    facility_id: Optional[int] = None,
-    end_date: Optional[date] = None,
-    censored: Optional[List[bool]] = None,
+    daily_quantities: list[int],
+    medicine_id: int | None = None,
+    facility_id: int | None = None,
+    end_date: date | None = None,
+    censored: list[bool] | None = None,
 ) -> str:
     censor_sig = "".join("1" if c else "0" for c in censored) if censored else ""
     end_sig = end_date.isoformat() if end_date else ""
@@ -143,13 +143,13 @@ def clear_forecast_cache() -> None:
     _forecast_cache.clear()
 
 
-def _series_dates(n: int, end_date: Optional[date] = None) -> List[date]:
+def _series_dates(n: int, end_date: date | None = None) -> list[date]:
     """Consecutive daily dates ending at end_date (default: today)."""
     end = end_date or date.today()
     return [end - timedelta(days=n - 1 - i) for i in range(n)]
 
 
-def _feature_row(y: np.ndarray, idx: int, dates: List[date]) -> np.ndarray:
+def _feature_row(y: np.ndarray, idx: int, dates: list[date]) -> np.ndarray:
     """Feature vector for target day ``idx`` (idx == len(y) for next-day)."""
     import numpy as np
 
@@ -204,9 +204,9 @@ def _feature_row(y: np.ndarray, idx: int, dates: List[date]) -> np.ndarray:
 
 def _build_lag_features(
     y: np.ndarray,
-    dates: Optional[List[date]] = None,
-    censored: Optional[List[bool]] = None,
-) -> Tuple[np.ndarray, np.ndarray]:
+    dates: list[date] | None = None,
+    censored: list[bool] | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
     """Lag/calendar feature matrix (vectorized). Training rows whose target
     day was stockout-censored are excluded when ``censored`` flags are given."""
     import numpy as np
@@ -279,11 +279,11 @@ def _build_lag_features(
     return X, targets
 
 def forecast_daily_demand(
-    daily_quantities: List[int],
-    medicine_id: Optional[int] = None,
-    facility_id: Optional[int] = None,
-    end_date: Optional[date] = None,
-    censored: Optional[List[bool]] = None,
+    daily_quantities: list[int],
+    medicine_id: int | None = None,
+    facility_id: int | None = None,
+    end_date: date | None = None,
+    censored: list[bool] | None = None,
 ) -> ForecastModelResult:
     """
     Forecast next-period average daily demand using chronological train/test split.
@@ -310,7 +310,7 @@ def forecast_daily_demand(
 
 
 def _fallback_result(
-    series: np.ndarray, note: str, comparison: List[ModelMetrics]
+    series: np.ndarray, note: str, comparison: list[ModelMetrics]
 ) -> ForecastModelResult:
     import numpy as np
 
@@ -333,9 +333,9 @@ def _fallback_result(
 
 
 def _forecast_daily_demand_uncached(
-    daily_quantities: List[int],
-    end_date: Optional[date] = None,
-    censored: Optional[List[bool]] = None,
+    daily_quantities: list[int],
+    end_date: date | None = None,
+    censored: list[bool] | None = None,
 ) -> ForecastModelResult:
     import numpy as np
 
@@ -396,7 +396,7 @@ def _forecast_daily_demand_uncached(
 
     roll_7_last = float(series[-7:].mean())
     # (name, mae, rmse, next_pred, test_preds, feature_importances)
-    candidates: List[Tuple[str, float, float, float, np.ndarray, Dict[str, float]]] = [
+    candidates: list[tuple[str, float, float, float, np.ndarray, dict[str, float]]] = [
         ("Moving Average (Baseline)", ma_mae, ma_rmse, roll_7_last, ma_test_preds, dict(MOVING_AVERAGE_LAG_WEIGHTS))
     ]
 
@@ -411,7 +411,7 @@ def _forecast_daily_demand_uncached(
     rf_rmse = float(root_mean_squared_error(y_test, rf_test_preds))
     rf_next = float(max(0.0, rf.predict(latest_row)[0]))
     rf_importances = {
-        name: round(float(value), 4) for name, value in zip(FEATURE_NAMES, rf.feature_importances_)
+        name: round(float(value), 4) for name, value in zip(FEATURE_NAMES, rf.feature_importances_, strict=True)
     }
     candidates.append(("Random Forest Regressor", rf_mae, rf_rmse, rf_next, rf_test_preds, rf_importances))
 
@@ -423,7 +423,7 @@ def _forecast_daily_demand_uncached(
     gb_rmse = float(root_mean_squared_error(y_test, gb_test_preds))
     gb_next = float(max(0.0, gb.predict(latest_row)[0]))
     gb_importances = {
-        name: round(float(value), 4) for name, value in zip(FEATURE_NAMES, gb.feature_importances_)
+        name: round(float(value), 4) for name, value in zip(FEATURE_NAMES, gb.feature_importances_, strict=True)
     }
     candidates.append(("Gradient Boosting Regressor", gb_mae, gb_rmse, gb_next, gb_test_preds, gb_importances))
 
@@ -432,7 +432,7 @@ def _forecast_daily_demand_uncached(
         candidates, key=lambda c: c[2]
     )
 
-    comparison: List[ModelMetrics] = [
+    comparison: list[ModelMetrics] = [
         {"model": name, "mae": round(mae, 3), "rmse": round(rmse, 3)}
         for name, mae, rmse, *_ in candidates
     ]

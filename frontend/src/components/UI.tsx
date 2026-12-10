@@ -83,7 +83,7 @@ export const Button: React.FC<
     outline: 'border border-slate-500 bg-white/90 text-slate-900 hover:bg-slate-100',
   };
   const sizes: Record<string, string> = {
-    sm: 'px-3 py-1.5 text-xs',
+    sm: 'px-3 py-1.5 text-xs min-h-[32px] min-w-[32px]',
     md: 'px-4 py-2 text-sm',
   };
   return (

@@ -1,5 +1,4 @@
 from datetime import date, timedelta
-from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, joinedload
@@ -32,7 +31,7 @@ from app.utils.queries import resolve_facility_scope
 router = APIRouter(prefix="/api/inventory", tags=["Inventory"])
 
 
-def _serialize_inventory(db: Session, inv: Inventory, usable: Optional[int] = None) -> InventoryOut:
+def _serialize_inventory(db: Session, inv: Inventory, usable: int | None = None) -> InventoryOut:
     if usable is None:
         usable = get_usable_stock(db, inv, date.today())
     return InventoryOut(
@@ -52,15 +51,15 @@ def _serialize_inventory(db: Session, inv: Inventory, usable: Optional[int] = No
     )
 
 
-@router.get("", response_model=List[InventoryOut])
+@router.get("", response_model=list[InventoryOut])
 def list_inventory(
-    facility_id: Optional[int] = Query(default=None),
-    medicine_id: Optional[int] = Query(default=None),
+    facility_id: int | None = Query(default=None),
+    medicine_id: int | None = Query(default=None),
     limit: int = Query(default=200, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[InventoryOut]:
+) -> list[InventoryOut]:
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     q = db.query(Inventory).options(joinedload(Inventory.facility), joinedload(Inventory.medicine))
@@ -186,12 +185,12 @@ def update_inventory(
     return _serialize_inventory(db, inv)
 
 
-@router.get("/{inventory_id}/history", response_model=List[ConsumptionOut])
+@router.get("/{inventory_id}/history", response_model=list[ConsumptionOut])
 def get_inventory_history(
     inventory_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[ConsumptionHistory]:
+) -> list[ConsumptionHistory]:
     inv = db.query(Inventory).filter(Inventory.id == inventory_id).first()
     if not inv:
         raise HTTPException(status_code=404, detail="Inventory record not found")

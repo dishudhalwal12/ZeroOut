@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import Dict, Optional, Union
 
 from pydantic import BaseModel, ConfigDict
 
@@ -7,8 +6,8 @@ from pydantic import BaseModel, ConfigDict
 class AlertOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
-    facility_id: Optional[int] = None
-    medicine_id: Optional[int] = None
+    facility_id: int | None = None
+    medicine_id: int | None = None
     alert_type: str
     severity: str
     title: str
@@ -20,18 +19,18 @@ class AlertOut(BaseModel):
 class AuditLogOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
-    user_id: Optional[int] = None
+    user_id: int | None = None
     action: str
     entity_type: str
-    entity_id: Optional[int] = None
+    entity_id: int | None = None
     description: str
     timestamp: datetime
 
 
 class ReportsSummaryOut(BaseModel):
-    risk_counts: Dict[str, int]
-    expiry_counts: Dict[str, int]
-    expiry_units: Dict[str, int]
+    risk_counts: dict[str, int]
+    expiry_counts: dict[str, int]
+    expiry_units: dict[str, int]
     transfers_completed: int
     transfers_pending: int
     procurement_recommendations_count: int
@@ -41,4 +40,4 @@ class ReportsSummaryOut(BaseModel):
 
 class DemoResetOut(BaseModel):
     message: str
-    stats: Dict[str, Union[int, str]]
+    stats: dict[str, int | str]

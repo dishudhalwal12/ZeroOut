@@ -7,7 +7,7 @@ and token tables) and transactional behaviour with rollback.
 """
 
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import create_engine, inspect, text
@@ -58,7 +58,7 @@ def test_alembic_head_schema_and_transaction_rollback():
                     "e": probe_email,
                     "h": "not-a-real-hash",
                     "r": "System Administrator",
-                    "c": datetime.now(timezone.utc),
+                    "c": datetime.now(UTC),
                 },
             )
             row = conn.execute(
@@ -84,7 +84,7 @@ def test_concurrent_transfer_approve_exactly_one_succeeds():
     and is refused. Gated by TEST_DATABASE_URL like the rest of this file.
     """
     import threading
-    from datetime import date, timedelta, timezone
+    from datetime import date, timedelta
 
     from fastapi import HTTPException
     from sqlalchemy.orm import sessionmaker
@@ -93,7 +93,7 @@ def test_concurrent_transfer_approve_exactly_one_succeeds():
 
     engine = create_engine(PG_URL)
     SessionLocal = sessionmaker(bind=engine)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     today = date.today()
     ids: dict[str, int] = {}
     try:

@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import Optional
 
 from pydantic import BaseModel, Field
 
@@ -26,7 +25,7 @@ class TransferOut(BaseModel):
     quantity: int
     transportation_time_days: float
     status: str
-    proposed_by: Optional[int] = None
-    approved_by: Optional[int] = None
-    approved_at: Optional[datetime] = None
+    proposed_by: int | None = None
+    approved_by: int | None = None
+    approved_at: datetime | None = None
     created_at: datetime

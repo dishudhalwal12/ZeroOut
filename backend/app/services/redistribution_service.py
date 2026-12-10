@@ -1,7 +1,6 @@
 """Redistribution analysis (OR-Tools proposals persisted as recommendations)."""
 
 from datetime import date
-from typing import Dict, List, Tuple
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -26,7 +25,7 @@ from app.services.predictions_service import run_predictions
 def analyze_redistribution(
     db: Session,
     req: RedistributionAnalyzeRequest,
-) -> List[RedistributionProposalOut]:
+) -> list[RedistributionProposalOut]:
     ref_date = date.today()
     # Refresh predictions when missing or stale vs latest stock mutations.
     if predictions_are_stale(db, medicine_id=req.medicine_id):
@@ -61,14 +60,14 @@ def analyze_redistribution(
     pred_q = db.query(Prediction)
     if req.medicine_id is not None:
         pred_q = pred_q.filter(Prediction.medicine_id == req.medicine_id)
-    pred_map: Dict[Tuple[int, int], Prediction] = {
+    pred_map: dict[tuple[int, int], Prediction] = {
         (p.facility_id, p.medicine_id): p for p in pred_q.all()
     }
     history_demand = history_demand_map(db, ref_date)
-    demand_source_by_receiver: Dict[Tuple[int, int], str] = {}
+    demand_source_by_receiver: dict[tuple[int, int], str] = {}
 
     inv_ids = [inv.id for inv in all_inventories]
-    batches_by_inv: Dict[int, List[MedicineBatch]] = {}
+    batches_by_inv: dict[int, list[MedicineBatch]] = {}
     if inv_ids:
         all_batches = (
             db.query(MedicineBatch)
@@ -83,16 +82,16 @@ def analyze_redistribution(
         for b in all_batches:
             batches_by_inv.setdefault(b.inventory_id, []).append(b)
 
-    invs_by_med: Dict[int, List[Inventory]] = {}
+    invs_by_med: dict[int, list[Inventory]] = {}
     for inv in all_inventories:
         invs_by_med.setdefault(inv.medicine_id, []).append(inv)
 
-    all_proposals: List[RedistributionProposalOut] = []
+    all_proposals: list[RedistributionProposalOut] = []
 
     for med in medicines:
         inventories = invs_by_med.get(med.id, [])
-        donors: List[DonorBatchOption] = []
-        receivers: List[ReceiverNeed] = []
+        donors: list[DonorBatchOption] = []
+        receivers: list[ReceiverNeed] = []
 
         for inv in inventories:
             usable = usable_map.get(inv.id, 0)

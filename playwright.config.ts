@@ -17,7 +17,7 @@ export default defineConfig({
   webServer: [
     {
       command:
-        'cd backend && (test -x .venv/bin/python && exec .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 || exec python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000)',
+        'cd backend && (test -x .venv/bin/python && exec .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 || test -x ../.venv/bin/python && exec ../.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 || exec python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000)',
       url: 'http://127.0.0.1:8000/health',
       reuseExistingServer: !process.env.CI,
       timeout: 240_000,

@@ -1,51 +1,18 @@
 import logging
 import threading
 import uuid
-from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Sequence, TypedDict
+from collections.abc import Callable, Sequence
 
 from sqlalchemy.orm import Session
 
 from app.database.session import SessionLocal
 from app.models import Prediction
+from app.services.prediction_job_types import PredictionJobStatus, WorkerStatus, _JobSpec
 from app.services.predictions_service import run_predictions
 
 logger = logging.getLogger("zeroout.worker")
 
 MAX_TRACKED_JOBS = 128
-
-
-class WorkerStatus(TypedDict):
-    is_running: bool
-    status: str
-    last_error: Optional[str]
-    last_count: int
-    attempts: int
-    job_id: Optional[str]
-
-
-class PredictionJobStatus(TypedDict):
-    job_id: str
-    status: str
-    last_count: int
-    attempts: int
-    last_error: Optional[str]
-    facility_id: Optional[int]
-    medicine_id: Optional[int]
-
-
-@dataclass
-class _JobSpec:
-    job_id: str
-    runner: Callable[[Session], Sequence[object]]
-    session_factory: Callable[[], Session]
-    max_retries: int
-    retry_delay_seconds: float
-    force: bool
-    facility_id: Optional[int] = None
-    medicine_id: Optional[int] = None
-    on_complete: Optional[Callable[[int], None]] = None
-    on_failure: Optional[Callable[[str], None]] = None
 
 
 class PredictionBackgroundWorker:
@@ -61,16 +28,16 @@ class PredictionBackgroundWorker:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
         self._is_running: bool = False
         self._status: str = "idle"
-        self._last_error: Optional[str] = None
+        self._last_error: str | None = None
         self._last_count: int = 0
         self._attempts: int = 0
-        self._current_job_id: Optional[str] = None
-        self._current_spec: Optional[_JobSpec] = None
-        self._pending: List[_JobSpec] = []
-        self._jobs: Dict[str, PredictionJobStatus] = {}
+        self._current_job_id: str | None = None
+        self._current_spec: _JobSpec | None = None
+        self._pending: list[_JobSpec] = []
+        self._jobs: dict[str, PredictionJobStatus] = {}
 
     # -- status ------------------------------------------------------------
     def get_status(self) -> WorkerStatus:
@@ -96,19 +63,19 @@ class PredictionBackgroundWorker:
             medicine_id=job["medicine_id"],
         )
 
-    def get_job(self, job_id: str) -> Optional[PredictionJobStatus]:
+    def get_job(self, job_id: str) -> PredictionJobStatus | None:
         with self._lock:
             job = self._jobs.get(job_id)
             return self._copy_job(job) if job is not None else None
 
-    def list_jobs(self) -> List[PredictionJobStatus]:
+    def list_jobs(self) -> list[PredictionJobStatus]:
         with self._lock:
             return [self._copy_job(job) for job in self._jobs.values()]
 
     # -- submission ----------------------------------------------------------
     def _evict_jobs_locked(self) -> None:
         while len(self._jobs) > MAX_TRACKED_JOBS:
-            victim: Optional[str] = None
+            victim: str | None = None
             for candidate_id, job in self._jobs.items():
                 if candidate_id != self._current_job_id and job["status"] in (
                     "completed",
@@ -154,13 +121,13 @@ class PredictionBackgroundWorker:
         session_factory: Callable[[], Session] = SessionLocal,
         max_retries: int = 2,
         retry_delay_seconds: float = 1.0,
-        facility_id: Optional[int] = None,
-        medicine_id: Optional[int] = None,
-        job_id: Optional[str] = None,
+        facility_id: int | None = None,
+        medicine_id: int | None = None,
+        job_id: str | None = None,
         coalesce: bool = True,
-        on_complete: Optional[Callable[[int], None]] = None,
-        on_failure: Optional[Callable[[str], None]] = None,
-    ) -> Optional[str]:
+        on_complete: Callable[[int], None] | None = None,
+        on_failure: Callable[[str], None] | None = None,
+    ) -> str | None:
         """Queue a scoped prediction job and return its own job_id.
 
         Identical-scope submissions coalesce onto the running/queued job
@@ -171,7 +138,7 @@ class PredictionBackgroundWorker:
         """
         with self._lock:
             if coalesce:
-                active: List[_JobSpec] = []
+                active: list[_JobSpec] = []
                 if self._current_spec is not None:
                     active.append(self._current_spec)
                 active.extend(self._pending)
@@ -202,8 +169,8 @@ class PredictionBackgroundWorker:
         self,
         runner: Callable[[Session], Sequence[object]] = run_predictions,
         session_factory: Callable[[], Session] = SessionLocal,
-        facility_id: Optional[int] = None,
-        medicine_id: Optional[int] = None,
+        facility_id: int | None = None,
+        medicine_id: int | None = None,
     ) -> PredictionJobStatus:
         """Execute one scoped job synchronously in the caller's thread.
 
@@ -258,9 +225,9 @@ class PredictionBackgroundWorker:
         max_retries: int = 2,
         retry_delay_seconds: float = 1.0,
         force: bool = False,
-        job_id: Optional[str] = None,
-        facility_id: Optional[int] = None,
-        medicine_id: Optional[int] = None,
+        job_id: str | None = None,
+        facility_id: int | None = None,
+        medicine_id: int | None = None,
     ) -> bool:
         """Start warmup job if idle. Returns True if started, False if busy."""
         with self._lock:
@@ -281,7 +248,7 @@ class PredictionBackgroundWorker:
             self._start_locked(spec)
             return True
 
-    def _record_job(self, job_id: Optional[str], **updates: object) -> None:
+    def _record_job(self, job_id: str | None, **updates: object) -> None:
         if job_id is None:
             return
         with self._lock:
@@ -303,7 +270,7 @@ class PredictionBackgroundWorker:
 
     # -- execution -----------------------------------------------------------
     def _thread_main(self, first: _JobSpec) -> None:
-        spec: Optional[_JobSpec] = first
+        spec: _JobSpec | None = first
         while spec is not None:
             self._execute_spec(spec)
             with self._lock:
@@ -325,7 +292,7 @@ class PredictionBackgroundWorker:
         succeeded = False
         while attempt <= spec.max_retries and not self._stop_event.is_set():
             attempt += 1
-            db: Optional[Session] = None
+            db: Session | None = None
             try:
                 db = spec.session_factory()
                 if not spec.force and db.query(Prediction).count() > 0:
@@ -396,7 +363,7 @@ class PredictionBackgroundWorker:
         except Exception:
             logger.exception("Prediction job failure callback failed")
 
-    def wait(self, timeout: Optional[float] = None) -> bool:
+    def wait(self, timeout: float | None = None) -> bool:
         thread = self._thread
         if thread is not None and thread.is_alive():
             thread.join(timeout=timeout)

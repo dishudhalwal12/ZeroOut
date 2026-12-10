@@ -1,5 +1,4 @@
 from datetime import date, datetime
-from typing import Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,8 +11,8 @@ class InventoryCreate(BaseModel):
 
 
 class InventoryUpdate(BaseModel):
-    total_quantity: Optional[int] = Field(default=None, ge=0)
-    reserved_quantity: Optional[int] = Field(default=None, ge=0)
+    total_quantity: int | None = Field(default=None, ge=0)
+    reserved_quantity: int | None = Field(default=None, ge=0)
 
 
 class InventoryOut(BaseModel):
@@ -36,15 +35,15 @@ class BatchCreate(BaseModel):
     inventory_id: int
     batch_number: str = Field(min_length=2, max_length=80)
     quantity: int = Field(ge=0)
-    manufacturing_date: Optional[date] = None
+    manufacturing_date: date | None = None
     expiry_date: date
     storage_requirements: str = Field(default="Room Temperature (15-25C)", max_length=120)
 
 
 class BatchUpdate(BaseModel):
-    quantity: Optional[int] = Field(default=None, ge=0)
-    expiry_date: Optional[date] = None
-    storage_requirements: Optional[str] = Field(default=None, max_length=120)
+    quantity: int | None = Field(default=None, ge=0)
+    expiry_date: date | None = None
+    storage_requirements: str | None = Field(default=None, max_length=120)
 
 
 class BatchOut(BaseModel):
@@ -56,7 +55,7 @@ class BatchOut(BaseModel):
     medicine_name: str
     batch_number: str
     quantity: int
-    manufacturing_date: Optional[date] = None
+    manufacturing_date: date | None = None
     expiry_date: date
     storage_requirements: str
     days_remaining: int
@@ -86,10 +85,10 @@ class ExpiryBatchOut(BaseModel):
 
 
 class ExpiryOverviewOut(BaseModel):
-    counts: Dict[str, int]
-    units: Dict[str, int]
+    counts: dict[str, int]
+    units: dict[str, int]
     total_batches: int
-    at_risk_batches: List[ExpiryBatchOut]
+    at_risk_batches: list[ExpiryBatchOut]
 
 
 class ConsumptionCreate(BaseModel):

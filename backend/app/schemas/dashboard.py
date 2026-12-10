@@ -1,4 +1,3 @@
-from typing import Dict, List
 
 from pydantic import BaseModel
 
@@ -16,7 +15,7 @@ class DashboardSummaryOut(BaseModel):
     pending_procurement_recommendations: int
     transfers_completed: int
     estimated_shortages_preventable: int
-    expiry_breakdown: Dict[str, int]
+    expiry_breakdown: dict[str, int]
     predictions_warmup_status: str
     is_simulated_data: bool
 
@@ -39,5 +38,5 @@ class FacilityComparisonOut(BaseModel):
 
 
 class DashboardActivityOut(BaseModel):
-    recent_alerts: List[AlertOut]
-    recent_audit_logs: List[AuditLogOut]
+    recent_alerts: list[AlertOut]
+    recent_audit_logs: list[AuditLogOut]

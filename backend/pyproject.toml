@@ -3,12 +3,24 @@ target-version = "py312"
 line-length = 120
 
 [tool.ruff.lint]
-# Defaults (E4, E7, E9, F) plus explicit unused-import/undefined-name guards.
-select = ["E4", "E7", "E9", "F"]
+select = ["E", "F", "I", "B", "S", "UP", "W"]
+# Documented idiom exceptions only: E501 line-length (120 target, long
+# audit/log strings) and B008 FastAPI Depends/Query defaults in API routers.
+ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 # conftest sets DATABASE_URL before importing the app on purpose (bootstrap isolation).
 "tests/conftest.py" = ["E402"]
+"tests/*" = ["S101", "S105", "S106"]
+"app/api/*" = ["B008"]
+"app/core/permissions.py" = ["B008"]
+"app/main.py" = ["B008"]
+# token_type="cookie"/"bearer" defaults are not passwords (false positives).
+"app/schemas/auth.py" = ["S105"]
+"app/api/auth_helpers.py" = ["S106"]
+# Deterministic simulation RNG (seed=42 demo data), never security-sensitive.
+"app/utils/seed_catalog.py" = ["S311"]
+"app/utils/seed.py" = ["S311"]
 
 [tool.ruff.format]
 quote-style = "double"

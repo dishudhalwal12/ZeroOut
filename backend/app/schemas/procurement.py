@@ -1,5 +1,4 @@
 from datetime import date, datetime
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -24,8 +23,8 @@ class PurchaseOrderCreate(BaseModel):
     supplier_id: int
     medicine_id: int
     quantity: int = Field(gt=0)
-    order_date: Optional[date] = None
-    expected_delivery_date: Optional[date] = None
+    order_date: date | None = None
+    expected_delivery_date: date | None = None
 
 
 class PurchaseOrderOut(BaseModel):
@@ -40,9 +39,9 @@ class PurchaseOrderOut(BaseModel):
     order_date: date
     expected_delivery_date: date
     status: str
-    approved_by: Optional[int] = None
-    recommendation_id: Optional[int] = None
-    estimated_cost: Optional[float] = None
+    approved_by: int | None = None
+    recommendation_id: int | None = None
+    estimated_cost: float | None = None
     created_at: datetime
 
 

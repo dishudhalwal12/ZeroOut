@@ -1,5 +1,4 @@
 from datetime import date
-from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, joinedload
@@ -21,7 +20,7 @@ from app.services.intelligence_service import get_expiry_overview, invalidate_ex
 from app.utils.audit import log_audit
 from app.utils.queries import resolve_facility_scope
 
-router = APIRouter(tags=["Batches & Expiry"])
+router = APIRouter(prefix="/api", tags=["Batches & Expiry"])
 
 
 def _serialize_batch(b: MedicineBatch) -> BatchOut:
@@ -44,15 +43,15 @@ def _serialize_batch(b: MedicineBatch) -> BatchOut:
     )
 
 
-@router.get("/api/batches", response_model=List[BatchOut])
+@router.get("/batches", response_model=list[BatchOut])
 def list_batches(
-    facility_id: Optional[int] = Query(default=None),
-    medicine_id: Optional[int] = Query(default=None),
+    facility_id: int | None = Query(default=None),
+    medicine_id: int | None = Query(default=None),
     limit: int = Query(default=200, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[BatchOut]:
+) -> list[BatchOut]:
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     q = (
@@ -71,7 +70,7 @@ def list_batches(
     return [_serialize_batch(b) for b in rows]
 
 
-@router.post("/api/batches", response_model=BatchOut, status_code=status.HTTP_201_CREATED)
+@router.post("/batches", response_model=BatchOut, status_code=status.HTTP_201_CREATED)
 def create_batch(
     payload: BatchCreate,
     db: Session = Depends(get_db),
@@ -102,7 +101,7 @@ def create_batch(
     return _serialize_batch(batch)
 
 
-@router.put("/api/batches/{batch_id}", response_model=BatchOut)
+@router.put("/batches/{batch_id}", response_model=BatchOut)
 def update_batch(
     batch_id: int,
     payload: BatchUpdate,
@@ -135,7 +134,7 @@ def update_batch(
     return _serialize_batch(batch)
 
 
-@router.delete("/api/batches/{batch_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/batches/{batch_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_batch(
     batch_id: int,
     db: Session = Depends(get_db),
@@ -155,9 +154,9 @@ def delete_batch(
     invalidate_expiry_cache()
 
 
-@router.get("/api/expiry/overview", response_model=ExpiryOverviewOut)
+@router.get("/expiry/overview", response_model=ExpiryOverviewOut)
 def expiry_overview(
-    facility_id: Optional[int] = Query(default=None),
+    facility_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> ExpiryOverviewPayload:
@@ -165,11 +164,11 @@ def expiry_overview(
     return get_expiry_overview(db, facility_id=facility_id)
 
 
-@router.get("/api/expiry/at-risk", response_model=List[ExpiryBatchOut])
+@router.get("/expiry/at-risk", response_model=list[ExpiryBatchOut])
 def expiry_at_risk(
-    facility_id: Optional[int] = Query(default=None),
+    facility_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[ExpiryBatchData]:
+) -> list[ExpiryBatchData]:
     facility_id = resolve_facility_scope(current_user, facility_id)
     return get_expiry_overview(db, facility_id=facility_id)["at_risk_batches"]

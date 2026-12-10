@@ -1,14 +1,15 @@
-from typing import Optional
+
 from sqlalchemy.orm import Session
+
 from app.models import AuditLog
 
 
 def log_audit(
     db: Session,
-    user_id: Optional[int],
+    user_id: int | None,
     action: str,
     entity_type: str,
-    entity_id: Optional[int],
+    entity_id: int | None,
     description: str,
 ) -> AuditLog:
     entry = AuditLog(

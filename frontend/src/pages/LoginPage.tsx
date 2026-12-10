@@ -30,16 +30,21 @@ export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [demoEnabled, setDemoEnabled] = useState(false);
+  const [demoRoles, setDemoRoles] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     api
       .get('/api/auth/session')
       .then((res) => {
-        if (!cancelled) setDemoEnabled(res.data?.demo_enabled === true);
+        if (!cancelled) {
+          const roles: string[] = Array.isArray(res.data?.demo_roles) ? res.data.demo_roles : [];
+          setDemoRoles(roles);
+          setDemoEnabled(roles.length > 0 || res.data?.demo_enabled === true);
+        }
       })
       .catch(() => {
-        if (!cancelled) setDemoEnabled(false);
+        if (!cancelled) { setDemoEnabled(false); setDemoRoles([]); }
       });
     return () => {
       cancelled = true;
@@ -227,7 +232,7 @@ export const LoginPage: React.FC = () => {
             Local Development / Demo Seed Only (disabled in production)
           </p>
           <div className="grid grid-cols-2 gap-2">
-            {DEMO_ROLES.map((role) => (
+            {DEMO_ROLES.filter((role) => demoRoles.length === 0 || demoRoles.includes(role.key)).map((role) => (
               <button
                 key={role.key}
                 type="button"

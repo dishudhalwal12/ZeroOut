@@ -1,11 +1,10 @@
 from datetime import date, datetime
-from typing import Optional
 
 from pydantic import BaseModel, Field, model_validator
 
 
 class RedistributionAnalyzeRequest(BaseModel):
-    medicine_id: Optional[int] = None
+    medicine_id: int | None = None
     planning_days: int = Field(ge=7, le=90, default=14)
     weight_transport_cost: float = Field(ge=0.0, le=1000.0, allow_inf_nan=False, default=1.0)
     weight_unmet_demand: float = Field(ge=0.0, le=1000.0, allow_inf_nan=False, default=10.0)
@@ -22,7 +21,7 @@ class RedistributionAnalyzeRequest(BaseModel):
 
 
 class RedistributionProposalOut(BaseModel):
-    id: Optional[int] = None
+    id: int | None = None
     source_facility_id: int
     source_facility_name: str
     destination_facility_id: int
@@ -50,8 +49,8 @@ class RedistributionProposalOut(BaseModel):
 
 
 class ProcurementAnalyzeRequest(BaseModel):
-    facility_id: Optional[int] = None
-    medicine_id: Optional[int] = None
+    facility_id: int | None = None
+    medicine_id: int | None = None
     planning_period_days: int = Field(ge=7, le=180, default=30)
 
 
@@ -63,16 +62,16 @@ class ProcurementRecommendationOut(BaseModel):
     medicine_name: str
     medicine_code: str
     recommended_quantity: int
-    required_by_date: Optional[date] = None
+    required_by_date: date | None = None
     lead_time_days: int
     urgency: str
-    estimated_cost: Optional[float] = None
+    estimated_cost: float | None = None
     explanation: str
     status: str
-    purchase_order_id: Optional[int] = None
-    supplier_id: Optional[int] = None
+    purchase_order_id: int | None = None
+    supplier_id: int | None = None
     created_at: datetime
 
 
 class ProcurementApproveRequest(BaseModel):
-    supplier_id: Optional[int] = None
+    supplier_id: int | None = None

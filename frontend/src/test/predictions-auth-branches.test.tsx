@@ -275,12 +275,16 @@ describe('AuthContext branch coverage', () => {
 
   it('ignores malformed cached profile JSON', async () => {
     window.localStorage.setItem('zeroout_user', '{bad json');
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ authenticated: false, demo_enabled: false, demo_roles: [], user: null }));
+    
     renderProbe();
     expect(await screen.findByText('anonymous')).toBeInTheDocument();
   });
 
   it('ignores cached profile with a non-numeric id', async () => {
     window.localStorage.setItem('zeroout_user', JSON.stringify({ id: 'x', email: 'a@b.co' }));
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ authenticated: false, demo_enabled: false, demo_roles: [], user: null }));
+    
     renderProbe();
     expect(await screen.findByText('anonymous')).toBeInTheDocument();
   });
@@ -339,6 +343,7 @@ describe('AuthContext branch coverage', () => {
   });
 
   it('login still sets the user when profile caching throws', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(mockApiResponse({ authenticated: false, demo_enabled: false, demo_roles: [], user: null }));
     vi.spyOn(api, 'post').mockResolvedValue(mockApiResponse({ user: makeUser() }));
     renderProbe();
     expect(await screen.findByText('anonymous')).toBeInTheDocument();

@@ -1,9 +1,8 @@
 import math
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
+
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
-
-from typing import Optional
 
 from app.core.permissions import verify_facility_access
 from app.models import Facility, Inventory, Medicine, MedicineBatch, Transfer, User
@@ -12,7 +11,7 @@ from app.services.expiry_service import invalidate_expiry_cache
 from app.utils.audit import log_audit
 
 
-def _validate_batch_transferable(batch: MedicineBatch, medicine: Optional[Medicine], transportation_time_days: float, ref_date: date) -> None:
+def _validate_batch_transferable(batch: MedicineBatch, medicine: Medicine | None, transportation_time_days: float, ref_date: date) -> None:
     """Enforce the solver's expiry/storage rules on the manual transfer path too.
 
     A batch may only move when it survives transit plus a 7-day usage buffer and
@@ -175,7 +174,7 @@ def approve_transfer(db: Session, transfer_id: int, approver_id: int) -> Transfe
     source_inv.reserved_quantity += transfer.quantity
     transfer.status = "approved"
     transfer.approved_by = approver_id
-    transfer.approved_at = datetime.now(timezone.utc)
+    transfer.approved_at = datetime.now(UTC)
 
     log_audit(
         db,
@@ -229,7 +228,7 @@ def reject_transfer(db: Session, transfer_id: int, user_id: int) -> Transfer:
     return transfer
 
 
-def dispatch_transfer(db: Session, transfer_id: int, user_id: int, actor: Optional[User] = None) -> Transfer:
+def dispatch_transfer(db: Session, transfer_id: int, user_id: int, actor: User | None = None) -> Transfer:
     transfer = db.query(Transfer).filter(Transfer.id == transfer_id).with_for_update().first()
     if not transfer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transfer not found")
@@ -287,7 +286,7 @@ def dispatch_transfer(db: Session, transfer_id: int, user_id: int, actor: Option
     return transfer
 
 
-def receive_transfer(db: Session, transfer_id: int, user_id: int, actor: Optional[User] = None) -> Transfer:
+def receive_transfer(db: Session, transfer_id: int, user_id: int, actor: User | None = None) -> Transfer:
     transfer = db.query(Transfer).filter(Transfer.id == transfer_id).with_for_update().first()
     if not transfer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transfer not found")

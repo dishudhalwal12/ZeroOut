@@ -1,4 +1,4 @@
-from typing import List
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
@@ -19,13 +19,13 @@ from app.utils.audit import log_audit
 router = APIRouter(prefix="/api/facilities", tags=["Facilities"])
 
 
-@router.get("", response_model=List[FacilityOut])
+@router.get("", response_model=list[FacilityOut])
 def list_facilities(
     limit: int = Query(default=200, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[Facility]:
+) -> list[Facility]:
     q = db.query(Facility)
     if not is_network_wide_role(current_user):
         # Fail closed: a facility-scoped user without a facility sees nothing.

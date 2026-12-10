@@ -1,7 +1,6 @@
 """What-if surge simulation comparing original vs simulated stockout metrics."""
 
 from datetime import date, timedelta
-from typing import Optional
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -19,7 +18,7 @@ from app.services._common import (
 )
 
 
-def run_simulation(db: Session, req: SimulationRequest) -> Optional[SimulationResponse]:
+def run_simulation(db: Session, req: SimulationRequest) -> SimulationResponse | None:
     ref_date = date.today()
     inv = (
         db.query(Inventory)
@@ -188,7 +187,7 @@ def run_simulation(db: Session, req: SimulationRequest) -> Optional[SimulationRe
         delta_dos = round(simulated.days_of_stock - original.days_of_stock, 2)
     delta_proc = simulated.recommended_procurement_qty - original.recommended_procurement_qty
 
-    def _fmt_dos(value: Optional[float]) -> str:
+    def _fmt_dos(value: float | None) -> str:
         return f"{value}d" if value is not None else "unbounded (no demand)"
 
     delta_text = f"{delta_dos:+.1f} day shift" if delta_dos is not None else "unbounded-coverage change"

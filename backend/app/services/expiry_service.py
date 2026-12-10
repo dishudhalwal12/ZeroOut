@@ -8,12 +8,12 @@ stale projection can never be served. There is no wall-clock TTL.
 
 import threading
 from datetime import date
-from typing import Dict, List, Optional, Tuple, TypedDict
+from typing import TypedDict
 
 from sqlalchemy.orm import Session, joinedload
 
 from app.algorithms.expiry import BatchInput, analyze_fefo_batches
-from app.models import Facility, Inventory, Medicine, MedicineBatch, Prediction
+from app.models import ConsumptionHistory, Facility, Inventory, Medicine, MedicineBatch, Prediction
 
 
 class ExpiryBatchData(TypedDict):
@@ -36,10 +36,10 @@ class ExpiryBatchData(TypedDict):
 
 
 class ExpiryOverviewPayload(TypedDict):
-    counts: Dict[str, int]
-    units: Dict[str, int]
+    counts: dict[str, int]
+    units: dict[str, int]
     total_batches: int
-    at_risk_batches: List[ExpiryBatchData]
+    at_risk_batches: list[ExpiryBatchData]
 
 
 _data_version = 0
@@ -53,7 +53,7 @@ MAX_EXPIRY_BATCHES = 10_000
 
 # Keyed by (facility_scope, data_version). Consumers must treat payloads
 # as immutable.
-_expiry_overview_cache: Dict[Tuple[Optional[int], int], ExpiryOverviewPayload] = {}
+_expiry_overview_cache: dict[tuple[int | None, int], ExpiryOverviewPayload] = {}
 
 
 def get_data_version() -> int:
@@ -75,7 +75,7 @@ def invalidate_expiry_cache() -> None:
         _expiry_overview_cache.clear()
 
 
-def get_expiry_overview(db: Session, facility_id: Optional[int] = None) -> ExpiryOverviewPayload:
+def get_expiry_overview(db: Session, facility_id: int | None = None) -> ExpiryOverviewPayload:
     version_before = get_data_version()
     with _cache_lock:
         cached = _expiry_overview_cache.get((facility_id, version_before))
@@ -99,27 +99,49 @@ def get_expiry_overview(db: Session, facility_id: Optional[int] = None) -> Expir
     batches = query.limit(MAX_EXPIRY_BATCHES).all()
     counts = {"Expired": 0, "Critical": 0, "Approaching Expiry": 0, "Safe": 0}
     units = {"Expired": 0, "Critical": 0, "Approaching Expiry": 0, "Safe": 0}
-    at_risk_items: List[ExpiryBatchData] = []
+    at_risk_items: list[ExpiryBatchData] = []
 
     pred_q = db.query(Prediction.facility_id, Prediction.medicine_id, Prediction.predicted_daily_demand)
     if facility_id is not None:
         pred_q = pred_q.filter(Prediction.facility_id == facility_id)
-    demand_map: Dict[Tuple[int, int], float] = {
+    demand_map: dict[tuple[int, int], float] = {
         (fid, mid): demand for fid, mid, demand in pred_q.limit(MAX_EXPIRY_BATCHES).all()
     }
+    # Fallback demand from actual consumption history (mean daily qty per
+    # pair) — never a silent constant. Pairs with zero history rows use
+    # 0.0 with demand_source="no_history".
+    from sqlalchemy import func, select
+
+    hist_q = select(
+        ConsumptionHistory.facility_id, ConsumptionHistory.medicine_id,
+        func.count(ConsumptionHistory.id), func.avg(ConsumptionHistory.quantity_consumed),
+    ).group_by(ConsumptionHistory.facility_id, ConsumptionHistory.medicine_id)
+    if facility_id is not None:
+        hist_q = hist_q.where(ConsumptionHistory.facility_id == facility_id)
+    hist_map: dict[tuple[int, int], float] = {}
+    for fid, mid, cnt, avg_qty in db.execute(hist_q.limit(MAX_EXPIRY_BATCHES)).all():
+        if cnt and avg_qty is not None:
+            hist_map[(int(fid), int(mid))] = float(avg_qty)
 
     # Group by inventory for FEFO analysis
-    by_inv: Dict[int, List[MedicineBatch]] = {}
+    by_inv: dict[int, list[MedicineBatch]] = {}
     for b in batches:
         by_inv.setdefault(b.inventory_id, []).append(b)
 
-    for inv_id, inv_batches in by_inv.items():
+    for _inv_id, inv_batches in by_inv.items():
         inv = inv_batches[0].inventory
         demand_key = (inv.facility_id, inv.medicine_id)
-        daily_demand = demand_map.get(demand_key, 2.0)
-        demand_source = "prediction" if demand_key in demand_map else "default_fallback"
+        if demand_key in demand_map:
+            daily_demand = demand_map[demand_key]
+            demand_source = "prediction"
+        elif demand_key in hist_map:
+            daily_demand = hist_map[demand_key]
+            demand_source = "consumption_history"
+        else:
+            daily_demand = 0.0
+            demand_source = "no_history"
 
-        batch_dicts: List[BatchInput] = [
+        batch_dicts: list[BatchInput] = [
             {
                 "id": b.id,
                 "batch_number": b.batch_number,
@@ -130,7 +152,7 @@ def get_expiry_overview(db: Session, facility_id: Optional[int] = None) -> Expir
         ]
         fefo_results = analyze_fefo_batches(batch_dicts, daily_demand, ref_date)
 
-        for b_obj, fefo in zip(sorted(inv_batches, key=lambda x: x.expiry_date), fefo_results):
+        for b_obj, fefo in zip(sorted(inv_batches, key=lambda x: x.expiry_date), fefo_results, strict=True):
             counts[fefo.expiry_category] += 1
             units[fefo.expiry_category] += fefo.quantity
             if fefo.expiry_category != "Safe" or fefo.quantity_at_risk > 0:

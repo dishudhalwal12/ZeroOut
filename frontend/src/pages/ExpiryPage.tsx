@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Flame, Hourglass, OctagonAlert, Plus, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import { api, getErrorMessage } from '../services/api';
+import { ExpiryForm, type BatchFormState, type InventoryOption } from './ExpiryForm';
 import { invalidateQueryCache, useQueryResource } from '../hooks/useQueryResource';
 import {
   Badge,
@@ -50,12 +51,6 @@ function actionVariant(action: string): 'critical' | 'high' | 'medium' | 'low' |
   return 'neutral';
 }
 
-interface InventoryOption {
-  id: number;
-  facility_name: string;
-  medicine_name: string;
-}
-
 export const ExpiryPage: React.FC = () => {
   const [queryErrorDismissed, setQueryErrorDismissed] = useState(false);
   const [search, setSearch] = useState('');
@@ -65,7 +60,7 @@ export const ExpiryPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<AtRiskBatch | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [showAddBatch, setShowAddBatch] = useState(false);
-  const [batchForm, setBatchForm] = useState({
+  const [batchForm, setBatchForm] = useState<BatchFormState>({
     inventory_id: '',
     batch_number: '',
     quantity: 50,
@@ -167,85 +162,7 @@ export const ExpiryPage: React.FC = () => {
       </div>
 
       {showAddBatch && (
-        <Card className="p-5">
-          <h2 className="text-sm font-semibold text-slate-800 mb-3">Register Medicine Batch</h2>
-          <form onSubmit={handleAddBatch} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div>
-              <label htmlFor="batch-inventory" className="block text-xs font-semibold text-slate-700 mb-1">Facility &amp; Medicine</label>
-            <select
-              id="batch-inventory"
-              required
-              aria-label="Select Facility and Medicine"
-              value={batchForm.inventory_id}
-              onChange={(e) => setBatchForm({ ...batchForm, inventory_id: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
-            >
-              <option value="">Select Facility &amp; Medicine...</option>
-              {inventories.map((inv) => (
-                <option key={inv.id} value={inv.id}>
-                  {inv.facility_name} — {inv.medicine_name}
-                </option>
-              ))}
-            </select>
-            </div>
-            <div>
-              <label htmlFor="batch-number" className="block text-xs font-semibold text-slate-700 mb-1">Batch Number</label>
-            <input
-              id="batch-number"
-              required
-              aria-label="Batch Number"
-              placeholder="Batch Number (e.g. BATCH-2026-01)"
-              value={batchForm.batch_number}
-              onChange={(e) => setBatchForm({ ...batchForm, batch_number: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg w-full"
-            />
-            </div>
-            <div>
-              <label htmlFor="batch-quantity" className="block text-xs font-semibold text-slate-700 mb-1">Batch Quantity</label>
-            <input
-              id="batch-quantity"
-              type="number"
-              min={1}
-              required
-              aria-label="Batch Quantity"
-              placeholder="Quantity"
-              value={batchForm.quantity}
-              onChange={(e) => setBatchForm({ ...batchForm, quantity: Number(e.target.value) })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg w-full"
-            />
-            </div>
-            <div>
-              <label htmlFor="batch-expiry-date" className="block text-xs font-semibold text-slate-700 mb-1">Batch Expiry Date</label>
-            <input
-              id="batch-expiry-date"
-              type="date"
-              required
-              aria-label="Batch Expiry Date"
-              value={batchForm.expiry_date}
-              onChange={(e) => setBatchForm({ ...batchForm, expiry_date: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg w-full"
-            />
-            </div>
-            <div>
-              <label htmlFor="batch-storage" className="block text-xs font-semibold text-slate-700 mb-1">Storage Requirements</label>
-            <input
-              id="batch-storage"
-              required
-              aria-label="Storage Requirements"
-              placeholder="Storage Requirements"
-              value={batchForm.storage_requirements}
-              onChange={(e) => setBatchForm({ ...batchForm, storage_requirements: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg w-full"
-            />
-            </div>
-            <div className="flex gap-2">
-              <Button type="submit">Save Batch</Button>
-              <Button type="button" variant="outline" onClick={() => setShowAddBatch(false)}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        </Card>
+        <ExpiryForm inventories={inventories} batchForm={batchForm} onChange={setBatchForm} onSubmit={handleAddBatch} onCancel={() => setShowAddBatch(false)} />
       )}
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
@@ -365,8 +282,11 @@ export const ExpiryPage: React.FC = () => {
                         {ACTION_LABELS[b.recommended_action] || b.recommended_action}
                       </Badge>
                       <p className="mt-1 text-[11px] leading-snug text-slate-600">{b.action_rationale}</p>
-                      {b.demand_source === 'default_fallback' && (
-                        <p className="mt-1 text-[11px] text-amber-700">Demand estimate: default fallback (no prediction yet)</p>
+                      {b.demand_source === 'no_history' && (
+                        <p className="mt-1 text-[11px] text-amber-700">Demand estimate: no consumption history</p>
+                      )}
+                      {b.demand_source === 'consumption_history' && (
+                        <p className="mt-1 text-[11px] text-slate-600">Demand estimate: consumption history mean</p>
                       )}
                     </td>
                     <td className="py-3 px-4 text-right">

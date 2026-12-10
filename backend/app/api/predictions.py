@@ -1,8 +1,7 @@
 import json
 import logging
 import os
-from datetime import date, datetime, timezone
-from typing import List, Optional
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
@@ -43,7 +42,7 @@ def _persist_job_outcome(job_pk: int, status: str, count: int | None, error: str
         if count is not None:
             row.predictions_count = count
         row.error_message = error
-        row.completed_at = datetime.now(timezone.utc)
+        row.completed_at = datetime.now(UTC)
         db.commit()
     finally:
         db.close()
@@ -62,7 +61,7 @@ def _reconcile_job(db: Session, row: PredictionJob) -> PredictionJob:
     row.status = worker_job["status"]
     row.predictions_count = worker_job["last_count"]
     row.error_message = worker_job["last_error"]
-    row.completed_at = datetime.now(timezone.utc)
+    row.completed_at = datetime.now(UTC)
     db.commit()
     db.refresh(row)
     return row
@@ -84,7 +83,7 @@ def _parse_feature_importances(raw: str | None) -> dict[str, float]:
     return result
 
 
-def _serialize_predictions(db: Session, preds: List[Prediction]) -> List[PredictionOut]:
+def _serialize_predictions(db: Session, preds: list[Prediction]) -> list[PredictionOut]:
     if not preds:
         return []
     fac_map, med_map = get_facility_and_medicine_maps(db)
@@ -98,7 +97,7 @@ def _serialize_predictions(db: Session, preds: List[Prediction]) -> List[Predict
     inv_map = {(inv.facility_id, inv.medicine_id): inv for inv in invs}
     usable_map = get_usable_stock_map(db, invs, date.today())
 
-    out: List[PredictionOut] = []
+    out: list[PredictionOut] = []
     for p in preds:
         fac = fac_map.get(p.facility_id)
         med = med_map.get(p.medicine_id)
@@ -175,7 +174,7 @@ def trigger_predictions(
         # Serverless: daemon threads freeze after the invocation returns,
         # so run inline on this request's session and persist the outcome.
         job.status = "running"
-        job.started_at = datetime.now(timezone.utc)
+        job.started_at = datetime.now(UTC)
         db.commit()
         try:
             preds = run_predictions(db, facility_id=fac_id, medicine_id=payload.medicine_id)
@@ -183,12 +182,12 @@ def trigger_predictions(
             logger.exception("Inline prediction job %s failed", job_pk)
             job.status = "failed"
             job.error_message = "Prediction job failed; see server logs"
-            job.completed_at = datetime.now(timezone.utc)
+            job.completed_at = datetime.now(UTC)
             db.commit()
             raise HTTPException(status_code=500, detail="Prediction job failed") from None
         job.status = "completed"
         job.predictions_count = len(preds)
-        job.completed_at = datetime.now(timezone.utc)
+        job.completed_at = datetime.now(UTC)
         log_audit(
             db,
             user_id,
@@ -202,11 +201,11 @@ def trigger_predictions(
         db.refresh(job)
         return JSONResponse(status_code=200, content=PredictionJobOut.model_validate(job).model_dump(mode="json"))
 
-    def _runner(session: Session) -> List[Prediction]:
+    def _runner(session: Session) -> list[Prediction]:
         row = session.get(PredictionJob, job_pk)
         if row is not None:
             row.status = "running"
-            row.started_at = datetime.now(timezone.utc)
+            row.started_at = datetime.now(UTC)
             session.commit()
         return run_predictions(session, facility_id=fac_id, medicine_id=payload.medicine_id)
 
@@ -238,16 +237,16 @@ def trigger_predictions(
     return JSONResponse(status_code=202, content=PredictionJobOut.model_validate(job).model_dump(mode="json"))
 
 
-@router.get("", response_model=List[PredictionOut])
+@router.get("", response_model=list[PredictionOut])
 def list_predictions(
-    facility_id: Optional[int] = Query(default=None),
-    medicine_id: Optional[int] = Query(default=None),
-    risk_level: Optional[str] = Query(default=None),
+    facility_id: int | None = Query(default=None),
+    medicine_id: int | None = Query(default=None),
+    risk_level: str | None = Query(default=None),
     limit: int = Query(default=500, ge=1, le=2000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[PredictionOut]:
+) -> list[PredictionOut]:
     """List persisted stockout predictions ordered by lowest days of stock."""
     facility_id = resolve_facility_scope(current_user, facility_id)
 
@@ -267,7 +266,7 @@ def list_predictions(
 
 @router.get("/status", response_model=PredictionStatusOut)
 def prediction_warmup_status(
-    job_id: Optional[str] = Query(default=None),
+    job_id: str | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> PredictionStatusOut:
@@ -280,7 +279,7 @@ def prediction_warmup_status(
         pred_q = pred_q.filter(Prediction.facility_id == facility_id)
     persisted = pred_q.count()
 
-    row: Optional[PredictionJob] = None
+    row: PredictionJob | None = None
     if job_id is not None:
         try:
             job_pk = int(job_id)

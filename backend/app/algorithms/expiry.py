@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import date
-from typing import List, TypedDict
+from typing import TypedDict
 
 
 class BatchInput(TypedDict):
@@ -103,17 +103,17 @@ def classify_expiry_category(expiry_date: date, ref_date: date) -> str:
 
 
 def analyze_fefo_batches(
-    batches: List[BatchInput],
+    batches: list[BatchInput],
     daily_demand: float,
     ref_date: date,
-) -> List[BatchExpiryStatus]:
+) -> list[BatchExpiryStatus]:
     """
     Analyze batches using First Expiry, First Out (FEFO).
     Each batch dict must have: id, batch_number, quantity, expiry_date.
     Expired batches (days_remaining <= 0) have 0 expected consumption and full quantity_at_risk.
     """
     sorted_batches = sorted(batches, key=lambda b: b["expiry_date"])
-    results: List[BatchExpiryStatus] = []
+    results: list[BatchExpiryStatus] = []
     cumulative_consumed = 0.0
 
     for b in sorted_batches:

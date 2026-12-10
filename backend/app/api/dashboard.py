@@ -1,6 +1,5 @@
-from datetime import date, timedelta
 import os
-from typing import List, Optional
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func
@@ -39,7 +38,7 @@ router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
 
 @router.get("/summary", response_model=DashboardSummaryOut)
 def dashboard_summary(
-    facility_id: Optional[int] = Query(default=None),
+    facility_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> DashboardSummaryOut:
@@ -125,12 +124,12 @@ def dashboard_summary(
     )
 
 
-@router.get("/risk-distribution", response_model=List[RiskDistributionOut])
+@router.get("/risk-distribution", response_model=list[RiskDistributionOut])
 def risk_distribution(
-    facility_id: Optional[int] = Query(default=None),
+    facility_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[RiskDistributionOut]:
+) -> list[RiskDistributionOut]:
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     q = db.query(Prediction.risk_level, func.count(Prediction.id))
@@ -143,13 +142,13 @@ def risk_distribution(
     return [RiskDistributionOut(risk_level=k, count=v) for k, v in counts.items()]
 
 
-@router.get("/consumption-trends", response_model=List[ConsumptionTrendOut])
+@router.get("/consumption-trends", response_model=list[ConsumptionTrendOut])
 def consumption_trends(
     days: int = Query(default=30, ge=7, le=180),
-    facility_id: Optional[int] = Query(default=None),
+    facility_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[ConsumptionTrendOut]:
+) -> list[ConsumptionTrendOut]:
     facility_id = resolve_facility_scope(current_user, facility_id)
 
     start_date = date.today() - timedelta(days=days)
@@ -163,11 +162,11 @@ def consumption_trends(
     return [ConsumptionTrendOut(date=str(d), quantity_consumed=int(qty or 0)) for d, qty in rows]
 
 
-@router.get("/facility-comparison", response_model=List[FacilityComparisonOut])
+@router.get("/facility-comparison", response_model=list[FacilityComparisonOut])
 def facility_comparison(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[FacilityComparisonOut]:
+) -> list[FacilityComparisonOut]:
     facility_id = resolve_facility_scope(current_user, None)
     fac_q = (
         db.query(

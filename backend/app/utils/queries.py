@@ -1,4 +1,3 @@
-from typing import Dict, Optional, Tuple
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -7,7 +6,7 @@ from app.core.permissions import is_network_wide_role
 from app.models import Facility, Medicine, User
 
 
-def resolve_facility_scope(user: User, requested_facility_id: Optional[int]) -> Optional[int]:
+def resolve_facility_scope(user: User, requested_facility_id: int | None) -> int | None:
     """Restrict facility-scoped users to their assigned facility ID.
 
     Fail closed: a facility-scoped user with no assigned facility gets a 403
@@ -23,7 +22,7 @@ def resolve_facility_scope(user: User, requested_facility_id: Optional[int]) -> 
     return requested_facility_id
 
 
-def get_facility_and_medicine_maps(db: Session) -> Tuple[Dict[int, Facility], Dict[int, Medicine]]:
+def get_facility_and_medicine_maps(db: Session) -> tuple[dict[int, Facility], dict[int, Medicine]]:
     """Load active facility and medicine lookup maps in two bulk queries to avoid N+1 lookups."""
     facilities = {f.id: f for f in db.query(Facility).all()}
     medicines = {m.id: m for m in db.query(Medicine).all()}

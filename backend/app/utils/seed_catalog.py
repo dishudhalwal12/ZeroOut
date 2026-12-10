@@ -11,7 +11,6 @@ import os
 import random
 import secrets
 from datetime import date, timedelta
-from typing import Dict, List, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -36,6 +35,7 @@ from app.models import (
     User,
 )
 
+
 def demo_seed_password() -> str:
     """Password for seeded demo-sandbox users.
 
@@ -50,14 +50,14 @@ def demo_seed_password() -> str:
 # Last-mile demand dynamics for the consumption generator (deterministic):
 # Mon..Sun clinic cadence, fixed-date holiday dips, and localized outbreak
 # windows (facility ids are 1-based in creation order).
-_WEEKDAY_FACTORS = (0.92, 1.06, 1.08, 1.05, 1.0, 0.82, 0.78)
+_WEEKDAY_FACTORS = (0.72, 1.18, 1.28, 1.15, 1.02, 0.62, 0.55)
 _HOLIDAY_MD = {(1, 1), (1, 26), (8, 15), (10, 2), (12, 25)}
 _OUTBREAK_WINDOWS = (
     (frozenset({3, 7, 11}), 120, 140, 1.6),
     (frozenset({5, 9}), 55, 72, 1.5),
 )
 
-FACILITIES_DATA: List[Tuple[str, str, str, str, float, float, int]] = [
+FACILITIES_DATA: list[tuple[str, str, str, str, float, float, int]] = [
     ("Facility A - Apex Metro Medical Center", "FAC-A", "Tertiary Hospital", "Connaught Place, New Delhi", 28.6315, 77.2167, 5000),
     ("Facility B - Central Logistics Hub", "FAC-B", "Regional Depot", "Sector 18, Gurugram", 28.4950, 77.0880, 12000),
     ("Facility C - East Corridor Clinic", "FAC-C", "Community Clinic", "Sector 62, Noida", 28.6270, 77.3720, 2500),
@@ -73,7 +73,7 @@ FACILITIES_DATA: List[Tuple[str, str, str, str, float, float, int]] = [
 ]
 
 # (name, contact, lead days, price factor, reliability 0-100, MOQ)
-SUPPLIERS_DATA: List[Tuple[str, str, int, float, int, int]] = [
+SUPPLIERS_DATA: list[tuple[str, str, int, float, int, int]] = [
     ("MedCore National Supply", "supply@medcoresupply.sim | +91-80-4001-1100", 5, 1.05, 88, 50),
     ("Vanguard Pharma Logistics", "orders@vanguardpharma.sim | +91-80-4002-2200", 7, 0.95, 82, 100),
     ("CryoLine Cold-Chain", "coldchain@cryoline.sim | +91-80-4003-3300", 4, 1.25, 90, 25),
@@ -82,7 +82,7 @@ SUPPLIERS_DATA: List[Tuple[str, str, int, float, int, int]] = [
     ("RapidMed Emergency Supply", "urgent@rapidmedsupply.sim | +91-80-4006-6600", 3, 1.35, 70, 10),
 ]
 
-MEDICINES_DATA: List[Tuple[str, str, str, str, str, str, int, float, str]] = [
+MEDICINES_DATA: list[tuple[str, str, str, str, str, str, int, float, str]] = [
     ("Medicine X (Ceftriaxone 1g Inj)", "Ceftriaxone Sodium", "MED-X", "Antibiotics", "vial", "Critical", 10, 85.0, "Room Temperature (15-25C)"),
     ("Medicine Y (Norepinephrine 4mg)", "Norepinephrine Bitartrate", "MED-Y", "Emergency", "ampoule", "Critical", 15, 220.0, "Cold Chain (2-8C)"),
     ("Insulin Glargine 100U/ml", "Insulin Glargine", "MED-003", "Diabetes", "pen", "Critical", 30, 450.0, "Cold Chain (2-8C)"),
@@ -117,7 +117,7 @@ MEDICINES_DATA: List[Tuple[str, str, str, str, str, str, int, float, str]] = [
     ("Losartan 50mg", "Losartan Potassium", "MED-032", "Cardiovascular", "strip", "Essential", 70, 36.0, "Room Temperature (15-25C)"),
 ]
 
-def create_demo_users(db: Session, facilities: List[Facility]) -> List[User]:
+def create_demo_users(db: Session, facilities: list[Facility]) -> list[User]:
     # 2. Users (4 RBAC roles) — demo sandbox only.
     # Local Development / Demo Seed Only (disabled in production): these
     # demo accounts are created only by seed_database(), which the app
@@ -133,7 +133,7 @@ def create_demo_users(db: Session, facilities: List[Facility]) -> List[User]:
         ("Facility A Operations", "manager.a@zeroout.ai", ROLE_FACILITY_MANAGER, facilities[0].id),
         ("Supply Procurement Lead", "procurement@zeroout.ai", ROLE_PROCUREMENT_OFFICER, None),
     ]
-    users: List[User] = []
+    users: list[User] = []
     for full_name, email, role, fac_id in users_data:
         u = User(
             full_name=full_name,
@@ -149,8 +149,8 @@ def create_demo_users(db: Session, facilities: List[Facility]) -> List[User]:
     db.flush()
     return users
 
-def create_suppliers(db: Session) -> List[Supplier]:
-    suppliers: List[Supplier] = []
+def create_suppliers(db: Session) -> list[Supplier]:
+    suppliers: list[Supplier] = []
     for sname, contact, lead, price_factor, reliability, moq in SUPPLIERS_DATA:
         s = Supplier(
             supplier_name=sname,
@@ -168,10 +168,10 @@ def create_suppliers(db: Session) -> List[Supplier]:
 
 def add_inventory_with_batches(
     db: Session,
-    inventories_map: Dict[Tuple[int, int], Inventory],
+    inventories_map: dict[tuple[int, int], Inventory],
     fac: Facility,
     med: Medicine,
-    batch_specs: List[Tuple[str, int, int, int]],
+    batch_specs: list[tuple[str, int, int, int]],
     today: date,
     reserved: int = 0,
 ) -> Inventory:
@@ -199,16 +199,16 @@ def add_inventory_with_batches(
     return inv
 
 def build_consumption_rows(
-    inventories_map: Dict[Tuple[int, int], Inventory],
-    facilities: List[Facility],
-    medicines: List[Medicine],
+    inventories_map: dict[tuple[int, int], Inventory],
+    facilities: list[Facility],
+    medicines: list[Medicine],
     med_x: Medicine,
     med_y: Medicine,
     today: date,
     rng: random.Random,
-) -> List[ConsumptionHistory]:
+) -> list[ConsumptionHistory]:
     # 6. Consumption History (180 days for core facility-medicine pairs, deterministic)
-    consumption_rows: List[ConsumptionHistory] = []
+    consumption_rows: list[ConsumptionHistory] = []
     days_history = 180
     for (fac_id, med_id), inv in inventories_map.items():
         # Determine base daily demand
@@ -223,7 +223,7 @@ def build_consumption_rows(
         else:
             # Generate realistic daily demand relative to safety stock (1 to 18 units/day)
             med_obj = next(m for m in medicines if m.id == med_id)
-            base_demand = max(1.0, round(med_obj.minimum_safety_stock / rng.uniform(6.0, 14.0), 1))
+            base_demand = max(1.5, round(med_obj.minimum_safety_stock / rng.uniform(4.0, 8.0), 1))
 
         # For primary demo facilities (A, B, C, D, E) and first 12 medicines, generate full 180-day series
         # For others, generate 45-day series to keep seed fast & compact
@@ -240,22 +240,28 @@ def build_consumption_rows(
             if med_id in (med_x.id, med_y.id) and fac_id in (facilities[0].id, facilities[1].id, facilities[2].id):
                 qty = int(round(base_demand))
             else:
-                trend_factor = 1.0 + (0.12 * (num_days - d_offset) / max(1, num_days))
+                progress = (num_days - d_offset) / max(1, num_days)
+                trend_slope = (((med_id * 3 + fac_id * 7) % 5) - 2) * 0.18
+                trend_factor = 1.0 + trend_slope * progress
                 weekday_factor = _WEEKDAY_FACTORS[c_date.weekday()]
                 doy = c_date.timetuple().tm_yday
                 seasonal_factor = (
                     1.0
-                    + 0.16 * math.sin(2 * math.pi * doy / 365.0 + (med_id % 24) * (2 * math.pi / 24))
-                    + 0.06 * math.sin(2 * math.pi * doy / 30.44 + fac_id)
+                    + 0.22 * math.sin(2 * math.pi * doy / 365.0 + (med_id % 24) * (2 * math.pi / 24))
+                    + 0.12 * math.sin(2 * math.pi * doy / 30.44 + fac_id)
                 )
-                outbreak_factor = 1.0
+                # Periodic outbreak wave (~31d cycle, pair-specific phase):
+                # learnable from lag/rolling momentum, realistic resurgences.
+                wave_phase = ((med_id * 5 + fac_id * 11) % 31)
+                wave = max(0.0, math.sin(2 * math.pi * ((num_days - d_offset + wave_phase) % 31) / 31.0))
+                outbreak_factor = 1.0 + 0.35 * wave
                 if med_obj.category in ("Respiratory", "Antibiotics") and c_date.month in (7, 8, 9):
                     outbreak_factor *= 1.35  # monsoon respiratory surge
                 for fac_ids, lo, hi, factor in _OUTBREAK_WINDOWS:
                     if fac_id in fac_ids and lo <= d_offset <= hi:
                         outbreak_factor *= factor
                 holiday_factor = 0.62 if (c_date.month, c_date.day) in _HOLIDAY_MD else 1.0
-                noise = rng.uniform(0.75, 1.25)
+                noise = rng.uniform(0.86, 1.14)
                 planned = max(
                     0,
                     int(
@@ -293,11 +299,11 @@ def build_consumption_rows(
 
 def seed_orders_alerts(
     db: Session,
-    facilities: List[Facility],
-    medicines: List[Medicine],
-    inventories_map: Dict[Tuple[int, int], Inventory],
-    suppliers: List[Supplier],
-    users: List[User],
+    facilities: list[Facility],
+    medicines: list[Medicine],
+    inventories_map: dict[tuple[int, int], Inventory],
+    suppliers: list[Supplier],
+    users: list[User],
     today: date,
     med_x: Medicine,
     med_y: Medicine,
@@ -381,9 +387,9 @@ def seed_orders_alerts(
 
 def populate_remaining_inventory(
     db: Session,
-    inventories_map: Dict[Tuple[int, int], Inventory],
-    facilities: List[Facility],
-    medicines: List[Medicine],
+    inventories_map: dict[tuple[int, int], Inventory],
+    facilities: list[Facility],
+    medicines: list[Medicine],
     med_y: Medicine,
     today: date,
     rng: random.Random,
@@ -411,7 +417,7 @@ def populate_remaining_inventory(
                 qty1 = int(med.minimum_safety_stock * rng.uniform(2.5, 4.5))
                 qty2 = int(med.minimum_safety_stock * rng.uniform(1.5, 2.5))
                 exp1 = rng.randint(22, 42) if profile == 2 else rng.randint(120, 260)
-                add_inventory_with_batches(db, inventories_map, 
+                add_inventory_with_batches(db, inventories_map,
                     fac,
                     med,
                     [("B01", qty1, 180, exp1), ("B02", qty2, 45, rng.randint(200, 360))], today)
@@ -419,7 +425,7 @@ def populate_remaining_inventory(
                 exp_days = -5 if (f_idx + m_idx) % 2 == 0 else rng.randint(5, 14)
                 qty_exp = rng.randint(8, 25)
                 qty_safe = int(med.minimum_safety_stock * rng.uniform(1.2, 2.0))
-                add_inventory_with_batches(db, inventories_map, 
+                add_inventory_with_batches(db, inventories_map,
                     fac,
                     med,
                     [("EXP", qty_exp, 300, exp_days), ("B02", qty_safe, 60, rng.randint(140, 280))], today)

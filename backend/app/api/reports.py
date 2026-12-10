@@ -1,14 +1,13 @@
 import csv
 import io
-from typing import List
+from collections.abc import Iterator
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from fastapi import HTTPException
-from sqlalchemy import or_
-
+from app.core.config import get_settings
 from app.core.permissions import (
     ROLE_NETWORK_ADMIN,
     ROLE_SYSTEM_ADMIN,
@@ -16,7 +15,6 @@ from app.core.permissions import (
     require_roles,
     verify_facility_access,
 )
-from app.core.config import get_settings
 from app.core.security import limiter
 from app.database.session import get_db
 from app.models import Alert, AuditLog, Prediction, Recommendation, Transfer, User
@@ -30,7 +28,7 @@ from app.utils.audit import log_audit
 from app.utils.queries import get_facility_and_medicine_maps, resolve_facility_scope
 from app.utils.seed import seed_database
 
-router = APIRouter(tags=["Reports, Alerts & Admin"])
+router = APIRouter(prefix="/api", tags=["Reports, Alerts & Admin"])
 
 
 def escape_csv_cell(value: object) -> object:
@@ -44,8 +42,9 @@ def escape_csv_cell(value: object) -> object:
     return value
 
 
-@router.get("/api/reports/summary", response_model=ReportsSummaryOut)
+@router.get("/reports/summary", response_model=ReportsSummaryOut)
 def reports_summary(
+    limit: int = Query(default=2000, ge=1, le=5000),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> ReportsSummaryOut:
@@ -53,7 +52,7 @@ def reports_summary(
     pred_q = db.query(Prediction)
     if facility_id is not None:
         pred_q = pred_q.filter(Prediction.facility_id == facility_id)
-    preds = pred_q.all()
+    preds = pred_q.limit(limit).all()
     risk_counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
     for p in preds:
         risk_counts[p.risk_level] = risk_counts.get(p.risk_level, 0) + 1
@@ -74,7 +73,7 @@ def reports_summary(
     proc_q = db.query(Recommendation).filter(Recommendation.recommendation_type == "procurement")
     if facility_id is not None:
         proc_q = proc_q.filter(Recommendation.facility_id == facility_id)
-    proc_recs = proc_q.all()
+    proc_recs = proc_q.limit(limit).all()
     total_est_proc_cost = round(sum(r.estimated_cost or 0.0 for r in proc_recs), 2)
 
     return ReportsSummaryOut(
@@ -89,72 +88,53 @@ def reports_summary(
     )
 
 
-@router.get("/api/reports/export")
+@router.get("/reports/export")
 def export_predictions_csv(
+    limit: int = Query(default=2000, ge=1, le=5000),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> StreamingResponse:
     facility_id = resolve_facility_scope(current_user, None)
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(
-        [
-            "Facility",
-            "Medicine",
-            "Predicted Daily Demand",
-            "Days of Stock",
-            "Predicted Stockout Date",
-            "Risk Level",
-            "Model Name",
-            "MAE",
-            "RMSE",
-            "Reorder Point",
-        ]
-    )
     fac_map, med_map = get_facility_and_medicine_maps(db)
     pred_q = db.query(Prediction)
     if facility_id is not None:
         pred_q = pred_q.filter(Prediction.facility_id == facility_id)
-    preds = pred_q.order_by(Prediction.days_of_stock.asc()).all()
-    for p in preds:
-        fac = fac_map[p.facility_id].facility_name if p.facility_id in fac_map else "Unknown"
-        med = med_map[p.medicine_id].medicine_name if p.medicine_id in med_map else "Unknown"
-        writer.writerow(
-            [
-                escape_csv_cell(fac),
-                escape_csv_cell(med),
-                p.predicted_daily_demand,
-                p.days_of_stock,
-                p.predicted_stockout_date or "",
-                escape_csv_cell(p.risk_level),
-                escape_csv_cell(p.model_name),
-                p.mae if p.mae is not None else "",
-                p.rmse if p.rmse is not None else "",
-                p.reorder_point,
-            ]
-        )
+    preds = pred_q.order_by(Prediction.days_of_stock.asc()).limit(limit).all()
 
-    output.seek(0)
+    def _rows() -> Iterator[str]:
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(["Facility", "Medicine", "Predicted Daily Demand", "Days of Stock", "Predicted Stockout Date", "Risk Level", "Model Name", "MAE", "RMSE", "Reorder Point"])
+        yield out.getvalue()
+        for p in preds:
+            out = io.StringIO()
+            w = csv.writer(out)
+            fac = fac_map[p.facility_id].facility_name if p.facility_id in fac_map else "Unknown"
+            med = med_map[p.medicine_id].medicine_name if p.medicine_id in med_map else "Unknown"
+            w.writerow([escape_csv_cell(fac), escape_csv_cell(med), p.predicted_daily_demand, p.days_of_stock, p.predicted_stockout_date or "", escape_csv_cell(p.risk_level), escape_csv_cell(p.model_name), p.mae if p.mae is not None else "", p.rmse if p.rmse is not None else "", p.reorder_point])
+            yield out.getvalue()
+
     return StreamingResponse(
-        iter([output.getvalue()]),
+        _rows(),
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=zeroout_intelligence_report.csv"},
     )
 
 
-@router.get("/api/alerts", response_model=List[AlertOut])
+@router.get("/alerts", response_model=list[AlertOut])
 def list_alerts(
+    limit: int = Query(default=100, ge=1, le=1000),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[Alert]:
+) -> list[Alert]:
     facility_id = resolve_facility_scope(current_user, None)
     q = db.query(Alert)
     if facility_id is not None:
         q = q.filter(Alert.facility_id == facility_id)
-    return q.order_by(Alert.is_resolved.asc(), Alert.created_at.desc()).limit(100).all()
+    return q.order_by(Alert.is_resolved.asc(), Alert.created_at.desc()).limit(limit).all()
 
 
-@router.post("/api/alerts/{alert_id}/resolve", response_model=AlertOut)
+@router.post("/alerts/{alert_id}/resolve", response_model=AlertOut)
 def resolve_alert(
     alert_id: int,
     db: Session = Depends(get_db),
@@ -171,15 +151,15 @@ def resolve_alert(
     return alert
 
 
-@router.get("/api/audit-logs", response_model=List[AuditLogOut])
+@router.get("/audit-logs", response_model=list[AuditLogOut])
 def list_audit_logs(
     db: Session = Depends(get_db),
     _: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
-) -> List[AuditLog]:
+) -> list[AuditLog]:
     return db.query(AuditLog).order_by(AuditLog.timestamp.desc()).limit(100).all()
 
 
-@router.post("/api/admin/reset-demo", response_model=DemoResetOut)
+@router.post("/admin/reset-demo", response_model=DemoResetOut)
 @limiter.limit("3/minute")
 def reset_demo_data(
     request: Request,

@@ -1,12 +1,14 @@
+import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import List, Optional, Protocol, Sequence, Tuple
+from typing import Protocol
 
 
 @dataclass
 class ProcurementPlan:
     recommended_quantity: int
-    required_by_date: Optional[date]
+    required_by_date: date | None
     urgency: str
     estimated_cost: float
     explanation: str
@@ -22,7 +24,9 @@ def calculate_procurement(
     planned_redistribution_in_qty: int,
     unit_price: float,
     ref_date: date,
-    predicted_stockout_date: Optional[date] = None,
+    predicted_stockout_date: date | None = None,
+    min_order_quantity: int = 0,
+    pack_size: int = 1,
 ) -> ProcurementPlan:
     """
     Purchase Quantity = MAX(
@@ -40,6 +44,15 @@ def calculate_procurement(
         - max(0, planned_redistribution_in_qty)
     )
     recommended_qty = max(0, int(round(raw_qty)))
+    # Supplier pack/MOQ sizing: positive orders round up to pack multiples
+    # and at least the minimum-order floor when provided.
+    if recommended_qty > 0:
+        pack = max(1, int(pack_size))
+        if pack > 1:
+            recommended_qty = int(math.ceil(recommended_qty / pack)) * pack
+        moq = max(0, int(min_order_quantity))
+        if recommended_qty < moq:
+            recommended_qty = int(math.ceil(moq / pack)) * pack if pack > 1 else moq
 
     if recommended_qty <= 0:
         return ProcurementPlan(
@@ -107,14 +120,14 @@ class SupplierScore:
 
 
 # Transparent multi-criteria weights: lead time, price, reliability/MOQ fit.
-DEFAULT_SUPPLIER_WEIGHTS: Tuple[float, float, float] = (0.45, 0.30, 0.25)
+DEFAULT_SUPPLIER_WEIGHTS: tuple[float, float, float] = (0.45, 0.30, 0.25)
 
 
 def score_suppliers(
     suppliers: Sequence[SupplierCriteria],
     quantity: int,
-    weights: Tuple[float, float, float] = DEFAULT_SUPPLIER_WEIGHTS,
-) -> List[SupplierScore]:
+    weights: tuple[float, float, float] = DEFAULT_SUPPLIER_WEIGHTS,
+) -> list[SupplierScore]:
     """Rank active suppliers by a transparent weighted score (descending).
 
     Lead time and price factor are min-max normalized across the candidate
@@ -134,7 +147,7 @@ def score_suppliers(
     prices = [s.price_factor for s in candidates]
     lead_span = max(leads) - min(leads)
     price_span = max(prices) - min(prices)
-    scores: List[SupplierScore] = []
+    scores: list[SupplierScore] = []
     for s in candidates:
         lead_component = 1.0 if lead_span == 0 else 1.0 - (s.average_lead_time_days - min(leads)) / lead_span
         price_component = 1.0 if price_span == 0 else 1.0 - (s.price_factor - min(prices)) / price_span

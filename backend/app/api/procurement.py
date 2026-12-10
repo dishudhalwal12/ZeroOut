@@ -1,9 +1,10 @@
 from datetime import date, timedelta
-from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
+from app.algorithms.procurement import score_suppliers, supplier_rationale
+from app.api.procurement_helpers import po_link_map, serialize_po_row, serialize_proc_rec
 from app.core.permissions import (
     ROLE_FACILITY_MANAGER,
     ROLE_NETWORK_ADMIN,
@@ -13,6 +14,7 @@ from app.core.permissions import (
     require_roles,
     verify_facility_access,
 )
+from app.core.security import limiter
 from app.database.session import get_db
 from app.models import (
     Facility,
@@ -34,69 +36,21 @@ from app.schemas import (
     SupplierCreate,
     SupplierOut,
 )
-from app.core.security import limiter
-from app.algorithms.procurement import score_suppliers, supplier_rationale
 from app.services.intelligence_service import analyze_procurement, get_average_lead_time, invalidate_expiry_cache
 from app.utils.audit import log_audit
 from app.utils.queries import get_facility_and_medicine_maps, resolve_facility_scope
 
-router = APIRouter(tags=["Procurement & Suppliers"])
+router = APIRouter(prefix="/api", tags=["Procurement & Suppliers"])
 
 
-def _serialize_proc_rec(
-    r: Recommendation,
-    lead_time: int,
-    fac_map: Dict[int, Facility],
-    med_map: Dict[int, Medicine],
-    purchase_order_id: Optional[int] = None,
-    supplier_id: Optional[int] = None,
-) -> ProcurementRecommendationOut:
-    fac = fac_map.get(r.facility_id)
-    med = med_map.get(r.medicine_id)
-    return ProcurementRecommendationOut(
-        id=r.id,
-        facility_id=r.facility_id,
-        facility_name=fac.facility_name if fac else "Unknown",
-        medicine_id=r.medicine_id,
-        medicine_name=med.medicine_name if med else "Unknown",
-        medicine_code=med.medicine_code if med else "",
-        recommended_quantity=r.recommended_quantity,
-        required_by_date=r.required_by_date,
-        lead_time_days=lead_time,
-        urgency=r.priority,
-        estimated_cost=r.estimated_cost,
-        explanation=r.explanation,
-        status=r.status,
-        purchase_order_id=purchase_order_id,
-        supplier_id=supplier_id,
-        created_at=r.created_at,
-    )
-
-
-def _po_link_map(db: Session, rec_ids: List[int]) -> Dict[int, PurchaseOrder]:
-    if not rec_ids:
-        return {}
-    rows = (
-        db.query(PurchaseOrder)
-        .filter(PurchaseOrder.recommendation_id.in_(rec_ids))
-        .order_by(PurchaseOrder.id.asc())
-        .all()
-    )
-    result: Dict[int, PurchaseOrder] = {}
-    for po in rows:
-        if po.recommendation_id is not None:
-            result.setdefault(po.recommendation_id, po)
-    return result
-
-
-@router.post("/api/procurement/analyze", response_model=List[ProcurementRecommendationOut])
+@router.post("/procurement/analyze", response_model=list[ProcurementRecommendationOut])
 @limiter.limit("10/minute")
 def run_procurement_analysis(
     request: Request,
     payload: ProcurementAnalyzeRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[ProcurementRecommendationOut]:
+) -> list[ProcurementRecommendationOut]:
     fac_id = resolve_facility_scope(current_user, payload.facility_id)
     recs = analyze_procurement(
         db,
@@ -115,9 +69,9 @@ def run_procurement_analysis(
         f"Generated/updated {len(recs)} procurement recommendations ({payload.planning_period_days}d horizon).",
     )
     db.commit()
-    po_links = _po_link_map(db, [r.id for r in recs if r.id is not None])
+    po_links = po_link_map(db, [r.id for r in recs if r.id is not None])
     return [
-        _serialize_proc_rec(
+        serialize_proc_rec(
             r, lt, fac_map, med_map,
             purchase_order_id=po_links[r.id].id if r.id in po_links else None,
             supplier_id=po_links[r.id].supplier_id if r.id in po_links else None,
@@ -126,14 +80,14 @@ def run_procurement_analysis(
     ]
 
 
-@router.get("/api/procurement/recommendations", response_model=List[ProcurementRecommendationOut])
+@router.get("/procurement/recommendations", response_model=list[ProcurementRecommendationOut])
 def list_procurement_recommendations(
-    facility_id: Optional[int] = Query(default=None),
+    facility_id: int | None = Query(default=None),
     limit: int = Query(default=200, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[ProcurementRecommendationOut]:
+) -> list[ProcurementRecommendationOut]:
     facility_id = resolve_facility_scope(current_user, facility_id)
     q = db.query(Recommendation).filter(Recommendation.recommendation_type == "procurement")
     if facility_id is not None:
@@ -141,9 +95,9 @@ def list_procurement_recommendations(
     recs = q.order_by(Recommendation.id.desc()).offset(offset).limit(limit).all()
     lt = get_average_lead_time(db)
     fac_map, med_map = get_facility_and_medicine_maps(db)
-    po_links = _po_link_map(db, [r.id for r in recs if r.id is not None])
+    po_links = po_link_map(db, [r.id for r in recs if r.id is not None])
     return [
-        _serialize_proc_rec(
+        serialize_proc_rec(
             r, lt, fac_map, med_map,
             purchase_order_id=po_links[r.id].id if r.id in po_links else None,
             supplier_id=po_links[r.id].supplier_id if r.id in po_links else None,
@@ -152,7 +106,7 @@ def list_procurement_recommendations(
     ]
 
 
-@router.post("/api/procurement/recommendations/{rec_id}/approve", response_model=ProcurementRecommendationOut)
+@router.post("/procurement/recommendations/{rec_id}/approve", response_model=ProcurementRecommendationOut)
 def approve_procurement_rec(
     rec_id: int,
     payload: ProcurementApproveRequest | None = None,
@@ -175,7 +129,7 @@ def approve_procurement_rec(
 
     # Supplier selection: explicit supplier_id wins; otherwise transparent
     # multi-criteria scoring (lead 0.45 / price 0.30 / reliability+MOQ 0.25).
-    supplier: Optional[Supplier] = None
+    supplier: Supplier | None = None
     rationale = ""
     if payload is not None and payload.supplier_id is not None:
         supplier = db.query(Supplier).filter(Supplier.id == payload.supplier_id).first()
@@ -222,7 +176,7 @@ def approve_procurement_rec(
     db.refresh(rec)
     db.refresh(po)
     fac_map, med_map = get_facility_and_medicine_maps(db)
-    return _serialize_proc_rec(
+    return serialize_proc_rec(
         rec,
         get_average_lead_time(db),
         fac_map,
@@ -232,7 +186,7 @@ def approve_procurement_rec(
     )
 
 
-@router.post("/api/procurement/recommendations/{rec_id}/reject", response_model=ProcurementRecommendationOut)
+@router.post("/procurement/recommendations/{rec_id}/reject", response_model=ProcurementRecommendationOut)
 def reject_procurement_rec(
     rec_id: int,
     db: Session = Depends(get_db),
@@ -256,20 +210,20 @@ def reject_procurement_rec(
     db.commit()
     db.refresh(rec)
     fac_map, med_map = get_facility_and_medicine_maps(db)
-    return _serialize_proc_rec(rec, get_average_lead_time(db), fac_map, med_map)
+    return serialize_proc_rec(rec, get_average_lead_time(db), fac_map, med_map)
 
 
-@router.get("/api/suppliers", response_model=List[SupplierOut])
+@router.get("/suppliers", response_model=list[SupplierOut])
 def list_suppliers(
     limit: int = Query(default=200, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
-) -> List[Supplier]:
+) -> list[Supplier]:
     return db.query(Supplier).order_by(Supplier.id.asc()).offset(offset).limit(limit).all()
 
 
-@router.post("/api/suppliers", response_model=SupplierOut, status_code=status.HTTP_201_CREATED)
+@router.post("/suppliers", response_model=SupplierOut, status_code=status.HTTP_201_CREATED)
 def create_supplier(
     payload: SupplierCreate,
     db: Session = Depends(get_db),
@@ -284,13 +238,13 @@ def create_supplier(
     return sup
 
 
-@router.get("/api/purchase-orders", response_model=List[PurchaseOrderOut])
+@router.get("/purchase-orders", response_model=list[PurchaseOrderOut])
 def list_purchase_orders(
     limit: int = Query(default=200, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[PurchaseOrderOut]:
+) -> list[PurchaseOrderOut]:
     q = db.query(PurchaseOrder)
     fac_scope = resolve_facility_scope(current_user, None)
     if fac_scope is not None:
@@ -303,29 +257,11 @@ def list_purchase_orders(
         fac = fac_map.get(po.facility_id)
         sup = sup_map.get(po.supplier_id)
         med = med_map.get(po.medicine_id)
-        out.append(
-            PurchaseOrderOut(
-                id=po.id,
-                facility_id=po.facility_id,
-                facility_name=fac.facility_name if fac else "Unknown",
-                supplier_id=po.supplier_id,
-                supplier_name=sup.supplier_name if sup else "Unknown",
-                medicine_id=po.medicine_id,
-                medicine_name=med.medicine_name if med else "Unknown",
-                quantity=po.quantity,
-                order_date=po.order_date,
-                expected_delivery_date=po.expected_delivery_date,
-                status=po.status,
-                approved_by=po.approved_by,
-                recommendation_id=po.recommendation_id,
-                estimated_cost=po.estimated_cost,
-                created_at=po.created_at,
-            )
-        )
+        out.append(serialize_po_row(po, fac, sup.supplier_name if sup else "Unknown", med))
     return out
 
 
-@router.post("/api/purchase-orders", response_model=PurchaseOrderOut, status_code=status.HTTP_201_CREATED)
+@router.post("/purchase-orders", response_model=PurchaseOrderOut, status_code=status.HTTP_201_CREATED)
 def create_purchase_order(
     payload: PurchaseOrderCreate,
     db: Session = Depends(get_db),
@@ -360,24 +296,10 @@ def create_purchase_order(
 
     fac = db.query(Facility).filter(Facility.id == po.facility_id).first()
     med = db.query(Medicine).filter(Medicine.id == po.medicine_id).first()
-    return PurchaseOrderOut(
-        id=po.id,
-        facility_id=po.facility_id,
-        facility_name=fac.facility_name if fac else "Unknown",
-        supplier_id=po.supplier_id,
-        supplier_name=sup.supplier_name,
-        medicine_id=po.medicine_id,
-        medicine_name=med.medicine_name if med else "Unknown",
-        quantity=po.quantity,
-        order_date=po.order_date,
-        expected_delivery_date=po.expected_delivery_date,
-        status=po.status,
-        approved_by=po.approved_by,
-        created_at=po.created_at,
-    )
+    return serialize_po_row(po, fac, sup.supplier_name, med)
 
 
-@router.post("/api/purchase-orders/{po_id}/receive", response_model=PurchaseOrderReceiveOut)
+@router.post("/purchase-orders/{po_id}/receive", response_model=PurchaseOrderReceiveOut)
 def receive_purchase_order(
     po_id: int,
     db: Session = Depends(get_db),

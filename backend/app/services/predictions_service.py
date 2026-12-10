@@ -1,8 +1,7 @@
 """Prediction runs: ML demand forecasts + stockout evaluation + persistence."""
 
 import json
-from datetime import date, datetime, timezone
-from typing import Dict, List, Optional, Tuple
+from datetime import UTC, date, datetime
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -20,19 +19,20 @@ from app.models import (
 from app.services._common import get_average_lead_time, get_usable_stock_map
 from app.services.expiry_service import invalidate_expiry_cache
 
-
 # Explicit documented loading bounds for a prediction run: the seeded
 # network has 356 inventory pairs / 24,120 consumption rows, so these caps
 # are far above single-network scale while keeping every query finite.
 MAX_PREDICTION_INVENTORIES = 10_000
 MAX_CONSUMPTION_ROWS = 200_000
+MAX_PREDICTION_ROWS = 10_000
+MAX_INCOMING_PO_ROWS = 10_000
 
 
 def run_predictions(
     db: Session,
-    facility_id: Optional[int] = None,
-    medicine_id: Optional[int] = None,
-) -> List[Prediction]:
+    facility_id: int | None = None,
+    medicine_id: int | None = None,
+) -> list[Prediction]:
     ref_date = date.today()
     lead_time = get_average_lead_time(db)
 
@@ -72,9 +72,9 @@ def run_predictions(
     if medicine_id is not None:
         cons_q = cons_q.filter(ConsumptionHistory.medicine_id == medicine_id)
     cons_rows = cons_q.order_by(ConsumptionHistory.consumption_date.asc()).limit(MAX_CONSUMPTION_ROWS).all()
-    series_map: Dict[Tuple[int, int], List[int]] = {}
-    dates_map: Dict[Tuple[int, int], List[date]] = {}
-    censored_map: Dict[Tuple[int, int], List[bool]] = {}
+    series_map: dict[tuple[int, int], list[int]] = {}
+    dates_map: dict[tuple[int, int], list[date]] = {}
+    censored_map: dict[tuple[int, int], list[bool]] = {}
     for fid, mid, qty, cdate, censored_flag in cons_rows:
         series_map.setdefault((fid, mid), []).append(qty)
         dates_map.setdefault((fid, mid), []).append(cdate)
@@ -89,8 +89,8 @@ def run_predictions(
         po_q = po_q.filter(PurchaseOrder.facility_id == facility_id)
     if medicine_id is not None:
         po_q = po_q.filter(PurchaseOrder.medicine_id == medicine_id)
-    incoming_map: Dict[Tuple[int, int], List[IncomingStock]] = {}
-    for po in po_q.all():
+    incoming_map: dict[tuple[int, int], list[IncomingStock]] = {}
+    for po in po_q.limit(MAX_INCOMING_PO_ROWS).all():
         incoming_map.setdefault((po.facility_id, po.medicine_id), []).append(
             IncomingStock(delivery_date=po.expected_delivery_date, quantity=po.quantity)
         )
@@ -108,13 +108,13 @@ def run_predictions(
         pred_q = pred_q.filter(Prediction.medicine_id == medicine_id)
         alert_q = alert_q.filter(Alert.medicine_id == medicine_id)
 
-    pred_map: Dict[Tuple[int, int], Prediction] = {
-        (p.facility_id, p.medicine_id): p for p in pred_q.all()
+    pred_map: dict[tuple[int, int], Prediction] = {
+        (p.facility_id, p.medicine_id): p for p in pred_q.limit(MAX_PREDICTION_ROWS).all()
     }
-    unresolved_alerts = {(fid, mid) for fid, mid in alert_q.all()}
+    unresolved_alerts = {(fid, mid) for fid, mid in alert_q.limit(MAX_PREDICTION_ROWS).all()}
 
-    generated: List[Prediction] = []
-    now = datetime.now(timezone.utc)
+    generated: list[Prediction] = []
+    now = datetime.now(UTC)
 
     for inv in inventories:
         key = (inv.facility_id, inv.medicine_id)

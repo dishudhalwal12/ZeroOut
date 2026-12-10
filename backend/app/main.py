@@ -1,9 +1,9 @@
-from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import asynccontextmanager
 import logging
 import os
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Dict, Optional, cast
+from typing import cast
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -122,8 +122,9 @@ def _reconcile_vercel_schema() -> None:
                 conn.execute(text(ddl))
     if "alembic_version" not in existing_tables:
         try:
-            from alembic import command
             from alembic.config import Config
+
+            from alembic import command
 
             backend_dir = Path(__file__).resolve().parents[1]
             cfg = Config(str(backend_dir / "alembic.ini"))
@@ -280,7 +281,7 @@ app.openapi()
 
 
 @app.get("/health", response_model=None)
-def health_check(db: Session = Depends(get_db)) -> Dict[str, str] | JSONResponse:
+def health_check(db: Session = Depends(get_db)) -> dict[str, str] | JSONResponse:
     try:
         db.execute(text("SELECT 1"))
         return {"status": "healthy", "database": "connected", "app": settings.APP_NAME}
@@ -381,7 +382,7 @@ async def serve_root() -> Response:
     )
 
 
-def resolve_static_candidate(full_path: str) -> Optional[Path]:
+def resolve_static_candidate(full_path: str) -> Path | None:
     """Return a resolved file inside the built frontend, or None.
 
     Guards the SPA catch-all against path traversal (CWE-22): any path that

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import date
-import math
-from typing import Dict, List, Optional, Protocol, Tuple, cast
+from typing import Protocol, cast
 
 # --- OR-Tools solver surface (structural protocol; ortools has no stubs) ---
 
@@ -46,7 +46,7 @@ class _SolverFactory(Protocol):
     FEASIBLE: int
 
     @staticmethod
-    def CreateSolver(name: str) -> Optional[_Solver]: ...
+    def CreateSolver(name: str) -> _Solver | None: ...
 
 
 class _Pywraplp(Protocol):
@@ -59,10 +59,10 @@ class _Pywraplp(Protocol):
 # ORTOOLS_AVAILABLE=False forces the deterministic FEFO fallback without
 # ever importing ortools (used by tests).
 ORTOOLS_AVAILABLE = True
-_pywraplp: Optional[_Pywraplp] = None
+_pywraplp: _Pywraplp | None = None
 
 
-def _load_pywraplp() -> Optional[_Pywraplp]:
+def _load_pywraplp() -> _Pywraplp | None:
     """Import and cache ``ortools.linear_solver.pywraplp``; None if unavailable."""
     global _pywraplp
     if _pywraplp is None:
@@ -80,9 +80,31 @@ MAX_SOLVER_EDGES = 2000
 SOLVER_TIME_LIMIT_MS = 5000
 
 # (donor_idx, receiver_idx, distance_km, transport_days, days_to_expiry)
-EdgeTuple = Tuple[int, int, float, float, int]
+EdgeTuple = tuple[int, int, float, float, int]
 # (donor_idx, receiver_idx, quantity, distance_km, transport_days)
-AllocationTuple = Tuple[int, int, int, float, float]
+AllocationTuple = tuple[int, int, int, float, float]
+
+
+def can_store(medicine_storage: str, facility_storage: str) -> bool:
+    """Storage compatibility matrix (replaces exact-string equality).
+
+    Cold-Chain/Refrigerated medicines require a Cold-Chain facility;
+    Protected-from-Light medicines require Protected/Controlled/Cold-Chain;
+    Room-Temperature medicines are accepted by all standard/controlled
+    (and cold-chain) depots. Unknown requirements fall back to exact
+    normalized equality.
+    """
+    med = (medicine_storage or "").strip().lower()
+    fac = (facility_storage or "").strip().lower()
+    has_cold = "cold" in fac or "refriger" in fac
+    has_protected = "protected" in fac or "controlled" in fac or has_cold
+    if "cold" in med or "refriger" in med:
+        return has_cold
+    if "protected from light" in med or "protected-from-light" in med:
+        return has_protected
+    if "room temperature" in med or "controlled" in med:
+        return bool(fac)
+    return med == fac
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -153,13 +175,13 @@ class OptimizedTransferPlan:
 
 
 def _ortools_allocate(
-    donors: List["DonorBatchOption"],
-    receivers: List["ReceiverNeed"],
-    edges: List[EdgeTuple],
+    donors: list[DonorBatchOption],
+    receivers: list[ReceiverNeed],
+    edges: list[EdgeTuple],
     weight_transport_cost: float,
     weight_unmet_demand: float,
     weight_expiry_saving: float,
-) -> Tuple[List[AllocationTuple], bool]:
+) -> tuple[list[AllocationTuple], bool]:
     """Solve the redistribution MIP with CBC.
 
     Returns ``(allocations, failed)``. ``failed`` is True whenever the engine is
@@ -196,15 +218,15 @@ def _ortools_allocate(
     }
 
     # Index edges once so each constraint is built in O(edges), not O(F*D*E).
-    edges_by_donor: Dict[int, List[EdgeTuple]] = {}
-    edges_by_receiver: Dict[int, List[EdgeTuple]] = {}
+    edges_by_donor: dict[int, list[EdgeTuple]] = {}
+    edges_by_receiver: dict[int, list[EdgeTuple]] = {}
     for edge in edges:
         edges_by_donor.setdefault(edge[0], []).append(edge)
         edges_by_receiver.setdefault(edge[1], []).append(edge)
 
     # Donor facility surplus constraint: the conservative (minimum) per-facility
     # eligible surplus bounds the sum of all of that facility's batch variables.
-    facility_batches: Dict[int, List[int]] = {}
+    facility_batches: dict[int, list[int]] = {}
     for d_idx, d in enumerate(donors):
         facility_batches.setdefault(d.facility_id, []).append(d_idx)
 
@@ -248,7 +270,7 @@ def _ortools_allocate(
         # INFEASIBLE / UNBOUNDED / ABNORMAL / NOT_SOLVED -> deterministic fallback
         return [], True
 
-    allocations: List[AllocationTuple] = []
+    allocations: list[AllocationTuple] = []
     for d_idx, r_idx, dist_km, transport_days, _ in edges:
         qty = int(round(x[(d_idx, r_idx)].solution_value()))
         if qty > 0:
@@ -257,19 +279,19 @@ def _ortools_allocate(
 
 
 def _greedy_fefo_allocate(
-    donors: List["DonorBatchOption"],
-    receivers: List["ReceiverNeed"],
-    edges: List[EdgeTuple],
-) -> List[AllocationTuple]:
+    donors: list[DonorBatchOption],
+    receivers: list[ReceiverNeed],
+    edges: list[EdgeTuple],
+) -> list[AllocationTuple]:
     """Deterministic FEFO-then-distance fallback plan (no solver required)."""
-    rem_fac_surplus: Dict[int, int] = {}
+    rem_fac_surplus: dict[int, int] = {}
     for d in donors:
         current = rem_fac_surplus.get(d.facility_id, d.eligible_surplus)
         rem_fac_surplus[d.facility_id] = min(current, d.eligible_surplus)
     rem_batch_qty = {i: d.batch_quantity for i, d in enumerate(donors)}
     rem_req = {i: r.requirement_qty for i, r in enumerate(receivers)}
 
-    allocations: List[AllocationTuple] = []
+    allocations: list[AllocationTuple] = []
     for d_idx, r_idx, dist_km, transport_days, _ in sorted(edges, key=lambda e: (e[4], e[2])):
         fac_id = donors[d_idx].facility_id
         qty = min(rem_fac_surplus[fac_id], rem_batch_qty[d_idx], rem_req[r_idx])
@@ -282,15 +304,15 @@ def _greedy_fefo_allocate(
 
 
 def optimize_redistribution(
-    donors: List[DonorBatchOption],
-    receivers: List[ReceiverNeed],
+    donors: list[DonorBatchOption],
+    receivers: list[ReceiverNeed],
     ref_date: date,
     weight_transport_cost: float = 1.0,
     weight_unmet_demand: float = 10.0,
     weight_expiry_saving: float = 3.0,
     min_usage_buffer_days: int = 7,
     max_edges: int = MAX_SOLVER_EDGES,
-) -> List[OptimizedTransferPlan]:
+) -> list[OptimizedTransferPlan]:
     """
     Optimize multi-donor, multi-receiver medicine redistribution using Google OR-Tools MIP.
     Objective:
@@ -309,7 +331,7 @@ def optimize_redistribution(
         return []
 
     # Filter eligible edges
-    edges: List[EdgeTuple] = []
+    edges: list[EdgeTuple] = []
     for d_idx, d in enumerate(donors):
         if d.eligible_surplus <= 0 or d.batch_quantity <= 0:
             continue
@@ -320,7 +342,7 @@ def optimize_redistribution(
         for r_idx, r in enumerate(receivers):
             if d.facility_id == r.facility_id or r.requirement_qty <= 0:
                 continue
-            if d.storage_requirements != r.storage_requirements:
+            if not can_store(d.storage_requirements, r.storage_requirements):
                 continue
 
             dist_km = haversine_km(d.latitude, d.longitude, r.latitude, r.longitude)
@@ -360,16 +382,16 @@ def optimize_redistribution(
 
 
 def _build_plans(
-    allocations: List[AllocationTuple],
-    donors: List[DonorBatchOption],
-    receivers: List[ReceiverNeed],
+    allocations: list[AllocationTuple],
+    donors: list[DonorBatchOption],
+    receivers: list[ReceiverNeed],
     ref_date: date,
     min_usage_buffer_days: int,
-) -> List[OptimizedTransferPlan]:
+) -> list[OptimizedTransferPlan]:
     # Build rich proposal objects
     donor_running_stock = {d.facility_id: d.total_usable_stock for d in donors}
     receiver_running_stock = {r.facility_id: r.usable_stock for r in receivers}
-    plans: List[OptimizedTransferPlan] = []
+    plans: list[OptimizedTransferPlan] = []
 
     for d_idx, r_idx, qty, dist_km, transport_days in allocations:
         d = donors[d_idx]

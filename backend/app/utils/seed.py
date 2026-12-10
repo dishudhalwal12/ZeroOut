@@ -1,6 +1,5 @@
-from datetime import date
 import random
-from typing import Dict, List, Tuple
+from datetime import date
 
 from sqlalchemy.orm import Session
 
@@ -37,8 +36,7 @@ from app.utils.seed_catalog import (
 )
 
 
-
-def seed_database(db: Session, force_reset: bool = False) -> Dict[str, "int | str"]:
+def seed_database(db: Session, force_reset: bool = False) -> dict[str, "int | str"]:
     """
     Deterministically seed realistic simulated healthcare supply-chain data.
     Uses a fixed random seed (42) for reproducible hackathon demonstrations.
@@ -86,7 +84,7 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, "int | st
 
     # 1. Facilities (12 facilities with realistic coordinates in the North/Central India region)
     facilities_data = FACILITIES_DATA
-    facilities: List[Facility] = []
+    facilities: list[Facility] = []
     for name, code, ftype, addr, lat, lon, cap in facilities_data:
         fac = Facility(
             facility_name=name,
@@ -110,7 +108,7 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, "int | st
     suppliers = create_suppliers(db)
     # 4. Medicines (32 essential medicines, including MED-X and MED-Y for demo scenarios)
     medicines_data = MEDICINES_DATA
-    medicines: List[Medicine] = []
+    medicines: list[Medicine] = []
     for mname, gname, mcode, cat, unit, crit, safety, price, storage in medicines_data:
         m = Medicine(
             medicine_name=mname,
@@ -132,7 +130,7 @@ def seed_database(db: Session, force_reset: bool = False) -> Dict[str, "int | st
     med_y = medicines[1]
 
     # 5. Inventory, Batches, and Consumption History
-    inventories_map: Dict[Tuple[int, int], Inventory] = {}
+    inventories_map: dict[tuple[int, int], Inventory] = {}
 
     # Scenario 1: Medicine X (Redistribution Demo)
     # Facility A: 5 units, avg consumption 2/day
@@ -215,7 +213,7 @@ def initialize_database(
     allow_demo_seed: bool,
     admin_email: str = "",
     admin_password: str = "",
-) -> Dict[str, int | str]:
+) -> dict[str, int | str]:
     """Startup data policy: demo-seed only outside production (or when
     ALLOW_DEMO_SEED=true); in production bootstrap the env admin instead and
     never create default demo accounts."""

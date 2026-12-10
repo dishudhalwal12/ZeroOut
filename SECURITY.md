@@ -18,7 +18,7 @@ object-level authorization, transport hardening, and secret custody.
 | Session lifetime | Access token **15 minutes** (`ACCESS_TOKEN_EXPIRE_MINUTES`, configurable via env); refresh token 7 days, single-use (rotated) |
 | Password policy | **Minimum 8 characters** on login, registration and user update; **12 characters** for System Administrator creation/bootstrap — enforced identically in backend Pydantic (`schemas/auth.py`) and frontend Zod (`LoginPage`, `UsersPage`) |
 | Account lockout | **5 consecutive failed logins** lock the account for 15 minutes (`User.failed_login_count` / `locked_until`) and return **429** — including for the correct password while locked — in addition to IP rate limiting |
-| Login throttling | `slowapi` **15 requests/minute** on `POST /api/auth/login` — `api/auth.py`; storage URI configurable via `RATE_LIMIT_STORAGE_URI` (default `memory://`) |
+| Login throttling | `slowapi` **15 requests/minute** on `POST /api/auth/login` — `api/auth.py`; shared-store storage via `RATE_LIMIT_STORAGE_URI` with `REDIS_URL` fallback (default `memory://` is per-instance only and logs a structured `rate_limit_storage_memory_in_production` warning at production startup; set `REDIS_URL`/`RATE_LIMIT_STORAGE_URI=redis://...` on Render/Vercel) |
 | Inactive accounts | Rejected at login *and* on every request (`get_current_user`) |
 | User-enumeration timing | Unknown emails still run a full Argon2id verification against `DUMMY_PASSWORD_HASH` (`security.py`) so responses are timing-indistinguishable (CWE-208) |
 
@@ -83,12 +83,13 @@ including errors:
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` | Disables unused powerful APIs |
 | `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` | Blocks injected script/object execution |
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | **Production only** |
-| `Cache-Control` (SPA shell) | `no-cache, no-store, must-revalidate` on HTML; `public, max-age=31536000, immutable` on hashed `/assets/*` | Prevents stale `index.html` referencing vanished chunks after deploy (set in `main.py::add_cache_headers`) |
+| `Cache-Control` (SPA shell) | `no-cache, no-store, must-revalidate` on HTML (`/` and `/index.html` in `vercel.json`; set in `main.py::add_cache_headers`); `public, max-age=31536000, immutable` on hashed `/assets/*` | Prevents stale `index.html` referencing vanished chunks after deploy |
 
 CSP is intentionally omitted for `/docs`, `/redoc`, and `/openapi.json` so Swagger UI
 can load its own assets. Verified against the production build: Vite emits only external
-module/CSS assets (no inline script/style), Recharts inline `style=` attributes are covered
-by `style-src 'unsafe-inline'`, inline SVG is not governed by `img-src`, no webfont is
+module/CSS assets (no inline script), Recharts SVG styling requires `style-src 'unsafe-inline'`
+for its inline `style=` attributes while `script-src 'self'` remains strictly enforced
+(no inline script is ever emitted); inline SVG is not governed by `img-src`, no webfont is
 loaded, and the API client uses a same-origin relative `baseURL`, so `connect-src 'self'`
 never blocks application traffic. CORS is an explicit allow-list (`CORS_ORIGINS`), never `*`
 with credentials. `TrustedHostMiddleware` is enabled when `ENVIRONMENT=production`. Interactive
@@ -135,7 +136,7 @@ secret never appears in the response body.
 | `GEMINI_API_KEY` | env only | optional — app degrades to deterministic mode |
 | Database URL | env | SQLite fallback for local dev only |
 | JWT | `httpOnly` cookies (browser) / `Authorization: Bearer` (API/CLI fallback) | access cookie `SameSite=Lax`, `Secure` in production, 15-min `max_age`; refresh cookie scoped to `/api/auth`; server-side `jti` revocation store (`refresh_tokens` + `revoked_tokens`) |
-| Demo seed accounts | **Local Development / Demo Seed Only (disabled in production)** | `seed_database()` runs at startup only when `ENVIRONMENT != production` or `ALLOW_DEMO_SEED=true`; in production the initial admin is bootstrapped solely from `ADMIN_EMAIL`/`ADMIN_PASSWORD` (min 12 chars, startup fails cleanly when unset with zero users) and no default demo account is ever created; seeded sandbox accounts carry `must_change_password=False` (reachable only via server-gated `POST /api/auth/demo-login` with `ALLOW_DEMO_SEED=true`, 404 otherwise); API-created users and the bootstrap admin carry `must_change_password=True` and are 403-gated (`Password change required`) on every protected route except `/api/auth/me`, `/api/auth/session`, `/api/auth/change-password`, `/api/auth/logout` until they rotate it; there is no JS-readable session cookie — identity comes solely from the httpOnly cookies via `GET /api/auth/session` |
+| Demo seed accounts | **Local Development / Demo Seed Only (disabled in production)** | `seed_database()` runs at startup only when `ENVIRONMENT != production` or `ALLOW_DEMO_SEED=true`; in production the initial admin is bootstrapped solely from `ADMIN_EMAIL`/`ADMIN_PASSWORD` (min 12 chars, startup fails cleanly when unset with zero users) and no default demo account is ever created; seeded sandbox accounts carry `must_change_password=False` (reachable only via server-gated `POST /api/auth/demo-login`, gated separately by `ALLOW_PUBLIC_DEMO_LOGIN` — default `False` in production / `True` elsewhere: production **never** issues `system_admin`/`network_admin` unauthenticated (403 `Privileged roles require credentialed authentication in production`) and allows at most `facility_manager`/`procurement_officer` when explicitly enabled, while non-production keeps all four demo roles; `GET /api/auth/session` returns the permitted `demo_roles` and the login page renders only those); API-created users and the bootstrap admin carry `must_change_password=True` and are 403-gated (`Password change required`) on every protected route except `/api/auth/me`, `/api/auth/session`, `/api/auth/change-password`, `/api/auth/logout` until they rotate it; there is no JS-readable session cookie — identity comes solely from the httpOnly cookies via `GET /api/auth/session` |
 | Demo reset endpoint | `POST /api/admin/reset-demo` | **403 in production** unless `ALLOW_DEMO_SEED=true`; the force-reset seed runs in a single transaction (one commit; rollback leaves the DB intact) |
 
 **Gemini key is transmitted in the `x-goog-api-key` header**, never in the query

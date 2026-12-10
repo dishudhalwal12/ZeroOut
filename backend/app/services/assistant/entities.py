@@ -1,7 +1,6 @@
 """Facility/medicine entity extraction against live assistant context."""
 
 from dataclasses import dataclass
-from typing import List, Optional
 
 from app.schemas.assistant import AssistantContext
 from app.services.assistant.intent import _PERCENT_RE
@@ -9,16 +8,16 @@ from app.services.assistant.intent import _PERCENT_RE
 
 @dataclass(frozen=True)
 class AssistantEntities:
-    facility_name: Optional[str] = None
-    medicine_name: Optional[str] = None
-    surge_percent: Optional[float] = None
+    facility_name: str | None = None
+    medicine_name: str | None = None
+    surge_percent: float | None = None
 
 
 # Weighted phrase evidence per intent. Multi-word phrases score higher than
 
 
-def _candidate_facility_names(ctx: AssistantContext) -> List[str]:
-    names: List[str] = []
+def _candidate_facility_names(ctx: AssistantContext) -> list[str]:
+    names: list[str] = []
     seen: set[str] = set()
     candidates = (
         [s.facility_name for s in ctx.critical_shortages]
@@ -34,8 +33,8 @@ def _candidate_facility_names(ctx: AssistantContext) -> List[str]:
     return names
 
 
-def _candidate_medicine_names(ctx: AssistantContext) -> List[str]:
-    names: List[str] = []
+def _candidate_medicine_names(ctx: AssistantContext) -> list[str]:
+    names: list[str] = []
     seen: set[str] = set()
     candidates = (
         [s.medicine_name for s in ctx.critical_shortages]
@@ -50,7 +49,7 @@ def _candidate_medicine_names(ctx: AssistantContext) -> List[str]:
     return names
 
 
-def _match_entity(question_lower: str, candidates: List[str]) -> Optional[str]:
+def _match_entity(question_lower: str, candidates: list[str]) -> str | None:
     matches = [c for c in candidates if c.lower() in question_lower]
     if not matches:
         return None

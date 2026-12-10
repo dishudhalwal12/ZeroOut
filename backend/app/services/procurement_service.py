@@ -1,7 +1,6 @@
 """Procurement recommendations from forecasts, incoming POs and transfers."""
 
 from datetime import date
-from typing import List, Optional
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
@@ -22,10 +21,10 @@ from app.services.predictions_service import run_predictions
 
 def analyze_procurement(
     db: Session,
-    facility_id: Optional[int] = None,
-    medicine_id: Optional[int] = None,
+    facility_id: int | None = None,
+    medicine_id: int | None = None,
     planning_period_days: int = 30,
-) -> List[Recommendation]:
+) -> list[Recommendation]:
     ref_date = date.today()
     lead_time = get_average_lead_time(db)
 
@@ -101,7 +100,7 @@ def analyze_procurement(
     open_po_keys = {(fid, mid) for fid, mid in open_po_q.all()}
     history_demand = history_demand_map(db, ref_date)
 
-    results: List[Recommendation] = []
+    results: list[Recommendation] = []
     for inv in inventories:
         key = (inv.facility_id, inv.medicine_id)
         usable = usable_map.get(inv.id, 0)

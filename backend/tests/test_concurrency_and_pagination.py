@@ -200,7 +200,7 @@ def test_expiry_rows_carry_prediction_demand_source(client: TestClient, monkeypa
     assert all(row["demand_source"] == "prediction" for row in rows)
 
 
-def test_expiry_default_fallback_is_explicit_for_unpredicted_pair(client: TestClient):
+def test_expiry_no_history_is_explicit_for_unpredicted_pair(client: TestClient):
     admin = login(client, SYSTEM_ADMIN)
     facility = client.post(
         "/api/facilities",
@@ -245,7 +245,41 @@ def test_expiry_default_fallback_is_explicit_for_unpredicted_pair(client: TestCl
     _make_batch(client, admin, inventory.json()["id"], "TEST-FB-B01", 100, 10, "Room Temperature (15-25C)")
     rows = client.get(f"/api/expiry/at-risk?facility_id={facility.json()['id']}", headers=admin).json()
     assert rows
-    assert all(row["demand_source"] == "default_fallback" for row in rows)
+    assert all(row["demand_source"] == "no_history" for row in rows)
+
+
+def test_expiry_uses_consumption_history_mean_when_no_prediction(client: TestClient):
+    admin = login(client, SYSTEM_ADMIN)
+    facility = client.post("/api/facilities", headers=admin, json={
+        "facility_name": "History Demand Facility", "facility_code": "FAC-TEST-HIST",
+        "facility_type": "Test Clinic", "address": "2 Test Way",
+        "latitude": 12.97, "longitude": 77.59,
+    })
+    assert facility.status_code == 201, facility.text
+    medicine = client.post("/api/medicines", headers=admin, json={
+        "medicine_name": "History Demand Medicine", "generic_name": "Test Generic",
+        "medicine_code": "TEST-HIST-001", "category": "Test", "unit": "vial",
+        "criticality": "Essential", "minimum_safety_stock": 10, "unit_price": 10.0,
+        "storage_requirements": "Room Temperature (15-25C)",
+    })
+    assert medicine.status_code == 201, medicine.text
+    inventory = client.post("/api/inventory", headers=admin, json={
+        "facility_id": facility.json()["id"], "medicine_id": medicine.json()["id"],
+        "total_quantity": 100, "reserved_quantity": 0,
+    })
+    assert inventory.status_code == 201, inventory.text
+    for qty, days_ago in ((4, 2), (6, 1)):
+        cons = client.post("/api/inventory/consumption", headers=admin, json={
+            "facility_id": facility.json()["id"], "medicine_id": medicine.json()["id"],
+            "consumption_date": (TODAY - timedelta(days=days_ago)).isoformat(),
+            "quantity_consumed": qty,
+        })
+        assert cons.status_code in (200, 201), cons.text
+    _make_batch(client, admin, inventory.json()["id"], "TEST-HIST-B01", 100, 10, "Room Temperature (15-25C)")
+    rows = client.get(f"/api/expiry/at-risk?facility_id={facility.json()['id']}", headers=admin).json()
+    assert rows
+    assert all(row["demand_source"] == "consumption_history" for row in rows)
+    assert all(row["expected_consumed_before_expiry"] == 50 for row in rows)  # mean 5/day x 10d
 
 
 def test_assistant_expiry_answer_uses_stored_action_and_rationale(client: TestClient):

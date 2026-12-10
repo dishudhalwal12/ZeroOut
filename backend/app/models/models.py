@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from typing import Optional
 
 from sqlalchemy import (
@@ -20,7 +20,7 @@ from app.database.base import Base
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Facility(Base):
@@ -49,13 +49,13 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(150), unique=True, nullable=False, index=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
-    facility_id: Mapped[Optional[int]] = mapped_column(
+    facility_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("facilities.id", ondelete="SET NULL"), nullable=True
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     failed_login_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    locked_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     facility: Mapped[Optional["Facility"]] = relationship("Facility", back_populates="users")
@@ -123,7 +123,7 @@ class MedicineBatch(Base):
     )
     batch_number: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    manufacturing_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    manufacturing_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     expiry_date: Mapped[date] = mapped_column(Date, nullable=False)
     storage_requirements: Mapped[str] = mapped_column(String(120), nullable=False, default="Room Temperature (15-25C)")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
@@ -187,13 +187,13 @@ class PurchaseOrder(Base):
     order_date: Mapped[date] = mapped_column(Date, nullable=False)
     expected_delivery_date: Mapped[date] = mapped_column(Date, nullable=False)
     status: Mapped[str] = mapped_column(String(40), nullable=False, default="pending", index=True)
-    approved_by: Mapped[Optional[int]] = mapped_column(
+    approved_by: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    recommendation_id: Mapped[Optional[int]] = mapped_column(
+    recommendation_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("recommendations.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    estimated_cost: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    estimated_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -219,13 +219,13 @@ class Transfer(Base):
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     transportation_time_days: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
     status: Mapped[str] = mapped_column(String(40), nullable=False, default="proposed", index=True)
-    proposed_by: Mapped[Optional[int]] = mapped_column(
+    proposed_by: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    approved_by: Mapped[Optional[int]] = mapped_column(
+    approved_by: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -244,21 +244,21 @@ class Prediction(Base):
         Integer, ForeignKey("medicines.id", ondelete="CASCADE"), nullable=False
     )
     predicted_daily_demand: Mapped[float] = mapped_column(Float, nullable=False)
-    days_of_stock: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    predicted_stockout_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    days_of_stock: Mapped[float | None] = mapped_column(Float, nullable=True)
+    predicted_stockout_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     risk_level: Mapped[str] = mapped_column(String(30), nullable=False)
     model_name: Mapped[str] = mapped_column(String(80), nullable=False)
-    mae: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    rmse: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    mae: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rmse: Mapped[float | None] = mapped_column(Float, nullable=True)
     reorder_point: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     confidence_note: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     contributing_factors: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    demand_low: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    demand_high: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    dos_low: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    dos_high: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    stockout_date_earliest: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
-    stockout_date_latest: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    demand_low: Mapped[float | None] = mapped_column(Float, nullable=True)
+    demand_high: Mapped[float | None] = mapped_column(Float, nullable=True)
+    dos_low: Mapped[float | None] = mapped_column(Float, nullable=True)
+    dos_high: Mapped[float | None] = mapped_column(Float, nullable=True)
+    stockout_date_earliest: Mapped[date | None] = mapped_column(Date, nullable=True)
+    stockout_date_latest: Mapped[date | None] = mapped_column(Date, nullable=True)
     # JSON object string: real ML feature importances / MA lag weights,
     # kept separate from rule-based contributing_factors text.
     model_feature_importances: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
@@ -276,20 +276,20 @@ class PredictionJob(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     status: Mapped[str] = mapped_column(String(30), default="queued", nullable=False, index=True)
-    facility_id: Mapped[Optional[int]] = mapped_column(
+    facility_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("facilities.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    medicine_id: Mapped[Optional[int]] = mapped_column(
+    medicine_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("medicines.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    requested_by_user_id: Mapped[Optional[int]] = mapped_column(
+    requested_by_user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     predictions_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
-    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Recommendation(Base):
@@ -310,14 +310,14 @@ class Recommendation(Base):
     priority: Mapped[str] = mapped_column(String(30), nullable=False, default="medium")
     explanation: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(40), nullable=False, default="pending")
-    source_facility_id: Mapped[Optional[int]] = mapped_column(
+    source_facility_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("facilities.id", ondelete="SET NULL"), nullable=True
     )
-    batch_id: Mapped[Optional[int]] = mapped_column(
+    batch_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("medicine_batches.id", ondelete="SET NULL"), nullable=True
     )
-    estimated_cost: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    required_by_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    estimated_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
+    required_by_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -326,10 +326,10 @@ class Alert(Base):
     __table_args__ = (Index("ix_alerts_severity_resolved", "severity", "is_resolved"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    facility_id: Mapped[Optional[int]] = mapped_column(
+    facility_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("facilities.id", ondelete="CASCADE"), nullable=True
     )
-    medicine_id: Mapped[Optional[int]] = mapped_column(
+    medicine_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("medicines.id", ondelete="CASCADE"), nullable=True
     )
     alert_type: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -352,8 +352,8 @@ class RefreshToken(Base):
     )
     jti: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    replaced_by_jti: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    replaced_by_jti: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -363,10 +363,10 @@ class RevokedToken(Base):
     __tablename__ = "revoked_tokens"
 
     jti: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
-    user_id: Mapped[Optional[int]] = mapped_column(
+    user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
     )
-    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -375,11 +375,11 @@ class AuditLog(Base):
     __table_args__ = (Index("ix_audit_timestamp", "timestamp"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    user_id: Mapped[Optional[int]] = mapped_column(
+    user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     action: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     entity_type: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
-    entity_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    entity_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

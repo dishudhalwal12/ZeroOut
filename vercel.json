@@ -7,7 +7,9 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
-      "regions": ["sin1"]
+      "regions": [
+        "sin1"
+      ]
     }
   },
   "rewrites": [
@@ -77,6 +79,15 @@
     },
     {
       "source": "/index.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/",
       "headers": [
         {
           "key": "Cache-Control",

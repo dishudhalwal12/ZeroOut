@@ -53,7 +53,7 @@ def test_fm_cannot_resolve_other_facility_alert(client: TestClient):
     admin = login(client, NETWORK_ADMIN)
     manager = login(client, FACILITY_MANAGER)
     _run_predictions(client, admin)
-    alerts = client.get("/api/alerts", headers=admin).json()
+    alerts = client.get("/api/alerts?limit=1000", headers=admin).json()
     foreign = next(a for a in alerts if a["facility_id"] == 2)
     assert client.post(f"/api/alerts/{foreign['id']}/resolve", headers=manager).status_code == 403
     # Unknown alert ids are a clean 404, never a null-body 500.

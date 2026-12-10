@@ -1,7 +1,6 @@
 """Assistant context gathering from live database records."""
 
 from datetime import date
-from typing import List, Optional
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -43,7 +42,7 @@ def supply_chain_action(risk_level: str) -> str:
     return "No action required; coverage is above the reorder point."
 
 
-def _gather_context(db: Session, facility_id: Optional[int] = None) -> AssistantContext:
+def _gather_context(db: Session, facility_id: int | None = None) -> AssistantContext:
     if db.query(Prediction).count() == 0:
         run_predictions(db, facility_id=facility_id)
 
@@ -88,7 +87,7 @@ def _gather_context(db: Session, facility_id: Optional[int] = None) -> Assistant
     # so the deterministic surge answer never relies on a back-of-envelope ratio.
     ref_date = date.today()
     lead_time = get_average_lead_time(db)
-    critical_shortages: List[CriticalShortageInfo] = []
+    critical_shortages: list[CriticalShortageInfo] = []
     for p in critical_preds:
         med = med_map.get(p.medicine_id)
         inv = (

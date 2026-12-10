@@ -1,7 +1,6 @@
 """Shared stock helpers used by the domain intelligence services."""
 
-from datetime import date, datetime, timezone
-from typing import Dict, List, Optional, Tuple
+from datetime import UTC, date, datetime
 
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
@@ -18,7 +17,7 @@ def get_usable_stock(db: Session, inv: Inventory, ref_date: date) -> int:
     return max(0, inv.total_quantity - inv.reserved_quantity)
 
 
-def get_usable_stock_map(db: Session, inventories: List[Inventory], ref_date: date) -> Dict[int, int]:
+def get_usable_stock_map(db: Session, inventories: list[Inventory], ref_date: date) -> dict[int, int]:
     """Compute usable stock for a list of Inventory rows in a single aggregate query."""
     if not inventories:
         return {}
@@ -37,7 +36,7 @@ def get_usable_stock_map(db: Session, inventories: List[Inventory], ref_date: da
         .all()
     )
     batch_stats = {inv_id: (cnt, int(non_exp or 0)) for inv_id, cnt, non_exp in rows}
-    result: Dict[int, int] = {}
+    result: dict[int, int] = {}
     for inv in inventories:
         stats = batch_stats.get(inv.id)
         if stats and stats[0] > 0:
@@ -52,7 +51,7 @@ def get_average_lead_time(db: Session) -> int:
     return max(3, int(round(avg_lt))) if avg_lt else 7
 
 
-def get_incoming_orders(db: Session, facility_id: int, medicine_id: int, ref_date: date) -> List[IncomingStock]:
+def get_incoming_orders(db: Session, facility_id: int, medicine_id: int, ref_date: date) -> list[IncomingStock]:
     pos = (
         db.query(PurchaseOrder)
         .filter(
@@ -66,16 +65,16 @@ def get_incoming_orders(db: Session, facility_id: int, medicine_id: int, ref_dat
     return [IncomingStock(delivery_date=po.expected_delivery_date, quantity=po.quantity) for po in pos]
 
 
-def _as_aware(value: Optional[datetime]) -> Optional[datetime]:
+def _as_aware(value: datetime | None) -> datetime | None:
     if value is None:
         return None
-    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 def predictions_are_stale(
     db: Session,
-    facility_id: Optional[int] = None,
-    medicine_id: Optional[int] = None,
+    facility_id: int | None = None,
+    medicine_id: int | None = None,
 ) -> bool:
     """True when predictions are missing or predate the latest stock mutation.
 
@@ -109,7 +108,7 @@ def predictions_are_stale(
 
 def history_demand_map(
     db: Session, ref_date: date, window_days: int = 30
-) -> Dict[Tuple[int, int], float]:
+) -> dict[tuple[int, int], float]:
     """Mean daily consumption over the trailing window, per (facility, medicine)."""
     from datetime import timedelta
 

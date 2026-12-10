@@ -76,6 +76,8 @@ def test_vercel_json_routing_and_duration():
     assert security["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"
     assets = {entry["key"]: entry["value"] for entry in headers["/assets/(.*)"]}
     assert assets["Cache-Control"] == "public, max-age=31536000, immutable"
+    root = {entry["key"]: entry["value"] for entry in headers["/"]}
+    assert "no-store" in root["Cache-Control"]
     index = {entry["key"]: entry["value"] for entry in headers["/index.html"]}
     assert index["Cache-Control"] == "no-cache, no-store, must-revalidate"
 

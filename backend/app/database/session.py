@@ -1,5 +1,6 @@
 import os
-from typing import Generator, Protocol
+from collections.abc import Generator
+from typing import Protocol
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine.interfaces import DBAPIConnection

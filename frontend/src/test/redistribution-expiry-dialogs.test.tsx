@@ -216,7 +216,7 @@ const EXPIRY_ROWS = [
     quantity_at_risk: 25,
     recommended_action: 'URGENT_REDISTRIBUTE',
     action_rationale: '25 of 40 units will expire within 9 days.',
-    demand_source: 'default_fallback',
+    demand_source: 'no_history',
     storage_requirements: 'Room Temperature (15-25C)',
   },
   {
@@ -332,7 +332,7 @@ describe('ExpiryPage interactions', () => {
     expect(screen.getByText('Reduce reorder')).toBeInTheDocument();
     expect(screen.getByText('Safe hold')).toBeInTheDocument();
     expect(screen.getByText('CUSTOM_REVIEW')).toBeInTheDocument();
-    expect(screen.getByText('Demand estimate: default fallback (no prediction yet)')).toBeInTheDocument();
+    expect(screen.getByText('Demand estimate: no consumption history')).toBeInTheDocument();
     expect(screen.getByText(/Expired Batches/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Search batches'), { target: { value: 'MED-X-FAC-B-B01' } });

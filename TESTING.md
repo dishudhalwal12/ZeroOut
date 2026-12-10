@@ -9,19 +9,19 @@ repository, at the commit being evaluated.
 
 | Suite | Command | Result | Coverage |
 |---|---|---|---|
-| Backend (pytest) | `cd backend && PYTHONDONTWRITEBYTECODE=1 pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml` | **279 passed, 0 failed, 2 skipped** (66.77 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **95.79 %** statements (`coverage.xml`: 4,278 lines covered / 4,466 valid, line-rate 0.9579, 188 missed) / **84.91 %** branches (`coverage.xml`: 934 branches covered / 1,100 valid, branch-rate 0.8491); combined 94 % |
-| Frontend (vitest) | `cd frontend && npm run test:coverage` | **123 passed, 0 failed** (10 files, zero stderr) | **98.67 %** statements / **90.82 %** branches / **78.42 %** funcs |
+| Backend (pytest) | `cd backend && PYTHONDONTWRITEBYTECODE=1 pytest -v --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml` | **317 passed, 0 failed, 2 skipped** (45.40 s final run, zero warnings; the 2 skips are the PostgreSQL-gated tests, verified passing locally against PostgreSQL 16 via Docker with `TEST_DATABASE_URL`) | **97.90 %** statements (`coverage.xml`: 4,434 lines covered / 4,529 valid, line-rate 0.9790, 95 missed) / **90.14 %** branches (`coverage.xml`: 1,024 branches covered / 1,136 valid, branch-rate 0.9014); combined 96 % |
+| Frontend (vitest) | `cd frontend && npm run test:coverage` | **127 passed, 0 failed** (10 files, zero stderr) | **98.65 %** statements / **90.70 %** branches / **78.6 %** funcs |
 | Backend lint | `cd backend && ruff check app tests` | **All checks passed** (0 errors) | — |
-| Backend type check | `cd backend && mypy app` | **Success: no issues found in 65 source files** (strict: `disallow_untyped_defs`, `check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `warn_unused_ignores`; config in `backend/pyproject.toml`) | — |
+| Backend type check | `cd backend && mypy app` | **Success: no issues found in 68 source files** (strict: `disallow_untyped_defs`, `check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `warn_unused_ignores`; config in `backend/pyproject.toml`) | — |
 | Frontend lint | `cd frontend && npm run lint` (oxlint) | **0 errors, 0 warnings** (exit 0) | — |
 | Type check | `cd frontend && npx tsc --noEmit` | **0 errors** (strict + `noUnusedLocals` + `noUnusedParameters`) | — |
-| Production build | `cd frontend && npm run build` | **✓ Vite phase 1.14 s; 0 bytes of stderr** (two upstream zod comment-position notices filtered in `vite.config.ts`); 20 JS chunks, 300,066 gzip bytes (`gzip -c dist/assets/*.js | wc -c`) | — |
-| Playwright E2E | `npx playwright test` (repo root) | **2 passed** (Chromium, local run: full workflow with API-verified stock increases + real-browser axe audit incl. color-contrast) | — |
+| Production build | `cd frontend && npm run build` | **✓ Vite phase 1.06 s; 0 bytes of stderr** (two upstream zod comment-position notices filtered in `vite.config.ts`); 20 JS chunks, 300,189 gzip bytes (`gzip -c dist/assets/*.js | wc -c`) | — |
+| Playwright E2E | `npx playwright test` (repo root) | **4 passed** (Chromium, local run: full workflow with API-verified stock increases + real-browser axe audit incl. color-contrast on 6 routes `/login`, `/`, `/predictions`, `/expiry`, `/redistribution`, `/assistant`) | — |
 | PostgreSQL CI job | `alembic upgrade head` + `alembic check` + `pytest tests/test_postgres_integration.py` (CI service `postgres:16-alpine`) | **2 passed** against local PostgreSQL 16 (Docker) with `TEST_DATABASE_URL` (schema/rollback + concurrent-transfer lock); locally skipped without the env var (2 skipped above) | — |
 | Dependencies audit | `npm audit --omit=dev` / `npm audit` | **Production: 0 vulnerabilities (exit 0). Full: 2 moderate (exit 1)** — the `vitest`/`@vitest/coverage-v8` version-range entries for GHSA-82fw-gwwq-j7x9; resolved `@vitest/mocker` (4.1.12), `tinypool` (2.2.0), `glob` (14.0.9) and `minimatch` (11.0.12) are patched via `package.json` overrides on the clean non-breaking vitest 3.2.7 line (vitest 4/5 changed v8 statement accounting to 82.25 % and introduced jsdom uncaught-error reporting, so 3.2.7 + overrides is retained) | — |
-| **Total automated tests** | | **405 passed locally** (279 backend + 126 frontend), plus 2 PostgreSQL-gated tests (passing with `TEST_DATABASE_URL`) and 2 Playwright E2E tests in their own harness | |
+| **Total automated tests** | | **444 passed locally** (317 backend + 127 frontend), plus 2 PostgreSQL-gated tests (passing with `TEST_DATABASE_URL`) and 4 Playwright E2E tests in their own harness | |
 
-## 2. Backend Suite (281 collected: 279 passed + 2 PostgreSQL-gated skips locally)
+## 2. Backend Suite (319 collected: 317 passed + 2 PostgreSQL-gated skips locally)
 
 | File | Tests | What it proves |
 |---|---|---|
@@ -33,21 +33,22 @@ repository, at the commit being evaluated.
 | `tests/test_algorithms.py` | 6 | Core algorithm contracts (normal/zero cases, incoming stock, FEFO categories, MIP constraints, procurement, ML baseline vs model comparison) |
 | `tests/test_prediction_worker.py` | 7 | Worker lifecycle, idempotency, duplicate-job prevention, retry/terminal failure, non-blocking lifespan startup, per-scope queueing (different scope queued with own job_id, identical scope coalesced), async 202 run -> poll -> completed, scoped `/status?job_id=` -> 403 for another facility's job |
 | `tests/test_security_bola.py` | 19 | BOLA/object-level authorization regressions: 403s (alert resolve, PO receive, prediction by-ID/compare, redistribution analyze, audit logs, transfer dispatch/receive), facility-less-manager fail-closed, mocked Gemini HTTP success + failure fallback, day-0 incoming PO credit, expiry-safe transfer batch merge, worker `/status` sanitization, production-secret fail-fast, versioned expiry-cache invalidation on PO receive + prediction run, bounded predictions GET |
-| `tests/test_concurrency_and_pagination.py` | 18 | Transfer creation/dispatch rejecting transit+buffer/storage violations, `transportation_time_days` bound (422), procurement approve/reject 409 state guards, consumption `>0` (422) + missing-inventory 404, facility-scoped `/api/predictions/status` count, production docs gating, expiry `demand_source` (`prediction` vs explicit `default_fallback`), assistant intent/surge grounded accuracy, Gemini ungrounded/empty fallback, deterministic Transfer -> Inventory -> MedicineBatch row-lock ordering on approve/reject/dispatch/receive + PO receipt with sequential double-operation stock invariants, bounded `limit`/`offset` pagination on suppliers/purchase-orders/users/medicines/facilities/predictions |
+| `tests/test_concurrency_and_pagination.py` | 19 | Transfer creation/dispatch rejecting transit+buffer/storage violations, `transportation_time_days` bound (422), procurement approve/reject 409 state guards, consumption `>0` (422) + missing-inventory 404, facility-scoped `/api/predictions/status` count, production docs gating, expiry `demand_source` (`prediction` vs `consumption_history` mean vs explicit `no_history`), assistant intent/surge grounded accuracy, Gemini ungrounded/empty fallback, deterministic Transfer -> Inventory -> MedicineBatch row-lock ordering on approve/reject/dispatch/receive + PO receipt with sequential double-operation stock invariants, bounded `limit`/`offset` pagination on suppliers/purchase-orders/users/medicines/facilities/predictions |
 | `tests/test_domain_integrity.py` | 13 | Domain-integrity branches: procurement reject/suppliers/PO-list scoping + reference guards, PO-receive inventory creation, transfer proposal guards + reject-releases-reservation, destination-inventory creation on receive, inventory create/update guards, user register/update guards, facility-scoped dashboard branches, batch guards/filters, prediction status + 404 edges, assistant action branches |
 | `tests/test_api_guards_and_bootstrap.py` | 18 | API-guard/bootstrap regressions: facility-scoped `last_count == persisted_predictions` on `/api/predictions/status`, the real `get_db()` generator lifecycle/close, `postgres://`/`postgresql://` URL normalization and host/CORS list parsing, malformed-hash Argon2 failure + garbage-JWT decoding, four malformed/unknown token subjects (401), inactive-user login 403, invalid-role register/update 400, facility duplicate/404 branches, medicine invalid-criticality/duplicate/404 branches, facility-scoped reports summary + CSV export, inventory reserved>total 400 + FEFO batch deduction on decrease, transfers `status` filter, simulation missing-inventory 404, bounded procurement/redistribution recommendation pagination, short/empty forecast-series helpers |
 | `tests/test_auth_security.py` | 13 | Phase 1+B proofs: demo-seed policy, production bootstrap only from env (former default demo password never verifies), clean failure without `ADMIN_*`, `HttpOnly`+`SameSite=Lax` cookies, **default login/refresh JSON bodies contain neither token** (`token_type: cookie`), Bearer body only via `X-Token-Response: bearer` opt-in, refresh rotation + logout revocation (incl. Bearer-presented refresh), refresh rate limit 429, typeless/jti-less JWT -> 401, 4-char login -> 422, admin creation 12-char rule, account lockout 5 -> 429 |
-| `tests/test_assistant_intent.py` | 30 | Structured intent router: 24 paraphrase cases across stockout/expiry/redistribution/procurement/surge/general intents, entity extraction against live context records (facility, medicine, surge %), typed Gemini grounding (context numbers accepted; dates/IDs/invented numbers rejected) |
+| `tests/test_assistant_intent.py` | 42 | Structured intent router: 24 paraphrase cases across stockout/expiry/redistribution/procurement/surge/general intents, entity extraction against live context records (facility, medicine, surge %), typed Gemini grounding (context numbers accepted; dates/IDs/invented numbers rejected) |
 | `tests/test_forecast_uncertainty.py` | 10 | 80% uncertainty band brackets the point forecast and floors at >= 0, SHA-256 forecast-cache keying by (facility, medicine, series), real feature importances (sum to 1.0, separate from rule factors) + Moving-Average lag weights, stockout band propagation (`dos_low`/`dos_high`, earliest/latest stockout dates), OR-Tools oversized-instance fallback to the FEFO allocator, version-keyed expiry cache (version bump + clear on invalidation) |
 | `tests/test_postgres_integration.py` | 2 | PostgreSQL-gated (skipped without `TEST_DATABASE_URL`; both pass locally against PostgreSQL 16 via Docker and in the CI `postgres` job): Alembic-head schema (token tables, lockout/shelf-life/PO-link columns, nullable DOS) with transactional insert + rollback, and two concurrent transfer approves -> exactly one succeeds under the row lock |
 | `tests/test_procurement_chain.py` | 1 | Atomic approve -> linked PurchaseOrder (`recommendation_id`, `estimated_cost`): PO count +1 with link set, re-analyze creates NO duplicate pending rec for the approved pair, PO receipt increases inventory total and batch quantity by exactly the PO quantity |
 | `tests/test_hardening.py` | 7 | Production reset-demo -> 403 with users untouched, CSV formula-cell escaping (`= + - @ \t \r`), procurement officer cannot mutate inventory (403), dashboard activity audit logs hidden from facility managers, redistribution weights reject inf/NaN, simulation donor rule (MED-Y no donor / MED-X FAC-B donor), zero-demand prediction `days_of_stock is None` |
 | `tests/test_trusted_hosts.py` | 2 | `render.yaml` declares `TRUSTED_HOSTS` + `ADMIN_*`; production `TrustedHostMiddleware` accepts listed host (200 `/health`) and rejects untrusted host (400) |
 | `tests/test_vercel_deployment.py` | 8 | Vercel serverless proofs: `api/index.py` re-exports the FastAPI app from the repo root, `vercel.json` (Vite build/output, `maxDuration: 60`, `/api/(.*)` + `/health` + `/docs`/`/redoc`/`/openapi.json` rewrites in order, SPA fallback, immutable/no-cache headers, full security headers for `/(.*)`), root `requirements.txt` is runtime-only (mirrors `backend/requirements.txt` minus pytest/pytest-cov/ruff/mypy), `NullPool` engine under `VERCEL=1` (subprocess probe), worker `run_inline` completes without spawning a thread, `VERCEL=1` `POST /api/predictions/run` returns 200 with an already-completed DB-persisted job (no `submit`/`trigger`, no new warmup thread), the Vercel lifespan warms inline once on initial seed without `trigger`/`shutdown`, and the app import loads no numpy/sklearn/ortools/scipy (subprocess cold-start probe; ML stack lazy-loads on first use) |
-| `tests/test_auth_session_demo_gate.py` | 4 | Session probe (`GET /api/auth/session` always 200, `demo_enabled` flag, no `zeroout_session` cookie), server-gated `POST /api/auth/demo-login` (404 when demo seed off; httpOnly cookies, no password in flight when on), and the `must_change_password` gate end-to-end (403 `Password change required` on `/api/dashboard/summary` until `POST /api/auth/change-password`, then 200) |
+| `tests/test_coverage_lift.py` | 34 | Coverage-lift units: Vercel schema-reconcile column adds + stamp success/failure, `main.py` lifespan branches (RuntimeError re-raise, non-prod swallow, prod re-raise, Vercel inline-warmup failure/skip, non-Vercel trigger), integrity-handler 422, health 503, favicon/root/SPA static handlers, prediction `_parse_feature_importances`/`_persist_job_outcome`/status-404/inline-500/runner-callbacks, worker job-list/eviction/record-guards/callback-failure/queued-job/stopped-retry, assistant shortage filtering + expiry entity filtering + typed-number collection + Gemini HTTP/malformed fallbacks, transfer-service guard branches, `can_store` matrix, procurement MOQ/pack sizing, bounded reports/alerts limits |
+| `tests/test_auth_session_demo_gate.py` | 8 | Session probe (`GET /api/auth/session` always 200, `demo_enabled` + `demo_roles` flags, no `zeroout_session` cookie), server-gated `POST /api/auth/demo-login` (404 when demo login off; httpOnly cookies, no password in flight when on; in production `system_admin`/`network_admin` always 403 and only scoped roles may demo-login when `ALLOW_PUBLIC_DEMO_LOGIN=true`), and the `must_change_password` gate end-to-end (403 `Password change required` on `/api/dashboard/summary` until `POST /api/auth/change-password`, then 200) |
 | `tests/test_procurement_scoring.py` | 9 | Multi-criteria supplier scoring (default weights pick the balanced supplier; lead-only/price-only/reliability-only weight flips; MOQ fit; zero-weight rejection; transparent rationale) and OR-Tools sensitivity (prohibitive transport weight ships near-donor only; prohibitive unmet-demand weight fulfills from both donors) |
 
-### Coverage by module (backend, combined 94 % — authoritative `coverage.xml` root: 4,278/4,466 lines = 95.79 %, 934/1,100 branches = 84.91 %)
+### Coverage by module (backend, combined 96 % — authoritative `coverage.xml` root: 4,434/4,529 lines = 97.90 %, 1,024/1,136 branches = 90.14 %)
 
 Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `frontend/dist` present, as in a fresh clone), per-module combined `Cover`:
 
@@ -56,15 +57,17 @@ Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `fron
 | `app/algorithms/expiry.py` | 100 % | `app/algorithms/optimization.py` | 95 % |
 | `app/algorithms/procurement.py` | 98 % | `app/algorithms/stockout.py` | 99 % |
 | `app/api/assistant.py` | 100 % | `app/api/auth.py` | 88 % |
+| `app/api/auth_helpers.py` | 100 % |
 | `app/api/batches.py` | 98 % | `app/api/dashboard.py` | 100 % |
 | `app/api/facilities.py` | 100 % | `app/api/inventory.py` | 97 % |
-| `app/api/medicines.py` | 100 % | `app/api/predictions.py` | 86 % |
-| `app/api/procurement.py` | 91 % | `app/api/redistribution.py` | 91 % |
+| `app/api/medicines.py` | 100 % | `app/api/predictions.py` | 99 % |
+| `app/api/procurement.py` | 90 % | `app/api/procurement_helpers.py` | 96 % |
+| `app/api/redistribution.py` | 91 % |
 | `app/api/reports.py` | 98 % | `app/api/simulation.py` | 100 % |
-| `app/api/transfers.py` | 100 % | `app/core/config.py` | 100 % |
-| `app/core/permissions.py` | 90 % | `app/core/security.py` | 98 % |
+| `app/api/transfers.py` | 100 % | `app/core/config.py` | 94 % |
+| `app/core/permissions.py` | 90 % | `app/core/security.py` | 96 % |
 | `app/database/base.py` | 100 % | `app/database/session.py` | 91 % |
-| `app/main.py` | 78 % | `app/ml/forecasting.py` | 93 % |
+| `app/main.py` | 96 % | `app/ml/forecasting.py` | 93 % |
 | `app/models/models.py` | 100 % | `app/schemas/assistant.py` | 100 % |
 | `app/schemas/auth.py` | 97 % | `app/schemas/facilities.py` | 100 % |
 | `app/schemas/inventory.py` | 100 % | `app/schemas/medicines.py` | 100 % |
@@ -72,19 +75,20 @@ Final `pytest -v --cov=app --cov-branch --cov-report=term-missing` run (no `fron
 | `app/schemas/redistribution.py` | 97 % | `app/schemas/reports.py` | 100 % |
 | `app/schemas/simulation.py` | 100 % | `app/schemas/transfers.py` | 100 % |
 | `app/services/_common.py` | 95 % | `app/services/assistant/context.py` | 100 % |
-| `app/services/assistant/engine.py` | 88 % | `app/services/assistant/entities.py` | 100 % |
+| `app/services/assistant/engine.py` | 98 % | `app/services/assistant/entities.py` | 100 % |
 | `app/services/assistant/intent.py` | 98 % | `app/services/assistant_service.py` | 100 % |
-| `app/services/expiry_service.py` | 100 % | `app/services/intelligence_service.py` | 100 % |
-| `app/services/prediction_worker.py` | 89 % | `app/services/predictions_service.py` | 97 % |
+| `app/services/expiry_service.py` | 99 % | `app/services/intelligence_service.py` | 100 % |
+| `app/services/prediction_worker.py` | 98 % | `app/services/prediction_job_types.py` | 100 % |
+| `app/services/predictions_service.py` | 97 % |
 | `app/services/procurement_service.py` | 87 % | `app/services/redistribution_service.py` | 89 % |
-| `app/services/simulation_service.py` | 91 % | `app/services/transfer_service.py` | 86 % |
+| `app/services/simulation_service.py` | 91 % | `app/services/transfer_service.py` | 96 % |
 | `app/utils/audit.py` | 100 % | `app/utils/queries.py` | 100 % |
 | `app/utils/seed.py` | 98 % | `app/utils/seed_catalog.py` | 99 % |
 | `app/schemas/dashboard.py` | 100 % |  |  |
 
-Statement/branch detail per module is printed by `pytest --cov-branch --cov-report=term-missing` (e.g. `services/predictions_service.py` 92 stmts / 2 missed, 30 branches / 2 partial). The uncovered remainder is concentrated in the cookie/refresh/logout branches of `api/auth.py`, the async-dispatch branch of `api/predictions.py`, worker queue bookkeeping, and the Gemini HTTP-error branches of `services/assistant/engine.py`.
+Statement/branch detail per module is printed by `pytest --cov-branch --cov-report=term-missing`. The uncovered remainder is concentrated in the cookie/refresh/logout branches of `api/auth.py`, the Vercel schema-reconcile default-literal branches and production-only middleware wiring of `main.py`, and a few defensive guard branches in the transfer/assistant services.
 
-## 3. Frontend Suite (123 tests)
+## 3. Frontend Suite (127 tests)
 
 | File | Tests | What it proves |
 |---|---|---|
@@ -92,21 +96,21 @@ Statement/branch detail per module is printed by `pytest --cov-branch --cov-repo
 | `src/test/a11y.test.tsx` | 11 | `AccessibleChart` `role="img"` + sr-only table twin, `LoadingSpinner` `role="status"`, `ConfirmDialog` ARIA + Escape + focus trap + focus restoration, skip link + `main` landmark + keyboard backdrop, mobile navigation drawer (`aria-expanded`/`aria-controls`, closed-drawer `inert` + `aria-hidden` + `max-lg:invisible`, open-drawer focus trap + background `inert` + Escape focus restore), four dashboard charts with `role="img"`, Expiry **Recommended Action** column with `scope="col"`, Assistant Decision Evidence panel |
 | `src/test/pages.test.tsx` | 8 | Smoke render of Facilities, Inventory, Alerts, Reports (with two accessible charts), Medicines, Predictions, Settings, Users |
 | `src/test/app-routes.test.tsx` | 4 | Real `<App/>` tree: unauthenticated redirect to Login, lazy-loaded Dashboard at `/`, lazy Predictions route, unknown-path redirect — `App.tsx` coverage 100 % |
-| `src/test/redistribution-expiry-dialogs.test.tsx` | 13 | Redistribution analyze with edited weights, create-transfer-from-proposal payload, unmatched-critical → procurement navigation, analyze/create/load error branches; Expiry FEFO badges/rationale incl. `default_fallback` note, search/category filters, add-batch form success/cancel/failure, dispose confirm flow; `ConfirmDialog` Cancel-first focus + busy-disabled confirm; Predictions compare modal Escape/Tab-trap/focus-restore |
+| `src/test/redistribution-expiry-dialogs.test.tsx` | 13 | Redistribution analyze with edited weights, create-transfer-from-proposal payload, unmatched-critical → procurement navigation, analyze/create/load error branches; Expiry FEFO badges/rationale incl. `no_history`/`consumption_history` demand-source notes, search/category filters, add-batch form (`ExpiryForm.tsx`) success/cancel/failure, dispose confirm flow; `ConfirmDialog` Cancel-first focus + busy-disabled confirm; Predictions compare modal Escape/Tab-trap/focus-restore |
 | `src/test/interactions.test.tsx` | 17 | Facilities/Medicines create+search+delete flows, Inventory edit/save/cancel, Predictions async-run polling + compare dialog (uncertainty band + ML drivers) + risk filter, Procurement approve/reject/Create-PO/receive/analyze, Transfers approve/dispatch/receive/reject via confirm dialogs, Users create, Alerts resolve, Settings demo-reset, `ErrorBoundary` fallback, cookie-session `api.ts` interceptor (refresh-on-401, redirect) + `getErrorMessage` shapes, AuthContext cookie bootstrap/logout |
 | `src/test/axe-audit.test.tsx` | 16 | Automated `axe-core` audit across **all 16 pages** (Login, Dashboard, Predictions, Redistribution, Transfers, Procurement, Expiry, Simulation, Assistant, Facilities, Medicines, Inventory, Reports, Alerts, Users, Settings) failing on any `serious`/`critical` violation (canvas-dependent `color-contrast` rule disabled under jsdom; palette contrast covered by the contrast test and real-browser Playwright axe) |
 | `src/test/contrast.test.ts` | 8 | Palette contrast assertions computed from `tailwind.config.js`: brand-700/800/900 + accent-700 on white, white on brand/accent, dark-sidebar pairings (emerald-100 on brand-900, slate-300 on brand-800), dark focus rings, slate input borders, and Medium risk fill amber-700 `#b45309` on white (5.02:1) — all claimed pairings >= 4.5:1 (focus rings >= 3:1 on dark) |
-| `src/test/ui-behaviors.test.tsx` | 18 | Final-fix regressions: `ConfirmDialog` busy guard (Escape, backdrop click and empty Tab-trap all ignored while busy; dismissal works after `busy` clears), LoginPage skip link + `<main id="main-content">` landmark + successful sign-in (cached profile only; session lives in httpOnly cookies), Reports CSV export success (blob anchor) / export-failure banner / summary-failure empty charts, Simulation all-override run with both redistribution branches, null-stockout rendering and Reset Scenario, simulation-failure banner, Dashboard rich alerts/audit rows incl. unknown risk-level colour fallback, facility/window filter changes, quick-action and View-All navigation clicks, dashboard load-failure banner + dismiss, DashboardLayout open/close/backdrop/nav-link/sign-out handlers, `Dismiss error` callbacks on Alerts/Expiry/Facilities/Inventory/Medicines/Predictions/Procurement/Redistribution/Transfers/Users load failures, login and settings-reset failure dismissals, Assistant form typing/submit and failure dismiss, AccessibleChart visible data-table disclosure toggle, badge semantic icons, forced password-change gate unlock flow |
+| `src/test/ui-behaviors.test.tsx` | 19 | Final-fix regressions: `ConfirmDialog` busy guard (Escape, backdrop click and empty Tab-trap all ignored while busy; dismissal works after `busy` clears), LoginPage skip link + `<main id="main-content">` landmark + successful sign-in (cached profile only; session lives in httpOnly cookies), Reports CSV export success (blob anchor) / export-failure banner / summary-failure empty charts, Simulation all-override run with both redistribution branches, null-stockout rendering and Reset Scenario, simulation-failure banner, Dashboard rich alerts/audit rows incl. unknown risk-level colour fallback, facility/window filter changes, quick-action and View-All navigation clicks, dashboard load-failure banner + dismiss, DashboardLayout open/close/backdrop/nav-link/sign-out handlers, `Dismiss error` callbacks on Alerts/Expiry/Facilities/Inventory/Medicines/Predictions/Procurement/Redistribution/Transfers/Users load failures, login and settings-reset failure dismissals, Assistant form typing/submit and failure dismiss, AccessibleChart visible data-table disclosure toggle, badge semantic icons, forced password-change gate unlock flow, WCAG 2.2 target-size assertion (small `Button` carries `min-h-[32px] min-w-[32px]`) |
 | `src/test/predictions-auth-branches.test.tsx` | 22 | Targeted branch coverage: PredictionsPage (null-DOS/band rendering, DOS-range variants, code search + empty state, compare failure/dismiss, modal backdrop vs inner-click, polling through running status, refetch-fallback count, run failure, query-error dismiss) and AuthContext (malformed/invalid cached profile, hint-cookie session restore, storage-failure tolerance, string/401 `/me` rejections, cancelled-probe after unmount, login/logout failure paths, `useAuth` outside provider) — lifts PredictionsPage branch to 97.43 % and AuthContext branch to 97.82 % |
 
 Frontend coverage by file (v8, final run — statements / branches / funcs verbatim):
 
 | File | Stmts | Branch | Funcs |
 |---|---|---|---|
-| All files | 98.67 % | 90.82 % | 78.42 % |
+| All files | 98.65 % | 90.70 % | 78.6 % |
 | `src/App.tsx` | 100 % | 100 % | 100 % |
 | `src/components/ErrorBoundary.tsx` | 100 % | 100 % | 80 % |
-| `src/components/UI.tsx` | 100 % | 98.11 % | 100 % |
+| `src/components/UI.tsx` | 100 % | 98.07 % | 100 % |
 | `src/contexts/AuthContext.tsx` | 100 % | 100 % | 100 % |
 | `src/hooks/useAccessibleDialog.ts` | 100 % | 92.3 % | 100 % |
 | `src/hooks/useQueryResource.ts` | 95.83 % | 84.61 % | 100 % |
@@ -116,10 +120,11 @@ Frontend coverage by file (v8, final run — statements / branches / funcs verba
 | `src/pages/DashboardPage.tsx` | 100 % | 97.36 % | 83.33 % |
 | `src/components/dashboard/*` | 100 % | 92.59–100 % | 100 % |
 | `src/components/ChangePasswordGate.tsx` | 91.45 % | 58.33 % | 71.42 % |
-| `src/pages/ExpiryPage.tsx` | 100 % | 98.64 % | 83.33 % |
+| `src/pages/ExpiryForm.tsx` | 100 % | 100 % | 100 % |
+| `src/pages/ExpiryPage.tsx` | 99.61 % | 97.1 % | 76.92 % |
 | `src/pages/FacilitiesPage.tsx` | 99.23 % | 89.47 % | 55 % |
 | `src/pages/InventoryPage.tsx` | 97.22 % | 79.31 % | 70 % |
-| `src/pages/LoginPage.tsx` | 98.11 % | 85 % | 100 % |
+| `src/pages/LoginPage.tsx` | 98.15 % | 78.26 % | 100 % |
 | `src/pages/MedicinesPage.tsx` | 97.27 % | 77.77 % | 55 % |
 | `src/pages/PredictionsPage.tsx` | 99.03 % | 97.43 % | 85.71 % |
 | `src/pages/ProcurementPage.tsx` | 96.88 % | 82.35 % | 78.57 % |
@@ -152,7 +157,7 @@ filterwarnings =
 
 **Backend lint** — `backend/pyproject.toml` (`ruff`, target py312, line-length 120; E402 ignored only for `tests/conftest.py`, which must set `DATABASE_URL` before importing the app). Gate: `ruff check app tests` → *All checks passed*.
 
-**Backend types** — `backend/pyproject.toml` `[tool.mypy]` (`python_version=3.12`, `check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `warn_redundant_casts`, `warn_unused_ignores`, `strict_equality`, `no_implicit_optional`, `ignore_missing_imports` for untyped OR-Tools/scikit-learn). Gate: `mypy app` → *Success: no issues found in 65 source files* (strict: `disallow_untyped_defs` enabled).
+**Backend types** — `backend/pyproject.toml` `[tool.mypy]` (`python_version=3.12`, `check_untyped_defs`, `disallow_any_generics`, `warn_return_any`, `warn_redundant_casts`, `warn_unused_ignores`, `strict_equality`, `no_implicit_optional`, `ignore_missing_imports` for untyped OR-Tools/scikit-learn). Gate: `mypy app` → *Success: no issues found in 68 source files* (strict: `disallow_untyped_defs` enabled).
 
 **Frontend lint** — `oxlint src` via `npm run lint` → 0 errors, 0 warnings.
 
@@ -182,7 +187,7 @@ coverage: {
 - `backend/app/main.py` pre-builds the OpenAPI schema at import (`app.openapi()`), so every
   route dependant is constructed single-threaded at startup instead of lazily in request
   worker threads. The backend suite therefore records **0 warnings** on a fresh clone
-  without `frontend/dist` (all 279 backend tests pass with no `warnings summary`; the 2 PostgreSQL-gated tests report as skipped without `TEST_DATABASE_URL` and pass against local PostgreSQL 16).
+  without `frontend/dist` (all 317 backend tests pass with no `warnings summary`; the 2 PostgreSQL-gated tests report as skipped without `TEST_DATABASE_URL` and pass against local PostgreSQL 16).
 
 ## 6. Continuous Integration
 

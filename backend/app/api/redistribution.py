@@ -1,10 +1,8 @@
 from datetime import date
-from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy.orm import Session
-
 from sqlalchemy import or_
+from sqlalchemy.orm import Session
 
 from app.algorithms.optimization import estimate_transport_days, haversine_km
 from app.core.permissions import ROLE_NETWORK_ADMIN, ROLE_SYSTEM_ADMIN, get_current_user, require_roles
@@ -19,14 +17,14 @@ from app.utils.queries import get_facility_and_medicine_maps, resolve_facility_s
 router = APIRouter(prefix="/api/redistribution", tags=["Redistribution"])
 
 
-@router.post("/analyze", response_model=List[RedistributionProposalOut])
+@router.post("/analyze", response_model=list[RedistributionProposalOut])
 @limiter.limit("5/minute")
 def run_redistribution_analysis(
     request: Request,
     payload: RedistributionAnalyzeRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles([ROLE_SYSTEM_ADMIN, ROLE_NETWORK_ADMIN])),
-) -> List[RedistributionProposalOut]:
+) -> list[RedistributionProposalOut]:
     proposals = analyze_redistribution(db, payload)
     log_audit(
         db,
@@ -40,14 +38,14 @@ def run_redistribution_analysis(
     return proposals
 
 
-@router.get("/recommendations", response_model=List[RedistributionProposalOut])
+@router.get("/recommendations", response_model=list[RedistributionProposalOut])
 def get_redistribution_recommendations(
-    medicine_id: Optional[int] = Query(default=None),
+    medicine_id: int | None = Query(default=None),
     limit: int = Query(default=200, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> List[RedistributionProposalOut]:
+) -> list[RedistributionProposalOut]:
     facility_id = resolve_facility_scope(current_user, None)
     q = db.query(Recommendation).filter(Recommendation.recommendation_type == "redistribution")
     if facility_id is not None:
@@ -78,7 +76,7 @@ def get_redistribution_recommendations(
     inv_map = {(inv.facility_id, inv.medicine_id): inv for inv in invs}
     usable_map = get_usable_stock_map(db, invs, ref_date)
 
-    out: List[RedistributionProposalOut] = []
+    out: list[RedistributionProposalOut] = []
     for r in recs:
         src = fac_map.get(r.source_facility_id) if r.source_facility_id else None
         dst = fac_map.get(r.facility_id)

@@ -1,4 +1,4 @@
-from typing import List
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
@@ -11,8 +11,8 @@ from app.core.permissions import (
 )
 from app.database.session import get_db
 from app.models import Medicine, User
-from app.services.intelligence_service import invalidate_expiry_cache
 from app.schemas import MedicineCreate, MedicineOut, MedicineUpdate
+from app.services.intelligence_service import invalidate_expiry_cache
 from app.utils.audit import log_audit
 
 router = APIRouter(prefix="/api/medicines", tags=["Medicines"])
@@ -20,13 +20,13 @@ router = APIRouter(prefix="/api/medicines", tags=["Medicines"])
 VALID_CRITICALITY = {"Critical", "Essential", "Standard"}
 
 
-@router.get("", response_model=List[MedicineOut])
+@router.get("", response_model=list[MedicineOut])
 def list_medicines(
     limit: int = Query(default=200, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
-) -> List[Medicine]:
+) -> list[Medicine]:
     return db.query(Medicine).order_by(Medicine.id.asc()).offset(offset).limit(limit).all()
 
 

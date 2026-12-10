@@ -2,7 +2,7 @@
 
 import logging
 import re
-from typing import Dict, List, Optional, TypedDict, Union
+from typing import TypedDict
 
 import httpx
 from sqlalchemy.orm import Session
@@ -24,13 +24,13 @@ __all__ = [
 ]
 
 
-def _normalize_ctx(ctx: Union[AssistantContext, Dict[str, object]]) -> AssistantContext:
+def _normalize_ctx(ctx: AssistantContext | dict[str, object]) -> AssistantContext:
     if isinstance(ctx, AssistantContext):
         return ctx
     return AssistantContext.model_validate(ctx)
 
 
-def _filter_shortages(ctx: AssistantContext, entities: AssistantEntities) -> List[CriticalShortageInfo]:
+def _filter_shortages(ctx: AssistantContext, entities: AssistantEntities) -> list[CriticalShortageInfo]:
     result = ctx.critical_shortages
     if entities.medicine_name:
         matched = [s for s in result if s.medicine_name == entities.medicine_name]
@@ -45,9 +45,9 @@ def _filter_shortages(ctx: AssistantContext, entities: AssistantEntities) -> Lis
 
 def _deterministic_answer(
     question: str,
-    ctx: Union[AssistantContext, Dict[str, object]],
-    intent: Optional[Intent] = None,
-    entities: Optional[AssistantEntities] = None,
+    ctx: AssistantContext | dict[str, object],
+    intent: Intent | None = None,
+    entities: AssistantEntities | None = None,
 ) -> str:
     context = _normalize_ctx(ctx)
     resolved_intent = intent or classify_intent(question)
@@ -157,7 +157,7 @@ _TYPED_NUMERIC_KEYS = {
 }
 
 
-def _collect_typed_numbers(node: object, key: Optional[str], allowed: List[float]) -> None:
+def _collect_typed_numbers(node: object, key: str | None, allowed: list[float]) -> None:
     if isinstance(node, bool):
         return
     if isinstance(node, (int, float)):
@@ -172,8 +172,8 @@ def _collect_typed_numbers(node: object, key: Optional[str], allowed: List[float
             _collect_typed_numbers(value, key, allowed)
 
 
-def _typed_context_numbers(ctx: AssistantContext) -> List[float]:
-    allowed: List[float] = []
+def _typed_context_numbers(ctx: AssistantContext) -> list[float]:
+    allowed: list[float] = []
     _collect_typed_numbers(ctx.model_dump(mode="json"), None, allowed)
     return allowed
 
@@ -198,7 +198,7 @@ def _grounded_names_ok(text: str, ctx: AssistantContext) -> bool:
     return True
 
 
-def _context_facility_names(ctx: AssistantContext) -> List[str]:
+def _context_facility_names(ctx: AssistantContext) -> list[str]:
     names = [s.facility_name for s in ctx.critical_shortages]
     names.extend(ctx.affected_facilities)
     names.extend(b.facility_name for b in ctx.expiring_batches)
@@ -207,7 +207,7 @@ def _context_facility_names(ctx: AssistantContext) -> List[str]:
     return [n for n in names if n]
 
 
-def _context_medicine_names(ctx: AssistantContext) -> List[str]:
+def _context_medicine_names(ctx: AssistantContext) -> list[str]:
     names = [s.medicine_name for s in ctx.critical_shortages]
     names.extend(b.medicine_name for b in ctx.expiring_batches)
     names.extend(r.medicine_name for r in ctx.pending_redistributions)
@@ -217,7 +217,7 @@ def _context_medicine_names(ctx: AssistantContext) -> List[str]:
 
 def _gemini_answer_is_grounded(
     text: object,
-    ctx: Union[AssistantContext, Dict[str, object]],
+    ctx: AssistantContext | dict[str, object],
     question: str,
 ) -> bool:
     """Post-generation grounding guard for the optional Gemini path.
@@ -250,14 +250,14 @@ class AssistantResult(TypedDict):
     supporting_data: AssistantContext
     disclaimer: str
     intent: str
-    matched_facility_name: Optional[str]
-    matched_medicine_name: Optional[str]
+    matched_facility_name: str | None
+    matched_medicine_name: str | None
 
 
 def answer_assistant_query(
     db: Session,
     question: str,
-    facility_id: Optional[int] = None,
+    facility_id: int | None = None,
 ) -> AssistantResult:
     settings = get_settings()
     ctx = _gather_context(db, facility_id=facility_id)
