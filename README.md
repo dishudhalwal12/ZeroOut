@@ -1,9 +1,8 @@
 <table border="0">
 <tr>
 <td width="300" align="center" valign="top">
-<!-- TODO: Replace YOUTUBE_VIDEO_ID_HERE with published YouTube URL -->
-<a href="https://youtu.be/YOUTUBE_VIDEO_ID_HERE"><img src="docs/screenshots/zeroout-mobile-demo.gif" alt="ZeroOut mobile app demo preview" width="270" /></a><br/>
-<a href="https://youtu.be/YOUTUBE_VIDEO_ID_HERE">▶ Watch Full Demo on YouTube (Publishing...)</a>
+<a href="https://www.youtube.com/shorts/-hDGaYcLNDs"><img src="docs/screenshots/zeroout-mobile-demo.gif" alt="ZeroOut mobile app demo preview" width="270" /></a><br/>
+<a href="https://www.youtube.com/shorts/-hDGaYcLNDs">▶ Watch Full Demo on YouTube</a>
 </td>
 <td valign="top">
 <h1>ZeroOut</h1>
