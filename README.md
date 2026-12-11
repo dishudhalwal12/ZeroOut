@@ -1,13 +1,38 @@
-# ZeroOut
-
-**Predictive Medicine Supply Intelligence for the Last Mile**
-
-ZeroOut predicts essential-medicine stockouts before they happen, prevents expiry
+<table border="0">
+<tr>
+<td width="300" align="center" valign="top">
+<!-- TODO: Replace YOUTUBE_VIDEO_ID_HERE with published YouTube URL -->
+<a href="https://youtu.be/YOUTUBE_VIDEO_ID_HERE"><img src="docs/screenshots/zeroout-mobile-demo.gif" alt="ZeroOut mobile app demo preview" width="270" /></a><br/>
+<a href="https://youtu.be/YOUTUBE_VIDEO_ID_HERE">▶ Watch Full Demo on YouTube (Publishing...)</a>
+</td>
+<td valign="top">
+<h1>ZeroOut</h1>
+<p><strong>Predictive Medicine Supply Intelligence for the Last Mile</strong></p>
+<p>ZeroOut predicts essential-medicine stockouts before they happen, prevents expiry
 wastage with FEFO intelligence, redistributes surplus between facilities under real
-constraints, and explains every recommendation in plain language.
-
-Built for the PromptWars × Technical Community University challenge:
-*The Last-Mile Healthcare Crisis: Preventing Essential Medicine Stockouts Before They Happen.*
+constraints, and explains every recommendation in plain language.</p>
+<p>Built for the PromptWars × Technical Community University challenge:<br/>
+<em>The Last-Mile Healthcare Crisis: Preventing Essential Medicine Stockouts Before They Happen.</em></p>
+<p>
+<a href="https://github.com/dishudhalwal12/ZeroOut/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/dishudhalwal12/ZeroOut/ci.yml?branch=main" /></a>
+<a href="#verification-snapshot"><img alt="Tests" src="https://img.shields.io/badge/tests-461%20passing-brightgreen" /></a>
+<a href="#verification-snapshot"><img alt="Coverage" src="https://img.shields.io/badge/coverage-98%25%20statements-brightgreen" /></a>
+<a href="https://zeroout-promptwars.vercel.app"><img alt="Live web demo" src="https://img.shields.io/badge/Live%20Web%20Demo-vercel-0B0B0D" /></a>
+</p>
+<p>
+<a href="https://github.com/dishudhalwal12/ZeroOut/releases/download/v1.0.0/ZeroOut-v1.0.0-arm64.apk"><img alt="Download Android APK v1.0.0" src="https://img.shields.io/badge/Android%20APK-v1.0.0-C8E2B1?style=for-the-badge" /></a>
+<a href="https://github.com/dishudhalwal12/ZeroOut/releases/download/v1.0.0/ZeroOut-v1.0.0-ios-simulator.app.zip"><img alt="Download iOS Simulator Bundle v1.0.0" src="https://img.shields.io/badge/iOS%20Simulator%20Bundle-v1.0.0-C7B8EA?style=for-the-badge" /></a>
+</p>
+<ul>
+<li><strong>Predict</strong> — ML stockout forecasts (Moving Average vs Random Forest vs Gradient Boosting) with DOS/ROP risk per facility-medicine pair.</li>
+<li><strong>Prevent waste</strong> — FEFO batch expiry projection flags units at risk before they expire.</li>
+<li><strong>Redistribute</strong> — OR-Tools constrained surplus matching that protects donor safety stock, then approve → dispatch → receive.</li>
+<li><strong>Procure</strong> — lead-time-aware order suggestions that atomically create purchase orders.</li>
+<li><strong>Explain</strong> — grounded Supply Copilot answers from live evidence, with deterministic fallback.</li>
+</ul>
+</td>
+</tr>
+</table>
 
 | | |
 |---|---|
@@ -15,7 +40,7 @@ Built for the PromptWars × Technical Community University challenge:
 | **Live demo** | **https://zeroout-promptwars.vercel.app** (Vercel CDN + FastAPI serverless function + Neon PostgreSQL) — sign in as Network Administrator (`network@zeroout.ai`) |
 | **Tests** | **457 automated tests passing** (328 backend pytest · 129 frontend vitest) + 4 Playwright E2E · 2 PostgreSQL-gated (pass with `TEST_DATABASE_URL`) |
 | **Coverage** | **98.29 %** backend statements (4,954/5,040, 86 missed) / **91.24 %** backend branches (`coverage.xml` branch-rate, 1,031/1,130) · **98.72 %** frontend statements (90.67 % branches, 81.62 % funcs) |
-| **Repo size** | **< 5 MB including `.git`** (4.27 MB measured pre-commit for this change set; CI enforces < 10 MB) · single branch `main` on `origin` |
+| **Repo size** | **< 10 MB including `.git`** (3.4 MB tracked files + 3.9 MB `.git` measured pre-commit for this change set; CI Repo-hygiene enforces < 10 MB) · single branch `main` on `origin` |
 | **Data** | 100 % simulated (`seed=42`) — no patient or hospital data |
 
 ## Verification Snapshot
@@ -309,12 +334,26 @@ Full requirement-to-test matrix: [`docs/reports/PROBLEM_ALIGNMENT.md`](docs/repo
 | View | What It Demonstrates | Screenshot |
 | :--- | :--- | :---: |
 | **1. Role-Based Access & Login** | Split editorial showcase paired with `httpOnly` cookie authentication, rotating refresh tokens, and server-gated demo-role sign-in buttons (`Network Admin`, `System Admin`, `Facility A Manager`, `Procurement Officer`) — no passwords in the frontend. | <img src="docs/screenshots/01-login.webp" alt="ZeroOut role-based login screen" width="420" /> |
-| **2. Command Dashboard & Network Pulse** | Live network KPIs (`12` facilities, `32` essential medicines, `356` monitored pairs), risk distribution donut, 30-day consumption ComposedChart, FEFO expiry watchlist, and facility inventory comparison. | <img src="docs/screenshots/02-dashboard.webp" alt="ZeroOut command dashboard" width="420" /> |
+| **2. Command Dashboard & Network Pulse** | Live network KPIs (`12` facilities, `32` essential medicines, `356` monitored pairs), risk distribution donut, 30-day consumption lavender area chart, FEFO expiry watchlist, and facility inventory comparison. | <img src="docs/screenshots/02-dashboard.webp" alt="ZeroOut command dashboard" width="420" /> |
 | **3. Demand & Stockout Forecast** | Chronological ML model selection (`Moving Average`, `Random Forest`, `Gradient Boosting`), DOS/ROP urgency bars, empirical demand uncertainty bands, and per-prediction ML feature drivers. | <img src="docs/screenshots/03-predictions.webp" alt="ZeroOut stockout predictions" width="420" /> |
 | **4. Expiry Radar (FEFO)** | Batch-level First-Expiry-First-Out consumption projection, wastage-at-risk detection across Expired / Critical (`<=15d`) / Approaching (`16-45d`) / Safe windows, and quarantined disposal workflow. | <img src="docs/screenshots/04-expiry-fefo.webp" alt="ZeroOut FEFO expiry radar" width="420" /> |
 | **5. Smart Redistribution (OR-Tools)** | Constrained MIP surplus-to-shortage matching enforcing donor safety buffers (`safety + 7d`), batch `expiry > transit + 7d`, and cold-chain storage compatibility, with deterministic FEFO fallback. | <img src="docs/screenshots/05-redistribution.webp" alt="ZeroOut smart redistribution engine" width="420" /> |
 | **6. Order Planning & PO Chain** | Lead-time-aware procurement recommendations accounting for stock, expected demand, incoming POs, and planned transfers—atomically generating linked `PurchaseOrder` records on approval. | <img src="docs/screenshots/06-procurement.webp" alt="ZeroOut procurement planning" width="420" /> |
 | **7. Supply Copilot (Grounded AI)** | Structured intent/entity routing backed by live facility-scoped database evidence (with optional Gemini narrative verification and automatic deterministic fallback explaining WHY, WHICH facilities, and WHICH action). | <img src="docs/screenshots/07-copilot.webp" alt="ZeroOut supply copilot assistant" width="420" /> |
+
+### Mobile UI (iOS & Android)
+
+Same Obsidian / Lavender / Sage design system, pocket-sized — live network pulse,
+stockout forecast, FEFO expiry radar, and the grounded Supply Copilot:
+
+<table border="0">
+<tr>
+<td align="center"><img src="docs/screenshots/mobile-dashboard.webp" width="190" alt="ZeroOut mobile dashboard" /><br/><sub><strong>Dashboard</strong></sub></td>
+<td align="center"><img src="docs/screenshots/mobile-forecast.webp" width="190" alt="ZeroOut mobile stockout forecast" /><br/><sub><strong>Stockout Forecast</strong></sub></td>
+<td align="center"><img src="docs/screenshots/mobile-expiry.webp" width="190" alt="ZeroOut mobile expiry radar" /><br/><sub><strong>Expiry Radar</strong></sub></td>
+<td align="center"><img src="docs/screenshots/mobile-copilot.webp" width="190" alt="ZeroOut mobile supply copilot" /><br/><sub><strong>Supply Copilot</strong></sub></td>
+</tr>
+</table>
 
 ## 4. Assumptions
 
