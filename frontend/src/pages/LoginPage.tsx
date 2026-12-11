@@ -77,10 +77,10 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-12 bg-[#f7f7f5]">
+    <div className="min-h-screen grid lg:grid-cols-12 bg-[#0B0B0D]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-brand-800 focus:text-white focus:rounded-lg focus:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-[#C7B8EA] focus:text-[#0D0D10] focus:rounded-lg focus:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D] focus-visible:ring-offset-[#09090B]"
       >
         Skip to main content
       </a>
@@ -89,10 +89,10 @@ export const LoginPage: React.FC = () => {
       <main id="main-content" className="flex w-full max-w-md justify-center">
         <Card className="w-full max-w-md p-8 shadow-xl">
         <div className="flex items-center gap-3 mb-6">
-          <ZeroOutMark className="h-10 w-10 text-brand-900" />
+          <ZeroOutMark className="h-10 w-10 text-[#C7B8EA]" />
           <div>
-            <h1 className="text-xl font-bold text-slate-900">ZeroOut</h1>
-            <p className="text-xs text-slate-600">
+            <h1 className="text-xl font-bold text-[#F8F8FA]">ZeroOut</h1>
+            <p className="text-xs text-[#B4B4BE]">
               Predictive Healthcare Medicine Supply Intelligence
             </p>
           </div>
@@ -106,11 +106,11 @@ export const LoginPage: React.FC = () => {
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1" htmlFor="email">
+            <label className="block text-xs font-semibold text-[#E4E4EA] mb-1" htmlFor="email">
               Email Address
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
+              <Mail className="w-4 h-4 text-[#B4B4BE] absolute left-3 top-2.5" />
               <input
                 id="email"
                 type="email"
@@ -118,21 +118,21 @@ export const LoginPage: React.FC = () => {
                 aria-invalid={Boolean(errors.email)}
                 aria-describedby={errors.email ? 'email-error' : undefined}
                 {...register('email')}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-xl bg-white/80 focus:ring-2 focus:ring-brand-700 focus:border-brand-700 outline-none"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-[#8E8E9A] rounded-xl bg-[#1B1B1F] focus:ring-2 focus:ring-[#C7B8EA] focus:border-[#C7B8EA] outline-none"
                 placeholder="network@zeroout.ai"
               />
             </div>
             {errors.email && (
-              <p id="email-error" role="alert" className="mt-1 text-xs text-red-600">{errors.email.message}</p>
+              <p id="email-error" role="alert" className="mt-1 text-xs text-[#FF8A80]">{errors.email.message}</p>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1" htmlFor="password">
+            <label className="block text-xs font-semibold text-[#E4E4EA] mb-1" htmlFor="password">
               Password
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
+              <Lock className="w-4 h-4 text-[#B4B4BE] absolute left-3 top-2.5" />
               <input
                 id="password"
                 type="password"
@@ -140,12 +140,12 @@ export const LoginPage: React.FC = () => {
                 aria-invalid={Boolean(errors.password)}
                 aria-describedby={errors.password ? 'password-error' : undefined}
                 {...register('password')}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-xl bg-white/80 focus:ring-2 focus:ring-brand-700 focus:border-brand-700 outline-none"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-[#8E8E9A] rounded-xl bg-[#1B1B1F] focus:ring-2 focus:ring-[#C7B8EA] focus:border-[#C7B8EA] outline-none"
                 placeholder="••••••••"
               />
             </div>
             {errors.password && (
-              <p id="password-error" role="alert" className="mt-1 text-xs text-red-600">{errors.password.message}</p>
+              <p id="password-error" role="alert" className="mt-1 text-xs text-[#FF8A80]">{errors.password.message}</p>
             )}
           </div>
 

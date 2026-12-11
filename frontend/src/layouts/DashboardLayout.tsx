@@ -119,7 +119,7 @@ export const DashboardLayout: React.FC = () => {
     <div className="min-h-screen flex bg-transparent">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-brand-800 focus:text-white focus:rounded-lg focus:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-[#C7B8EA] focus:text-[#0D0D10] focus:rounded-lg focus:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D] focus-visible:ring-offset-[#09090B]"
       >
         Skip to main content
       </a>
@@ -128,7 +128,7 @@ export const DashboardLayout: React.FC = () => {
         <button
           type="button"
           aria-label="Close navigation overlay"
-          className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+          className="fixed inset-0 z-30 bg-black/60 lg:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D]"
           onClick={closeSidebar}
         />
       )}

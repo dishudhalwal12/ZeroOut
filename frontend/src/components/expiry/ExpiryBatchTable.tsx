@@ -48,7 +48,7 @@ export const ExpiryBatchTable: React.FC<ExpiryBatchTableProps> = ({ items, onDel
     <div className="overflow-x-auto">
       <table className="w-full text-left border-collapse">
         <caption className="sr-only">At-risk batches with FEFO consumption projection and recommended actions</caption>
-        <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+        <thead className="bg-[#23232A] border-b border-white/10 text-xs font-semibold text-[#B4B4BE] uppercase">
           <tr>
             <th scope="col" className="py-3 px-4">Batch &amp; Storage</th>
             <th scope="col" className="py-3 px-4">Facility &amp; Medicine</th>
@@ -60,44 +60,50 @@ export const ExpiryBatchTable: React.FC<ExpiryBatchTableProps> = ({ items, onDel
             <th scope="col" className="py-3 px-4 text-right">Batch</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 text-sm">
+        <tbody className="divide-y divide-white/10 text-sm">
           {items.map((b) => (
-            <tr key={b.batch_id} className="hover:bg-slate-50/70">
+            <tr key={b.batch_id} className="hover:bg-[#23232A]">
               <td className="py-3 px-4">
-                <code className="text-xs font-semibold text-brand-800 bg-slate-100 px-1.5 py-0.5 rounded">
+                <code className="text-xs font-semibold text-[#C7B8EA] bg-[#242429] px-1.5 py-0.5 rounded">
                   {b.batch_number}
                 </code>
-                <p className="text-[11px] text-slate-600 mt-1">{b.storage_requirements}</p>
+                <p className="text-[11px] text-[#B4B4BE] mt-1">{b.storage_requirements}</p>
               </td>
               <td className="py-3 px-4">
-                <p className="font-semibold text-slate-900">{b.medicine_name}</p>
-                <p className="text-xs text-slate-600">{b.facility_name}</p>
+                <p className="font-semibold text-[#F8F8FA]">{b.medicine_name}</p>
+                <p className="text-xs text-[#B4B4BE]">{b.facility_name}</p>
               </td>
               <td className="py-3 px-4 font-semibold">{b.quantity}</td>
               <td className="py-3 px-4 text-xs">
                 <p className="font-medium">{b.expiry_date}</p>
-                <p className={b.days_remaining <= 0 ? 'text-red-600 font-semibold' : 'text-slate-600'}>
+                <p className={b.days_remaining <= 0 ? 'text-[#FF8A80] font-semibold' : 'text-[#B4B4BE]'}>
                   {b.days_remaining <= 0 ? `Expired ${Math.abs(b.days_remaining)}d ago` : `${b.days_remaining} days left`}
                 </p>
               </td>
               <td className="py-3 px-4 text-xs">
-                <span className="text-emerald-700">{b.expected_consumed_before_expiry} consumed</span>
+                <span className="text-[#C8E2B1]">{b.expected_consumed_before_expiry} consumed</span>
                 {' / '}
-                <span className="text-red-700 font-semibold">{b.quantity_at_risk} at risk</span>
+                <span className="text-[#FF8A80] font-semibold">{b.quantity_at_risk} at risk</span>
               </td>
               <td className="py-3 px-4">
                 <Badge variant={riskVariant(b.expiry_category)}>{b.expiry_category}</Badge>
               </td>
               <td className="py-3 px-4 max-w-xs">
-                <Badge variant={actionVariant(b.recommended_action)}>
-                  {ACTION_LABELS[b.recommended_action] || b.recommended_action}
-                </Badge>
-                <p className="mt-1 text-[11px] leading-snug text-slate-600">{b.action_rationale}</p>
+                {b.recommended_action === 'DISPOSE_EXPIRED' ? (
+                  <span className="inline-flex items-center capitalize px-2.5 py-0.5 rounded-full text-xs font-medium border bg-[#F04438]/15 text-[#FF8A80] border-[#F04438]/30">
+                    {ACTION_LABELS[b.recommended_action] || b.recommended_action}
+                  </span>
+                ) : (
+                  <Badge variant={actionVariant(b.recommended_action)}>
+                    {ACTION_LABELS[b.recommended_action] || b.recommended_action}
+                  </Badge>
+                )}
+                <p className="mt-1 text-[11px] leading-snug text-[#B4B4BE]">{b.action_rationale}</p>
                 {b.demand_source === 'no_history' && (
-                  <p className="mt-1 text-[11px] text-amber-700">Demand estimate: no consumption history</p>
+                  <p className="mt-1 text-[11px] text-[#F2E5C2]">Demand estimate: no consumption history</p>
                 )}
                 {b.demand_source === 'consumption_history' && (
-                  <p className="mt-1 text-[11px] text-slate-600">Demand estimate: consumption history mean</p>
+                  <p className="mt-1 text-[11px] text-[#B4B4BE]">Demand estimate: consumption history mean</p>
                 )}
               </td>
               <td className="py-3 px-4 text-right">
@@ -107,9 +113,9 @@ export const ExpiryBatchTable: React.FC<ExpiryBatchTableProps> = ({ items, onDel
                   onClick={() => onDeleteRequest(b)}
                   title="Dispose / remove batch"
                   aria-label={`Dispose / remove batch ${b.batch_number}`}
-                  className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+                  className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D]"
                 >
-                  <Trash2 className="w-3.5 h-3.5 text-red-600" />
+                  <Trash2 className="w-3.5 h-3.5 text-[#FF8A80]" />
                 </Button>
               </td>
             </tr>

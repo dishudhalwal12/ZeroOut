@@ -38,14 +38,14 @@ interface AssistantMessageListProps {
 
 /** Grounded decision-evidence panel (WHY • affected facilities • recommended action). */
 const DecisionEvidence: React.FC<{ supportingData: SupportingData }> = ({ supportingData }) => (
-  <details className="mt-3 rounded-xl border border-slate-200 bg-white/80 p-3">
-    <summary className="cursor-pointer text-xs font-semibold text-brand-800">
+  <details className="mt-3 rounded-xl border border-white/10 bg-[#1B1B1F] p-3">
+    <summary className="cursor-pointer text-xs font-semibold text-[#C7B8EA]">
       Decision Evidence (Why • Affected Facilities • Recommended Action)
     </summary>
-    <div className="mt-2 space-y-3 text-xs text-slate-700">
+    <div className="mt-2 space-y-3 text-xs text-[#E4E4EA]">
       {(supportingData.critical_shortages || []).length > 0 && (
         <div>
-          <p className="font-semibold text-slate-800">At-risk medicines (why)</p>
+          <p className="font-semibold text-[#F8F8FA]">At-risk medicines (why)</p>
           <ul className="mt-1 space-y-2">
             {(supportingData.critical_shortages || []).slice(0, 4).map((s) => (
               <li key={`${s.facility_name}-${s.medicine_name}`}>
@@ -54,9 +54,9 @@ const DecisionEvidence: React.FC<{ supportingData: SupportingData }> = ({ suppor
                 </span>{' '}
                 — {s.risk_level} risk, {s.days_of_stock ?? '∞'} days of stock.
                 <br />
-                <span className="text-slate-600">Why: {s.contributing_factors}</span>
+                <span className="text-[#B4B4BE]">Why: {s.contributing_factors}</span>
                 <br />
-                <span className="text-slate-600">Action: {s.recommended_action}</span>
+                <span className="text-[#B4B4BE]">Action: {s.recommended_action}</span>
               </li>
             ))}
           </ul>
@@ -64,15 +64,15 @@ const DecisionEvidence: React.FC<{ supportingData: SupportingData }> = ({ suppor
       )}
       {(supportingData.affected_facilities || []).length > 0 && (
         <div>
-          <p className="font-semibold text-slate-800">Affected facilities</p>
-          <p className="text-slate-600">
+          <p className="font-semibold text-[#F8F8FA]">Affected facilities</p>
+          <p className="text-[#B4B4BE]">
             {(supportingData.affected_facilities || []).join(', ')}
           </p>
         </div>
       )}
       {(supportingData.expiring_batches || []).length > 0 && (
         <div>
-          <p className="font-semibold text-slate-800">Expiry actions</p>
+          <p className="font-semibold text-[#F8F8FA]">Expiry actions</p>
           <ul className="mt-1 space-y-1">
             {(supportingData.expiring_batches || []).slice(0, 4).map((b) => (
               <li key={`${b.medicine_name}-${b.facility_name}-${b.days_remaining}`}>
@@ -99,8 +99,8 @@ export const AssistantMessageList: React.FC<AssistantMessageListProps> = ({ mess
         <div
           className={`max-w-[85%] rounded-2xl p-4 text-sm whitespace-pre-wrap ${
             m.role === 'user'
-              ? 'bg-brand-800 text-white shadow-sm'
-              : 'bg-white/70 backdrop-blur-md border border-slate-200/90 text-slate-800 shadow-sm'
+              ? 'bg-[#C7B8EA] text-[#0D0D10] font-medium shadow-sm'
+              : 'bg-[#242429] border border-white/10 text-[#F8F8FA] shadow-sm'
           }`}
         >
           {m.role === 'assistant' && (
@@ -114,7 +114,7 @@ export const AssistantMessageList: React.FC<AssistantMessageListProps> = ({ mess
             <DecisionEvidence supportingData={m.supportingData} />
           )}
           {m.disclaimer && (
-            <p className="mt-3 pt-2 border-t border-slate-200 text-[11px] text-slate-600">
+            <p className="mt-3 pt-2 border-t border-white/10 text-[11px] text-[#B4B4BE]">
               {m.disclaimer}
             </p>
           )}

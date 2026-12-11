@@ -87,8 +87,8 @@ export const SimulationPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Interactive What-If Simulation</h1>
-        <p className="text-sm text-slate-600">
+        <h1 className="font-serif text-3xl font-normal text-[#F8F8FA]">Interactive What-If Simulation</h1>
+        <p className="text-sm text-[#B4B4BE]">
           Model demand surges, supplier delays, or stock changes without modifying live database inventory
         </p>
       </div>

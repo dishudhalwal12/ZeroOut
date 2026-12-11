@@ -93,8 +93,8 @@ export const RedistributionPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Smart Resource Redistribution Engine</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="font-serif text-3xl font-normal text-[#F8F8FA]">Smart Resource Redistribution Engine</h1>
+          <p className="text-sm text-[#B4B4BE]">
             OR-Tools constrained optimization matching surplus hubs with shortage facilities while enforcing safety stock &amp; expiry rules
           </p>
         </div>

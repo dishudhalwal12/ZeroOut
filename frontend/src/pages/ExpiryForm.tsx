@@ -28,17 +28,17 @@ export const ExpiryForm: React.FC<ExpiryFormProps> = ({ inventories, batchForm, 
   const set = (patch: Partial<BatchFormState>) => onChange({ ...batchForm, ...patch });
   return (
         <Card className="p-5">
-          <h2 className="text-sm font-semibold text-slate-800 mb-3">Register Medicine Batch</h2>
+          <h2 className="text-sm font-semibold text-[#F8F8FA] mb-3">Register Medicine Batch</h2>
           <form onSubmit={onSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-              <label htmlFor="batch-inventory" className="block text-xs font-semibold text-slate-700 mb-1">Facility &amp; Medicine</label>
+              <label htmlFor="batch-inventory" className="block text-xs font-semibold text-[#E4E4EA] mb-1">Facility &amp; Medicine</label>
             <select
               id="batch-inventory"
               required
               aria-label="Select Facility and Medicine" aria-invalid={false}
               value={batchForm.inventory_id}
               onChange={(e) => set({ inventory_id: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
+              className="px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg bg-[#1B1B1F]"
             >
               <option value="">Select Facility &amp; Medicine...</option>
               {inventories.map((inv) => (
@@ -49,7 +49,7 @@ export const ExpiryForm: React.FC<ExpiryFormProps> = ({ inventories, batchForm, 
             </select>
             </div>
             <div>
-              <label htmlFor="batch-number" className="block text-xs font-semibold text-slate-700 mb-1">Batch Number</label>
+              <label htmlFor="batch-number" className="block text-xs font-semibold text-[#E4E4EA] mb-1">Batch Number</label>
             <input
               id="batch-number"
               required
@@ -57,11 +57,11 @@ export const ExpiryForm: React.FC<ExpiryFormProps> = ({ inventories, batchForm, 
               placeholder="Batch Number (e.g. BATCH-2026-01)"
               value={batchForm.batch_number}
               onChange={(e) => set({ batch_number: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg w-full"
+              className="px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg w-full"
             />
             </div>
             <div>
-              <label htmlFor="batch-quantity" className="block text-xs font-semibold text-slate-700 mb-1">Batch Quantity</label>
+              <label htmlFor="batch-quantity" className="block text-xs font-semibold text-[#E4E4EA] mb-1">Batch Quantity</label>
             <input
               id="batch-quantity"
               type="number"
@@ -71,11 +71,11 @@ export const ExpiryForm: React.FC<ExpiryFormProps> = ({ inventories, batchForm, 
               placeholder="Quantity"
               value={batchForm.quantity}
               onChange={(e) => set({ quantity: Number(e.target.value) })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg w-full"
+              className="px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg w-full"
             />
             </div>
             <div>
-              <label htmlFor="batch-expiry-date" className="block text-xs font-semibold text-slate-700 mb-1">Batch Expiry Date</label>
+              <label htmlFor="batch-expiry-date" className="block text-xs font-semibold text-[#E4E4EA] mb-1">Batch Expiry Date</label>
             <input
               id="batch-expiry-date"
               type="date"
@@ -83,11 +83,11 @@ export const ExpiryForm: React.FC<ExpiryFormProps> = ({ inventories, batchForm, 
               aria-label="Batch Expiry Date" aria-invalid={false}
               value={batchForm.expiry_date}
               onChange={(e) => set({ expiry_date: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg w-full"
+              className="px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg w-full"
             />
             </div>
             <div>
-              <label htmlFor="batch-storage" className="block text-xs font-semibold text-slate-700 mb-1">Storage Requirements</label>
+              <label htmlFor="batch-storage" className="block text-xs font-semibold text-[#E4E4EA] mb-1">Storage Requirements</label>
             <input
               id="batch-storage"
               required
@@ -95,7 +95,7 @@ export const ExpiryForm: React.FC<ExpiryFormProps> = ({ inventories, batchForm, 
               placeholder="Storage Requirements"
               value={batchForm.storage_requirements}
               onChange={(e) => set({ storage_requirements: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-500 rounded-lg w-full"
+              className="px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg w-full"
             />
             </div>
             <div className="flex gap-2">

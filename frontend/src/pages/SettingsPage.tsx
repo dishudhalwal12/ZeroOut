@@ -30,30 +30,30 @@ export const SettingsPage: React.FC = () => {
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">System Settings</h1>
-        <p className="text-sm text-slate-600">Account profile and demonstration environment controls</p>
+        <h1 className="font-serif text-3xl font-normal text-[#F8F8FA]">System Settings</h1>
+        <p className="text-sm text-[#B4B4BE]">Account profile and demonstration environment controls</p>
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
       {success && <SuccessBanner message={success} onDismiss={() => setSuccess(null)} />}
 
       <Card className="p-5 space-y-2">
-        <h2 className="text-sm font-semibold text-slate-800">Active Session Profile</h2>
-        <p className="text-sm text-slate-600">
+        <h2 className="text-sm font-semibold text-[#F8F8FA]">Active Session Profile</h2>
+        <p className="text-sm text-[#B4B4BE]">
           Name: <strong>{user?.full_name}</strong>
         </p>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-[#B4B4BE]">
           Email: <strong>{user?.email}</strong>
         </p>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-[#B4B4BE]">
           Role: <strong>{user?.role}</strong>
         </p>
       </Card>
 
       {user?.role === 'System Administrator' && (
-        <Card className="p-5 space-y-3 border-amber-200 bg-amber-50/40">
-          <h2 className="text-sm font-semibold text-slate-900">Demo Dataset Reset</h2>
-          <p className="text-xs text-slate-600">
+        <Card className="p-5 space-y-3 border-[#8A7B52] bg-[#26220F]">
+          <h2 className="text-sm font-semibold text-[#F8F8FA]">Demo Dataset Reset</h2>
+          <p className="text-xs text-[#B4B4BE]">
             Restore all 12 facilities, 32 medicines, batches, transfers, and consumption history to the deterministic initial seed state.
           </p>
           <Button variant="danger" aria-label="Reset simulated demo data" onClick={() => setConfirmOpen(true)}>

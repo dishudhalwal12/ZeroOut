@@ -61,8 +61,8 @@ export const TransfersPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Transfer Management</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="font-serif text-3xl font-normal text-[#F8F8FA]">Transfer Management</h1>
+          <p className="text-sm text-[#B4B4BE]">
             Human-in-the-loop approval, dispatch, and atomic inventory receipt workflow
           </p>
         </div>
@@ -71,7 +71,7 @@ export const TransfersPage: React.FC = () => {
           aria-label="Filter transfers by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
+          className="px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg bg-[#1B1B1F]"
         >
           <option value="">All Statuses</option>
           <option value="proposed">Proposed</option>

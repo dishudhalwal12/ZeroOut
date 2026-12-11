@@ -1,12 +1,12 @@
 import React from 'react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
-  ComposedChart,
   LabelList,
-  Line,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -15,7 +15,28 @@ import {
   YAxis,
 } from 'recharts';
 import { AccessibleChart, Card } from '../UI';
-import { CHART_ACCENT_TEAL, CHART_FALLBACK_COLOR, EXPIRY_COLORS, RISK_COLORS } from '../../constants/charts';
+import {
+  CHART_ACCENT_LAVENDER,
+  CHART_FALLBACK_COLOR,
+  CHART_GRID_STROKE,
+  CHART_LAVENDER,
+  CHART_TICK_FILL,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+  CHART_TOOLTIP_STYLE,
+  EXPIRY_COLORS,
+  RISK_COLORS,
+} from '../../constants/charts';
+
+const TREND_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Crisp axis dates ("Nov 16") parsed without timezone day-shifts. */
+function formatTrendDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (match) return `${TREND_MONTHS[Number(match[2]) - 1]} ${Number(match[3])}`;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : `${TREND_MONTHS[parsed.getMonth()]} ${parsed.getDate()}`;
+}
 export interface DashboardSummary {
   total_facilities: number;
   total_medicines: number;
@@ -77,7 +98,7 @@ export const RiskTrendCharts: React.FC<{
   return (
     <>
             <Card className="p-5 lg:col-span-5">
-              <h2 className="text-sm font-semibold text-slate-800 mb-4">
+              <h2 className="text-sm font-semibold text-[#F8F8FA] mb-4">
                 Stockout Risk Distribution
               </h2>
               <AccessibleChart
@@ -108,33 +129,33 @@ export const RiskTrendCharts: React.FC<{
                         />
                       ))}
                     </Pie>
-                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} />
                   </PieChart>
                 </ResponsiveContainer>
                 <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="text-3xl font-bold tabular-nums text-slate-900 leading-none">{riskTotal}</span>
-                  <span className="mt-1 text-[11px] font-medium uppercase tracking-wider text-slate-600">Monitored</span>
+                  <span className="font-serif text-4xl tabular-nums text-[#F8F8FA] leading-none">{riskTotal}</span>
+                  <span className="mt-1 text-[11px] font-medium uppercase tracking-wider text-[#B4B4BE]">Monitored</span>
                 </div>
                 </div>
               </AccessibleChart>
               <div className="mt-3 grid grid-cols-2 gap-1.5">
                 {riskDist.map((r) => (
-                  <div key={r.risk_level} className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs">
+                  <div key={r.risk_level} className="flex items-center gap-2 rounded-full border border-white/10 bg-[#23232A] px-3 py-1.5 text-xs">
                     <span
                       className="w-2.5 h-2.5 rounded-full"
                       style={{ backgroundColor: RISK_COLORS[r.risk_level] || CHART_FALLBACK_COLOR }}
                     />
-                    <span className="flex-1 text-slate-600 tabular-nums">
-                      {r.risk_level}: <strong>{r.count}</strong>
+                    <span className="flex-1 text-[#B4B4BE] tabular-nums">
+                      {r.risk_level}: <strong className="text-[#F8F8FA]">{r.count}</strong>
                     </span>
-                    <span className="tabular-nums text-slate-600">{riskTotal > 0 ? ((r.count / riskTotal) * 100).toFixed(1) : '0.0'}%</span>
+                    <span className="tabular-nums text-[#B4B4BE]">{riskTotal > 0 ? ((r.count / riskTotal) * 100).toFixed(1) : '0.0'}%</span>
                   </div>
                 ))}
               </div>
             </Card>
 
             <Card className="p-5 lg:col-span-7">
-              <h2 className="text-sm font-semibold text-slate-800 mb-4">
+              <h2 className="text-sm font-semibold text-[#F8F8FA] mb-4">
                 Network Consumption Trend ({daysFilter} Days)
               </h2>
               <AccessibleChart
@@ -143,14 +164,18 @@ export const RiskTrendCharts: React.FC<{
                 summary={trends.map((t) => ({ label: t.date, value: t.quantity_consumed }))}
               >
                 <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={trends} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e4e4e7" />
-                    <XAxis dataKey="date" tick={{ fontSize: 11 }} minTickGap={24} />
-                    <YAxis width={44} tick={{ fontSize: 11 }} />
-                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Bar dataKey="quantity_consumed" fill="#e4e4e7" barSize={10} radius={[3, 3, 0, 0]} name="Daily Units" />
-                    <Line type="monotone" dataKey="quantity_consumed" stroke="#18181b" strokeWidth={2.25} dot={false} activeDot={{ r: 4, fill: CHART_ACCENT_TEAL, stroke: '#ffffff', strokeWidth: 2 }} name="Trend" />
-                  </ComposedChart>
+                  <AreaChart data={trends} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+                    <defs>
+                      <linearGradient id="consumptionLavenderFade" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={CHART_LAVENDER} stopOpacity={0.45} />
+                        <stop offset="100%" stopColor={CHART_LAVENDER} stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: CHART_TICK_FILL }} minTickGap={24} tickFormatter={formatTrendDate} />
+                    <YAxis width={44} tick={{ fontSize: 11, fill: CHART_TICK_FILL }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} />
+                    <Area type="monotone" dataKey="quantity_consumed" stroke={CHART_LAVENDER} strokeWidth={2.5} fill="url(#consumptionLavenderFade)" dot={false} activeDot={{ r: 4, fill: CHART_LAVENDER, stroke: '#0B0B0D', strokeWidth: 2 }} name="Daily Units" />
+                  </AreaChart>
                 </ResponsiveContainer>
               </AccessibleChart>
             </Card>    </>
@@ -160,7 +185,7 @@ export const RiskTrendCharts: React.FC<{
 /** Expiry-bucket bar chart. */
 export const ExpiryChart: React.FC<{ expiryChartData: ExpiryChartPoint[] }> = ({ expiryChartData }) => (
             <Card className="p-5 lg:col-span-6">
-              <h2 className="text-sm font-semibold text-slate-800 mb-4">
+              <h2 className="text-sm font-semibold text-[#F8F8FA] mb-4">
                 Batch Expiry Monitoring
               </h2>
               <AccessibleChart
@@ -170,15 +195,15 @@ export const ExpiryChart: React.FC<{ expiryChartData: ExpiryChartPoint[] }> = ({
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={expiryChartData} layout="vertical" margin={{ top: 5, right: 40, bottom: 5, left: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" />
-                    <XAxis type="number" tick={{ fontSize: 11 }} />
-                    <YAxis dataKey="name" type="category" width={118} tick={{ fontSize: 12, fill: '#475569' }} />
-                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Bar dataKey="value" fill={CHART_ACCENT_TEAL} radius={[0, 6, 6, 0]} name="Batches" barSize={22} background={{ fill: '#f4f4f5' }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_STROKE} />
+                    <XAxis type="number" tick={{ fontSize: 11, fill: CHART_TICK_FILL }} />
+                    <YAxis dataKey="name" type="category" width={152} tick={{ fontSize: 12, fill: '#C9C9D2' }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} />
+                    <Bar dataKey="value" fill={CHART_ACCENT_LAVENDER} radius={[0, 6, 6, 0]} name="Batches" barSize={22} background={{ fill: '#242429' }}>
                       {expiryChartData.map((entry) => (
-                        <Cell key={entry.name} fill={EXPIRY_COLORS[entry.name] || '#18181b'} />
+                        <Cell key={entry.name} fill={EXPIRY_COLORS[entry.name] || CHART_FALLBACK_COLOR} />
                       ))}
-                      <LabelList dataKey="value" position="right" fill="#475569" fontSize={11} />
+                      <LabelList dataKey="value" position="right" fill="#B4B4BE" fontSize={11} />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
@@ -189,7 +214,7 @@ export const ExpiryChart: React.FC<{ expiryChartData: ExpiryChartPoint[] }> = ({
 /** Facility stock comparison bar chart. */
 export const FacilityComparisonChart: React.FC<{ facComp: FacilityComparisonPoint[] }> = ({ facComp }) => (
             <Card className="p-5 lg:col-span-7">
-              <h2 className="text-sm font-semibold text-slate-800 mb-4">
+              <h2 className="text-sm font-semibold text-[#F8F8FA] mb-4">
                 Facility-Wise Inventory Comparison (Units)
               </h2>
               <AccessibleChart
@@ -199,12 +224,12 @@ export const FacilityComparisonChart: React.FC<{ facComp: FacilityComparisonPoin
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={facComp} layout="vertical" barCategoryGap="28%" margin={{ top: 5, right: 44, bottom: 5, left: 0 }}>
-                    <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="#e4e4e7" />
-                    <XAxis type="number" tick={{ fontSize: 11 }} />
-                    <YAxis dataKey="facility_code" type="category" width={52} interval={0} tick={{ fontSize: 11 }} />
-                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Bar dataKey="total_units" fill="#18181b" radius={[0, 4, 4, 0]} name="Total Units" maxBarSize={44} barSize={12} background={{ fill: '#f4f4f5' }}>
-                      <LabelList dataKey="total_units" position="right" fill="#475569" fontSize={11} formatter={(value: number | string) => Number(value).toLocaleString()} />
+                    <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke={CHART_GRID_STROKE} />
+                    <XAxis type="number" tick={{ fontSize: 11, fill: CHART_TICK_FILL }} />
+                    <YAxis dataKey="facility_code" type="category" width={52} interval={0} tick={{ fontSize: 11, fill: '#C9C9D2' }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} />
+                    <Bar dataKey="total_units" fill={CHART_LAVENDER} radius={[0, 4, 4, 0]} name="Total Units" maxBarSize={44} barSize={12} background={{ fill: '#242429' }}>
+                      <LabelList dataKey="total_units" position="right" fill="#B4B4BE" fontSize={11} formatter={(value: number | string) => Number(value).toLocaleString()} />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>

@@ -23,10 +23,10 @@ export const SampleQuestions: React.FC<SampleQuestionsProps> = ({ disabled, onSe
         type="button"
         onClick={() => onSelect(q)}
         disabled={disabled}
-        className={`flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-white/70 p-3 text-left text-xs text-slate-700 shadow-sm transition-colors hover:border-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2 ${idx === SAMPLE_QUESTIONS.length - 1 ? 'sm:col-span-2' : ''}`}
+        className={`flex items-start justify-between gap-2 rounded-xl border border-white/10 bg-[#1B1B1F] p-3 text-left text-xs text-[#E4E4EA] shadow-sm transition-colors hover:border-[#C7B8EA] hover:bg-[#2A2438] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D] ${idx === SAMPLE_QUESTIONS.length - 1 ? 'sm:col-span-2' : ''}`}
       >
         <span>{q}</span>
-        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-600" />
+        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#C8E2B1]" />
       </button>
     ))}
   </div>

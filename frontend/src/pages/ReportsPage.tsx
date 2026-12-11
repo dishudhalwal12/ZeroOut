@@ -13,7 +13,18 @@ import {
 import { api, getErrorMessage } from '../services/api';
 import { useQueryResource } from '../hooks/useQueryResource';
 import { AccessibleChart, Button, Card, ErrorBanner, LoadingSpinner, StatCard } from '../components/UI';
-import { CHART_ACCENT_TEAL, EXPIRY_COLORS, RISK_COLORS } from '../constants/charts';
+import {
+  CHART_ACCENT_LAVENDER,
+  CHART_FALLBACK_COLOR,
+  CHART_GRID_STROKE,
+  CHART_LAVENDER,
+  CHART_TICK_FILL,
+  CHART_TOOLTIP_ITEM_STYLE,
+  CHART_TOOLTIP_LABEL_STYLE,
+  CHART_TOOLTIP_STYLE,
+  EXPIRY_COLORS,
+  RISK_COLORS,
+} from '../constants/charts';
 interface ReportSummary {
   risk_counts: Record<string, number>;
   expiry_counts: Record<string, number>;
@@ -64,8 +75,8 @@ export const ReportsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Analytics &amp; Reports</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="font-serif text-3xl font-normal text-[#F8F8FA]">Analytics &amp; Reports</h1>
+          <p className="text-sm text-[#B4B4BE]">
             Executive supply-chain impact metrics, expiry wastage exposure, and CSV intelligence export
           </p>
         </div>
@@ -114,7 +125,7 @@ export const ReportsPage: React.FC = () => {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card className="p-5">
-              <h2 className="text-sm font-semibold text-slate-800 mb-4">
+              <h2 className="text-sm font-semibold text-[#F8F8FA] mb-4">
                 Stockout Risk Breakdown
               </h2>
               <AccessibleChart
@@ -124,13 +135,13 @@ export const ReportsPage: React.FC = () => {
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={riskChart}>
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e4e4e7" />
-                    <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                    <YAxis tick={{ fontSize: 12 }} />
-                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Bar dataKey="count" fill="#18181b" radius={[6, 6, 0, 0]}>
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke={CHART_GRID_STROKE} />
+                    <XAxis dataKey="name" tick={{ fontSize: 12, fill: CHART_TICK_FILL }} />
+                    <YAxis tick={{ fontSize: 12, fill: CHART_TICK_FILL }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} />
+                    <Bar dataKey="count" fill={CHART_LAVENDER} radius={[6, 6, 0, 0]}>
                       {riskChart.map((entry) => (
-                        <Cell key={entry.name} fill={RISK_COLORS[entry.name] || '#18181b'} />
+                        <Cell key={entry.name} fill={RISK_COLORS[entry.name] || CHART_FALLBACK_COLOR} />
                       ))}
                     </Bar>
                   </BarChart>
@@ -139,7 +150,7 @@ export const ReportsPage: React.FC = () => {
             </Card>
 
             <Card className="p-5">
-              <h2 className="text-sm font-semibold text-slate-800 mb-4">
+              <h2 className="text-sm font-semibold text-[#F8F8FA] mb-4">
                 Inventory Units by Expiry Category
               </h2>
               <AccessibleChart
@@ -149,13 +160,13 @@ export const ReportsPage: React.FC = () => {
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={expiryChart}>
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#e4e4e7" />
-                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 12 }} />
-                    <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e4e4e7', boxShadow: '0 8px 24px -8px rgba(9,9,11,0.12)' }} />
-                    <Bar dataKey="units" fill={CHART_ACCENT_TEAL} radius={[6, 6, 0, 0]}>
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke={CHART_GRID_STROKE} />
+                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: CHART_TICK_FILL }} />
+                    <YAxis tick={{ fontSize: 12, fill: CHART_TICK_FILL }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} />
+                    <Bar dataKey="units" fill={CHART_ACCENT_LAVENDER} radius={[6, 6, 0, 0]}>
                       {expiryChart.map((entry) => (
-                        <Cell key={entry.name} fill={EXPIRY_COLORS[entry.name] || '#18181b'} />
+                        <Cell key={entry.name} fill={EXPIRY_COLORS[entry.name] || CHART_FALLBACK_COLOR} />
                       ))}
                     </Bar>
                   </BarChart>

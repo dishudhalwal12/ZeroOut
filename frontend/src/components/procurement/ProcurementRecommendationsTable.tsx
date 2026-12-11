@@ -33,9 +33,9 @@ export const ProcurementRecommendationsTable: React.FC<ProcurementRecommendation
   onCreatePO,
 }) => (
   <Card className="overflow-hidden">
-    <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
-      <ShoppingCart className="w-4 h-4 text-brand-700" />
-      <h2 className="text-sm font-semibold text-slate-800">
+    <div className="px-5 py-3.5 border-b border-white/10 bg-[#23232A] flex items-center gap-2">
+      <ShoppingCart className="w-4 h-4 text-[#C7B8EA]" />
+      <h2 className="text-sm font-semibold text-[#F8F8FA]">
         Procurement Recommendations ({recs.length})
       </h2>
     </div>
@@ -50,7 +50,7 @@ export const ProcurementRecommendationsTable: React.FC<ProcurementRecommendation
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <caption className="sr-only">Procurement recommendations by medicine and facility</caption>
-          <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+          <thead className="bg-[#23232A] border-b border-white/10 text-xs font-semibold text-[#B4B4BE] uppercase">
             <tr>
               <th scope="col" className="py-3 px-4">Medicine &amp; Facility</th>
               <th scope="col" className="py-3 px-4">Recommended Qty</th>
@@ -61,15 +61,15 @@ export const ProcurementRecommendationsTable: React.FC<ProcurementRecommendation
               <th scope="col" className="py-3 px-4 text-right">Review</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 text-sm">
+          <tbody className="divide-y divide-white/10 text-sm">
             {recs.map((r) => (
-              <tr key={r.id} className="hover:bg-slate-50/70">
+              <tr key={r.id} className="hover:bg-[#23232A]">
                 <td className="py-3 px-4">
-                  <p className="font-semibold text-slate-900">{r.medicine_name}</p>
-                  <p className="text-xs text-slate-600">{r.facility_name}</p>
-                  <p className="text-[11px] text-slate-600 mt-1 max-w-md">{r.explanation}</p>
+                  <p className="font-semibold text-[#F8F8FA]">{r.medicine_name}</p>
+                  <p className="text-xs text-[#B4B4BE]">{r.facility_name}</p>
+                  <p className="text-[11px] text-[#B4B4BE] mt-1 max-w-md">{r.explanation}</p>
                 </td>
-                <td className="py-3 px-4 font-bold text-brand-800">
+                <td className="py-3 px-4 font-bold text-[#C7B8EA]">
                   {r.recommended_quantity}
                 </td>
                 <td className="py-3 px-4 font-mono text-xs">
@@ -77,7 +77,7 @@ export const ProcurementRecommendationsTable: React.FC<ProcurementRecommendation
                 </td>
                 <td className="py-3 px-4 text-xs">
                   <p className="font-medium">{r.required_by_date || 'Immediate'}</p>
-                  <p className="text-slate-600">{r.lead_time_days}d avg lead time</p>
+                  <p className="text-[#B4B4BE]">{r.lead_time_days}d avg lead time</p>
                 </td>
                 <td className="py-3 px-4">
                   <Badge variant={riskVariant(r.urgency)}>{r.urgency}</Badge>

@@ -46,10 +46,10 @@ export const AssistantPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
+    <div className="space-y-6 max-w-5xl mx-auto">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">AI Decision Assistant</h1>
-        <p className="text-sm text-slate-600">
+        <h1 className="font-serif text-3xl font-normal text-[#F8F8FA]">AI Decision Assistant</h1>
+        <p className="text-sm text-[#B4B4BE]">
           Explainable supply-chain Q&amp;A — context-grounded with structured database evidence and automatic deterministic fallback (no clinical advice)
         </p>
       </div>
@@ -68,14 +68,14 @@ export const AssistantPage: React.FC = () => {
             e.preventDefault();
             sendQuestion(input);
           }}
-          className="flex gap-2 pt-3 border-t border-slate-200"
+          className="flex gap-2 pt-3 border-t border-white/10"
         >
           <input aria-label="Ask the decision assistant"
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about stockout risks, surplus facilities, expiry, or procurement..."
-            className="flex-1 px-3.5 py-2 text-sm border border-slate-500 rounded-xl focus:ring-2 focus:ring-brand-700 outline-none"
+            className="flex-1 px-3.5 py-2 text-sm border border-[#8E8E9A] rounded-xl focus:ring-2 focus:ring-[#C7B8EA] outline-none"
           />
           <Button type="submit" disabled={loading || !input.trim()}>
             <Send className="w-4 h-4" />

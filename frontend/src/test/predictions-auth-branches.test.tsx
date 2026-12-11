@@ -94,7 +94,7 @@ describe('PredictionsPage branch coverage', () => {
     expect(screen.getByText(/DOS range: 1\.4–3\.3 days/)).toBeInTheDocument();
     expect(screen.getByText(/stockout 2026-12-11 to 2026-12-20/)).toBeInTheDocument();
     expect(screen.getByText(/ML feature drivers:/)).toBeInTheDocument();
-    expect(screen.getByText(/rolling_7d_mean \(60%\)/)).toBeInTheDocument();
+    expect(screen.getByText(/7d rolling avg \(60%\)/)).toBeInTheDocument();
   });
 
   it('renders DOS range without stockout range when earliest/latest are null', async () => {

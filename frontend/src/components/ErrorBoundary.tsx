@@ -30,18 +30,18 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       return (
         <div
           role="alert"
-          className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#f7f7f5] p-6 text-center"
+          className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0B0B0D] p-6 text-center"
         >
-          <AlertCircle className="h-10 w-10 text-red-600" aria-hidden="true" />
-          <h1 className="text-lg font-semibold text-slate-900">Something went wrong loading this page</h1>
-          <p className="max-w-md text-sm text-slate-600">
+          <AlertCircle className="h-10 w-10 text-[#FF8A80]" aria-hidden="true" />
+          <h1 className="text-lg font-semibold text-[#F8F8FA]">Something went wrong loading this page</h1>
+          <p className="max-w-md text-sm text-[#B4B4BE]">
             A module may have failed to load, often because a new version was deployed while this tab was open.
             Reloading will fetch the latest version.
           </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="rounded-xl bg-brand-800 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+            className="rounded-xl bg-[#C7B8EA] px-4 py-2 text-sm font-semibold text-[#0D0D10] shadow-sm transition-colors hover:bg-[#D4C8F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D]"
           >
             Reload page
           </button>

@@ -21,7 +21,7 @@ const HERO_FEATURES = [
 
 /** Login showcase panel (brand, headline, feature list) shown on large screens. */
 export const LoginHeroPanel: React.FC = () => (
-  <div className="relative hidden flex-col overflow-hidden bg-brand-900 text-white lg:col-span-7 lg:flex">
+  <div className="relative hidden flex-col overflow-hidden bg-[#09090B] text-white lg:col-span-7 lg:flex">
     <div aria-hidden="true" className="absolute inset-0">
       <div className="absolute inset-0 login-hero-grid" />
       <div className="absolute inset-0 login-hero-glow" />
@@ -31,15 +31,15 @@ export const LoginHeroPanel: React.FC = () => (
         <ZeroOutMark className="h-10 w-10 text-white" />
         <div>
           <p className="text-base font-bold leading-tight tracking-[0.22em]">ZEROOUT</p>
-          <p className="text-[11px] uppercase tracking-[0.18em] text-slate-300">Supply Intelligence</p>
+          <p className="text-[11px] uppercase tracking-[0.18em] text-[#C9C9D2]">Supply Intelligence</p>
         </div>
       </div>
       <div className="w-full space-y-8 py-12">
         <div className="space-y-4">
-          <p className="text-4xl font-bold leading-tight tracking-tight">
+          <p className="font-serif text-5xl font-normal leading-[1.1]">
             Prevent Essential Medicine Stockouts Before They Happen.
           </p>
-          <p className="max-w-lg text-base leading-relaxed text-slate-300">
+          <p className="max-w-lg text-base leading-relaxed text-[#C9C9D2]">
             Predictive demand forecasting, FEFO expiry intelligence, and constrained
             redistribution — one calm operating picture for the whole facility network.
           </p>
@@ -47,16 +47,16 @@ export const LoginHeroPanel: React.FC = () => (
         <div className="divide-y divide-white/10 border-y border-white/10">
           {HERO_FEATURES.map((feature) => (
             <div key={feature.index} className="flex gap-4 py-4">
-              <span className="text-xs font-semibold tabular-nums text-accent-300">{feature.index}</span>
+              <span className="text-xs font-semibold tabular-nums text-[#C7B8EA]">{feature.index}</span>
               <div>
                 <p className="text-sm font-semibold text-white">{feature.title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-300">{feature.text}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-[#C9C9D2]">{feature.text}</p>
               </div>
             </div>
           ))}
         </div>
       </div>
-      <p className="text-xs tabular-nums text-slate-300">
+      <p className="text-xs tabular-nums text-[#C9C9D2]">
         Deterministic Seed Network • 12 Facilities • 32 Essential Medicines
       </p>
     </div>

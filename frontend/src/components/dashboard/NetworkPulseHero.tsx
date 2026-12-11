@@ -21,26 +21,26 @@ export const NetworkPulseHero: React.FC<{ summary: DashboardSummary }> = ({ summ
     <>
 {/* Network Pulse + KPI Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="relative overflow-hidden rounded-2xl border border-brand-900 bg-brand-900 p-5 text-white shadow-[0_1px_2px_rgba(9,9,11,0.2),0_16px_32px_-16px_rgba(9,9,11,0.35)] lg:col-span-5">
-              <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/5" />
+            <div className="relative overflow-hidden rounded-[20px] border border-white/[0.12] bg-[#1B1B1F] p-5 text-white shadow-[0_16px_40px_-20px_rgba(0,0,0,0.7)] lg:col-span-5">
+              <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/[0.04]" />
               <div className="relative flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-300">Critical / High Risk</p>
-                  <p className="mt-2 text-4xl font-bold tracking-tight tabular-nums text-white">{summary.critical_stockout_risks}</p>
-                  <p className="mt-1 text-xs text-slate-300">Facility-medicine pairs at risk</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#C9C9D2]">Critical / High Risk</p>
+                  <p className="mt-2 font-serif text-5xl leading-none tabular-nums text-white">{summary.critical_stockout_risks}</p>
+                  <p className="mt-1 text-xs text-[#C9C9D2]">Facility-medicine pairs at risk</p>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-white/10 p-2.5 text-white">
+                <div className="rounded-xl border border-white/10 bg-[#242429] p-2.5 text-[#FF8A80]">
                   <AlertTriangle className="h-5 w-5" />
                 </div>
               </div>
-              <p className="relative mt-5 text-xs font-semibold uppercase tracking-[0.08em] text-slate-300">
+              <p className="relative mt-5 text-xs font-semibold uppercase tracking-[0.08em] text-[#C9C9D2]">
                 Recommended Intelligence Workflows:
               </p>
               <div className="relative mt-2.5 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => navigate('/predictions')}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-brand-900 shadow-sm transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8E2B1] px-3 py-1.5 text-xs font-semibold text-[#0D0D10] shadow-sm transition-colors hover:bg-[#D6EBC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D] focus-visible:ring-offset-[#09090B]"
                 >
                   <Activity className="w-3.5 h-3.5" />
                   Run Stockout Predictions
@@ -48,7 +48,7 @@ export const NetworkPulseHero: React.FC<{ summary: DashboardSummary }> = ({ summ
                 <button
                   type="button"
                   onClick={() => navigate('/redistribution')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#242429] px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-[#2C2C33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D] focus-visible:ring-offset-[#09090B]"
                 >
                   <ArrowLeftRight className="w-3.5 h-3.5" />
                   Optimize Redistribution
@@ -56,7 +56,7 @@ export const NetworkPulseHero: React.FC<{ summary: DashboardSummary }> = ({ summ
                 <button
                   type="button"
                   onClick={() => navigate('/procurement')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#242429] px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-[#2C2C33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D] focus-visible:ring-offset-[#09090B]"
                 >
                   <ShoppingCart className="w-3.5 h-3.5" />
                   Procurement Plan ({summary.pending_procurement_recommendations})
@@ -64,7 +64,7 @@ export const NetworkPulseHero: React.FC<{ summary: DashboardSummary }> = ({ summ
                 <button
                   type="button"
                   onClick={() => navigate('/simulation')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#242429] px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-[#2C2C33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D] focus-visible:ring-offset-[#09090B]"
                 >
                   <Boxes className="w-3.5 h-3.5" />
                   What-If Simulator

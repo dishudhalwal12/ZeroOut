@@ -2,7 +2,7 @@ import React, { useId, useRef, useState } from 'react';
 import { AlertCircle, AlertOctagon, AlertTriangle, CheckCircle2, Clock, Loader2, X } from 'lucide-react';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 
-/** Bespoke brand monogram: geometric slashed-zero (Ø) precision mark on a dark rounded tile with a teal corner notch. Decorative — adjacent wordmark text carries the name. */
+/** Bespoke brand monogram: geometric slashed-zero (Ø) precision mark on a dark rounded tile with a lavender corner notch. Decorative — adjacent wordmark text carries the name. */
 /** ZeroOut brand mark (inline SVG logo). */
 export const ZeroOutMark: React.FC<{ className?: string }> = ({ className = 'h-8 w-8' }) => (
   <svg
@@ -15,7 +15,7 @@ export const ZeroOutMark: React.FC<{ className?: string }> = ({ className = 'h-8
     <rect x="1" y="1" width="30" height="30" rx="7" fill="#09090b" stroke="rgba(255,255,255,0.16)" />
     <circle cx="16" cy="16" r="8" stroke="#ffffff" strokeWidth="3.4" />
     <line x1="10.8" y1="21.2" x2="21.2" y2="10.8" stroke="#ffffff" strokeWidth="3.4" strokeLinecap="round" />
-    <path d="M22.5 3.2h3.3a3 3 0 0 1 3 3v3.3" stroke="#14b8a6" strokeWidth="2.4" strokeLinecap="round" />
+    <path d="M22.5 3.2h3.3a3 3 0 0 1 3 3v3.3" stroke="#C7B8EA" strokeWidth="2.4" strokeLinecap="round" />
   </svg>
 );
 
@@ -24,7 +24,7 @@ export const Card: React.FC<{
   children: React.ReactNode;
   className?: string;
 }> = ({ children, className = '' }) => (
-  <div className={`bg-white/80 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-[0_1px_2px_rgba(9,9,11,0.04),0_8px_24px_-12px_rgba(9,9,11,0.08)] ${className}`}>
+  <div className={`bg-[#1B1B1F] rounded-[20px] border border-white/[0.07] shadow-[0_8px_24px_-16px_rgba(0,0,0,0.55)] ${className}`}>
     {children}
   </div>
 );
@@ -35,12 +35,15 @@ export const Badge: React.FC<{
   children: React.ReactNode;
 }> = ({ variant = 'neutral', children }) => {
   const styles: Record<string, string> = {
-    critical: 'bg-red-50 text-red-700 border-red-200',
-    high: 'bg-amber-50 text-amber-800 border-amber-200',
-    medium: 'bg-accent-50 text-accent-700 border-accent-200',
-    low: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    neutral: 'bg-slate-100 text-slate-700 border-slate-200',
-    navy: 'bg-brand-800 text-white border-brand-900',
+    // Solid signature pills (mobile parity). Text-bearing coral uses the
+    // deepened #D92D20 so white text meets WCAG AA (see contrast.test.ts);
+    // exact #F04438 is reserved for chart fills/dots.
+    critical: 'bg-[#D92D20] text-white border-transparent',
+    high: 'bg-[#E6D5A7] text-[#0D0D10] border-transparent',
+    medium: 'bg-[#C7B8EA] text-[#0D0D10] border-transparent',
+    low: 'bg-[#C8E2B1] text-[#0D0D10] border-transparent',
+    neutral: 'bg-[#242429] text-[#E4E4EA] border-white/10',
+    navy: 'bg-[#C7B8EA] text-[#0D0D10] border-transparent',
   };
   // Status is never color-only: risk/expiry badges pair a distinct semantic
   // icon (aria-hidden, text label alongside) with their color.
@@ -80,12 +83,12 @@ export const Button: React.FC<
   }
 > = ({ variant = 'primary', size = 'md', className = '', children, ...props }) => {
   const base =
-    'inline-flex items-center justify-center gap-2 font-medium rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed';
+    'inline-flex items-center justify-center gap-2 font-medium rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[#C7B8EA] focus:ring-offset-2 ring-offset-[#0B0B0D] disabled:opacity-50 disabled:cursor-not-allowed';
   const variants: Record<string, string> = {
-    primary: 'bg-brand-800 text-white hover:bg-brand-700 shadow-sm',
-    secondary: 'bg-slate-100 text-slate-800 hover:bg-slate-200',
-    danger: 'bg-red-600 text-white hover:bg-red-700 shadow-sm',
-    outline: 'border border-slate-500 bg-white/90 text-slate-900 hover:bg-slate-100',
+    primary: 'bg-[#C7B8EA] text-[#0D0D10] font-semibold hover:bg-[#D4C8F2] shadow-sm',
+    secondary: 'bg-[#242429] text-[#F8F8FA] border border-white/10 hover:bg-[#2C2C33]',
+    danger: 'bg-[#D92D20] text-white font-semibold hover:bg-[#E03127] shadow-sm',
+    outline: 'border border-[#8E8E9A] bg-[#242429] text-[#F8F8FA] hover:bg-[#2C2C33]',
   };
   const sizes: Record<string, string> = {
     sm: 'px-3 py-1.5 text-xs min-h-[32px] min-w-[32px]',
@@ -111,24 +114,24 @@ export const StatCard: React.FC<{
 }> = ({ title, value, subtitle, icon, accent = 'navy' }) => {
   const dots: Record<string, string> = {
     navy: '',
-    red: 'bg-red-600',
-    amber: 'bg-amber-600',
-    green: 'bg-emerald-600',
+    red: 'bg-[#D92D20]',
+    amber: 'bg-[#E6D5A7]',
+    green: 'bg-[#C8E2B1]',
   };
   return (
-    <Card className="p-5 transition-colors hover:border-slate-300">
+    <Card className="p-5 transition-colors hover:border-white/20">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-600">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#B4B4BE]">
             {accent !== 'navy' && (
               <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${dots[accent]}`} />
             )}
             {title}
           </p>
-          <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-slate-900">{value}</p>
-          {subtitle && <p className="mt-1 text-xs text-slate-600">{subtitle}</p>}
+          <p className="mt-2 font-serif text-4xl leading-none tabular-nums text-[#F8F8FA]">{value}</p>
+          {subtitle && <p className="mt-1 text-xs text-[#B4B4BE]">{subtitle}</p>}
         </div>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-100/90 text-slate-700">{icon}</div>
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#242429] text-[#C7B8EA]">{icon}</div>
       </div>
     </Card>
   );
@@ -139,9 +142,9 @@ export const LoadingSpinner: React.FC<{ label?: string }> = ({ label = 'Loading 
   <div
     role="status"
     aria-live="polite"
-    className="flex items-center justify-center py-12 text-slate-600 gap-2"
+    className="flex items-center justify-center py-12 text-[#B4B4BE] gap-2"
   >
-    <Loader2 className="w-5 h-5 animate-spin text-brand-700" aria-hidden="true" />
+    <Loader2 className="w-5 h-5 animate-spin text-[#C7B8EA]" aria-hidden="true" />
     <span className="text-sm">{label}</span>
   </div>
 );
@@ -155,14 +158,14 @@ export const ErrorBanner: React.FC<{ message: string; onDismiss?: () => void; id
   <div
     id={id}
     role="alert"
-    className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm shadow-sm"
+    className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#331B18] border border-[#6E2B22] text-[#FF8A80] text-sm shadow-sm"
   >
     <div className="flex items-center gap-2">
       <AlertCircle className="w-4 h-4 shrink-0" />
       <span>{message}</span>
     </div>
     {onDismiss && (
-      <button onClick={onDismiss} aria-label="Dismiss error" className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
+      <button onClick={onDismiss} aria-label="Dismiss error" className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D]">
         <X className="w-4 h-4" />
       </button>
     )}
@@ -177,14 +180,14 @@ export const SuccessBanner: React.FC<{ message: string; onDismiss?: () => void }
   <div
     role="status"
     aria-live="polite"
-    className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm shadow-sm"
+    className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#22301A] border border-[#4A5A38] text-[#C8E2B1] text-sm shadow-sm"
   >
     <div className="flex items-center gap-2">
       <CheckCircle2 className="w-4 h-4 shrink-0" />
       <span>{message}</span>
     </div>
     {onDismiss && (
-      <button onClick={onDismiss} aria-label="Dismiss notification" className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
+      <button onClick={onDismiss} aria-label="Dismiss notification" className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D]">
         <X className="w-4 h-4" />
       </button>
     )}
@@ -196,9 +199,9 @@ export const EmptyState: React.FC<{ title: string; description: string }> = ({
   title,
   description,
 }) => (
-  <div className="text-center py-12 px-4 border border-dashed border-slate-500 rounded-2xl bg-slate-50/80">
-    <p className="text-sm font-semibold text-slate-700">{title}</p>
-    <p className="mt-1 text-xs text-slate-600 max-w-md mx-auto">{description}</p>
+  <div className="text-center py-12 px-4 border border-dashed border-[#8E8E9A] rounded-2xl bg-[#23232A]">
+    <p className="text-sm font-semibold text-[#E4E4EA]">{title}</p>
+    <p className="mt-1 text-xs text-[#B4B4BE] max-w-md mx-auto">{description}</p>
   </div>
 );
 
@@ -233,7 +236,7 @@ export const ConfirmDialog: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-brand-900/60 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
       onMouseDown={(event) => {
         if (!busy && event.target === event.currentTarget) onCancel();
       }}
@@ -245,12 +248,12 @@ export const ConfirmDialog: React.FC<{
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         tabIndex={-1}
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+        className="w-full max-w-md rounded-[24px] border border-white/10 bg-[#23232A] p-6 shadow-2xl"
       >
-        <h3 id={titleId} className="text-lg font-semibold text-slate-900">
+        <h3 id={titleId} className="text-lg font-semibold text-[#F8F8FA]">
           {title}
         </h3>
-        <p id={descriptionId} className="mt-2 text-sm text-slate-600">
+        <p id={descriptionId} className="mt-2 text-sm text-[#B4B4BE]">
           {message}
         </p>
         <div className="mt-6 flex justify-end gap-3">
@@ -302,25 +305,25 @@ export const AccessibleChart: React.FC<{
         aria-expanded={tableOpen}
         aria-controls={panelId}
         onClick={() => setTableOpen((open) => !open)}
-        className="mt-2 inline-flex min-h-[32px] items-center rounded-lg border border-brand-700 px-2.5 py-1 text-xs font-semibold text-brand-800 bg-white hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+        className="mt-2 inline-flex min-h-[32px] items-center rounded-full border border-white/15 px-3 py-1 text-xs font-medium text-[#9A9AA6] transition-colors hover:text-white hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D]"
       >
         {tableOpen ? 'Hide data table' : 'View data table'}
       </button>
       {tableOpen && (
-        <div id={panelId} className="mt-2 overflow-x-auto rounded-xl border border-slate-200">
+        <div id={panelId} className="mt-2 overflow-x-auto rounded-xl border border-white/10">
           <table className="w-full text-left text-xs">
-            <caption className="px-3 py-2 text-left font-semibold text-slate-700">{label} — data table</caption>
+            <caption className="px-3 py-2 text-left font-semibold text-[#E4E4EA]">{label} — data table</caption>
             <thead>
-              <tr className="border-y border-slate-200 bg-slate-50">
-                <th scope="col" className="px-3 py-1.5 font-semibold text-slate-700">Series</th>
-                <th scope="col" className="px-3 py-1.5 font-semibold text-slate-700">Value</th>
+              <tr className="border-y border-white/10 bg-[#23232A]">
+                <th scope="col" className="px-3 py-1.5 font-semibold text-[#E4E4EA]">Series</th>
+                <th scope="col" className="px-3 py-1.5 font-semibold text-[#E4E4EA]">Value</th>
               </tr>
             </thead>
             <tbody>
               {summary.map((row) => (
-                <tr key={`${row.label}-${row.value}`} className="border-b border-slate-100 last:border-0">
-                  <th scope="row" className="px-3 py-1.5 font-medium text-slate-800">{row.label}</th>
-                  <td className="px-3 py-1.5 tabular-nums text-slate-800">{row.value}</td>
+                <tr key={`${row.label}-${row.value}`} className="border-b border-white/10 last:border-0">
+                  <th scope="row" className="px-3 py-1.5 font-medium text-[#F8F8FA]">{row.label}</th>
+                  <td className="px-3 py-1.5 tabular-nums text-[#F8F8FA]">{row.value}</td>
                 </tr>
               ))}
             </tbody>

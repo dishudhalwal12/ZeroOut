@@ -34,7 +34,7 @@ export const TransfersTable: React.FC<TransfersTableProps> = ({ transfers, canAp
     <div className="overflow-x-auto">
       <table className="w-full text-left border-collapse">
         <caption className="sr-only">Inter-facility transfers with lifecycle status and actions</caption>
-        <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+        <thead className="bg-[#23232A] border-b border-white/10 text-xs font-semibold text-[#B4B4BE] uppercase">
           <tr>
             <th scope="col" className="py-3 px-4">ID</th>
             <th scope="col" className="py-3 px-4">Medicine &amp; Batch</th>
@@ -45,20 +45,20 @@ export const TransfersTable: React.FC<TransfersTableProps> = ({ transfers, canAp
             <th scope="col" className="py-3 px-4 text-right">Actions</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 text-sm">
+        <tbody className="divide-y divide-white/10 text-sm">
           {transfers.map((t) => (
-            <tr key={t.id} className="hover:bg-slate-50/70">
+            <tr key={t.id} className="hover:bg-[#23232A]">
               <td className="py-3 px-4 font-mono text-xs">#{t.id}</td>
               <td className="py-3 px-4">
-                <p className="font-semibold text-slate-900">{t.medicine_name}</p>
-                <p className="text-xs text-slate-600">Batch: {t.batch_number}</p>
+                <p className="font-semibold text-[#F8F8FA]">{t.medicine_name}</p>
+                <p className="text-xs text-[#B4B4BE]">Batch: {t.batch_number}</p>
               </td>
               <td className="py-3 px-4 text-xs">
-                <p className="text-slate-700">From: {t.source_facility_name}</p>
-                <p className="text-brand-800 font-medium">To: {t.destination_facility_name}</p>
+                <p className="text-[#E4E4EA]">From: {t.source_facility_name}</p>
+                <p className="text-[#C7B8EA] font-medium">To: {t.destination_facility_name}</p>
               </td>
               <td className="py-3 px-4 font-semibold">{t.quantity}</td>
-              <td className="py-3 px-4 text-xs text-slate-600">
+              <td className="py-3 px-4 text-xs text-[#B4B4BE]">
                 {t.transportation_time_days}d
               </td>
               <td className="py-3 px-4">

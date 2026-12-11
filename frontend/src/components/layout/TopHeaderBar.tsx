@@ -10,10 +10,10 @@ interface TopHeaderBarProps {
 
 /** Sticky top bar: mobile nav toggle, back button, demo badge, signed-in identity. */
 export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ sidebarOpen, onOpenSidebar, onBack, userEmail }) => (
-  <header className="bg-white/75 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-20">
+  <header className="bg-[#0B0B0D]/80 backdrop-blur-md border-b border-white/[0.08] px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-20">
     <div className="flex items-center gap-3">
       <button
-        className="lg:hidden p-1.5 rounded-md text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+        className="lg:hidden p-1.5 rounded-md text-[#B4B4BE] hover:bg-[#242429] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D]"
         onClick={onOpenSidebar}
         aria-label="Open navigation"
         aria-expanded={sidebarOpen}
@@ -24,18 +24,18 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({ sidebarOpen, onOpenS
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex min-h-[32px] items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-500 bg-white/90 text-slate-900 shadow-sm hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+        className="inline-flex min-h-[32px] items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-white/15 bg-[#242429] text-[#F8F8FA] shadow-sm hover:bg-[#2C2C33] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D]"
         aria-label="Go back"
       >
         <ArrowLeft className="w-3.5 h-3.5" />
         Back
       </button>
-      <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+      <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-[#1B1B1F] text-[#C8E2B1] border border-[#C8E2B1]/25">
         Simulated Healthcare Network Data (Demo Mode)
       </span>
     </div>
-    <div className="text-xs text-slate-600 hidden sm:flex items-center rounded-full border border-slate-200/90 bg-white/70 px-3 py-1.5 shadow-sm">
-      Logged in as <span className="ml-1 font-semibold text-slate-700">{userEmail}</span>
+    <div className="text-xs text-[#B4B4BE] hidden sm:flex items-center rounded-full border border-white/10 bg-[#1B1B1F] px-3 py-1.5 shadow-sm">
+      Logged in as <span className="ml-1 font-semibold text-[#E4E4EA]">{userEmail}</span>
     </div>
   </header>
 );

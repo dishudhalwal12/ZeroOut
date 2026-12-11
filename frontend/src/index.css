@@ -3,12 +3,102 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    /* Dark form chrome native widgets (date pickers, selects) render dark. */
+    color-scheme: dark;
+  }
+
+  html {
+    background-color: #0b0b0d;
+    color: #f8f8fa;
+  }
+
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #f7f7f5;
-    background-image: radial-gradient(#d4d4d8 1px, transparent 1px);
-    background-size: 24px 24px;
-    color: #0f172a;
+    background-color: #0b0b0d;
+    color: #f8f8fa;
+  }
+
+  /* Dark form chrome everywhere (mobile ZeroOut parity): fields stay
+     #242429 with light text even over utility classes, so no light form
+     field can ever render on the obsidian canvas. */
+  input:not([type='range']):not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    background-color: #242429 !important;
+    color: #f8f8fa !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    color-scheme: dark;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: #9a9aa6 !important;
+    opacity: 1;
+  }
+  select option {
+    background-color: #1b1b1f;
+    color: #f8f8fa;
+  }
+  /* Custom Lavender range slider: filled track + ringed thumb (>= 32px
+     hit area via the input height; thumb/track are contrast >= 3:1). */
+  input[type='range'] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 32px;
+    background: transparent;
+    cursor: pointer;
+    accent-color: #c7b8ea;
+  }
+  input[type='range']::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background-color: #c7b8ea;
+  }
+  input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    margin-top: -6px;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background-color: #c7b8ea;
+    border: 2px solid #0b0b0d;
+    box-shadow: 0 0 0 1px rgba(199, 184, 234, 0.55);
+  }
+  input[type='range']::-moz-range-track {
+    height: 6px;
+    border-radius: 999px;
+    background-color: #c7b8ea;
+  }
+  input[type='range']::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    background-color: #c7b8ea;
+    border: 2px solid #0b0b0d;
+    box-shadow: 0 0 0 1px rgba(199, 184, 234, 0.55);
+  }
+
+  ::selection {
+    background-color: #c7b8ea;
+    color: #0d0d10;
+  }
+
+  /* Slim dark scrollbars matching the obsidian canvas. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #3a3a42 transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: #3a3a42;
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
   }
 
   /* Numeric table cells align on tabular figures; rows gain quiet hover feedback. */
@@ -21,15 +111,27 @@
   }
 
   tbody tr:hover {
-    background-color: rgba(248, 248, 250, 0.8);
+    background-color: rgba(255, 255, 255, 0.04);
   }
 
-  /* Consistent visible keyboard focus for every interactive element that
-     does not already set its own ring utilities. brand-700 (#27272a) has
-     14.89:1 contrast on white (>= 4.5:1), unlike brand-600 (4.24:1). */
+  /* Consistent visible keyboard focus: Soft Lavender ring (>= 3:1 on the
+     obsidian canvas and elevated cards) for every interactive element that
+     does not already set its own ring utilities. */
   :focus-visible {
-    outline: 2px solid #27272a;
+    outline: 2px solid #c7b8ea;
     outline-offset: 2px;
+  }
+
+  /* Hatched track behind expiry/risk bars (mobile ZeroOut parity). */
+  .cp-hatched {
+    background-color: #242429;
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.09) 0,
+      rgba(255, 255, 255, 0.09) 5px,
+      transparent 5px,
+      transparent 10px
+    );
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -51,5 +153,5 @@
 }
 
 .login-hero-glow {
-  background: radial-gradient(640px circle at 18% 18%, rgba(20, 184, 166, 0.16), transparent 60%), radial-gradient(520px circle at 85% 90%, rgba(255, 255, 255, 0.08), transparent 55%);
+  background: radial-gradient(640px circle at 18% 18%, rgba(199, 184, 234, 0.16), transparent 60%), radial-gradient(520px circle at 85% 90%, rgba(200, 226, 177, 0.08), transparent 55%);
 }

@@ -29,11 +29,11 @@ export const SimulationControls: React.FC<SimulationControlsProps> = (props) => 
   <Card className="p-5 space-y-4">
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       <div>
-        <label htmlFor="sim-facility" className="block text-xs font-semibold text-slate-700 mb-1">Facility</label>
+        <label htmlFor="sim-facility" className="block text-xs font-semibold text-[#E4E4EA] mb-1">Facility</label>
         <select id="sim-facility" aria-label="Select facility for simulation"
           value={props.facilityId}
           onChange={(e) => props.onFacilityChange(Number(e.target.value))}
-          className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
+          className="w-full px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg bg-[#1B1B1F]"
         >
           {props.facilities.map((f) => (
             <option key={f.id} value={f.id}>
@@ -44,11 +44,11 @@ export const SimulationControls: React.FC<SimulationControlsProps> = (props) => 
       </div>
 
       <div>
-        <label htmlFor="sim-medicine" className="block text-xs font-semibold text-slate-700 mb-1">Medicine</label>
+        <label htmlFor="sim-medicine" className="block text-xs font-semibold text-[#E4E4EA] mb-1">Medicine</label>
         <select id="sim-medicine" aria-label="Select medicine for simulation"
           value={props.medicineId}
           onChange={(e) => props.onMedicineChange(Number(e.target.value))}
-          className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg bg-white"
+          className="w-full px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg bg-[#1B1B1F]"
         >
           {props.medicines.map((m) => (
             <option key={m.id} value={m.id}>
@@ -59,7 +59,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = (props) => 
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">
+        <label className="block text-xs font-semibold text-[#E4E4EA] mb-1">
           Demand Change: <strong>{props.demandMultiplier > 0 ? `+${props.demandMultiplier}%` : `${props.demandMultiplier}%`}</strong>
         </label>
         <input id="sim-inventory-override" aria-label="Current inventory override"
@@ -69,12 +69,12 @@ export const SimulationControls: React.FC<SimulationControlsProps> = (props) => 
           step={5}
           value={props.demandMultiplier}
           onChange={(e) => props.onDemandMultiplierChange(Number(e.target.value))}
-          className="w-full accent-brand-800"
+          className="w-full accent-[#C7B8EA]"
         />
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">
+        <label className="block text-xs font-semibold text-[#E4E4EA] mb-1">
           Override Current Inventory (optional)
         </label>
         <input id="sim-demand-override" aria-label="Daily demand override"
@@ -83,12 +83,12 @@ export const SimulationControls: React.FC<SimulationControlsProps> = (props) => 
           value={props.inventoryOverride}
           onChange={(e) => props.onInventoryOverrideChange(e.target.value)}
           placeholder="Use live DB stock"
-          className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg"
+          className="w-full px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg"
         />
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">
+        <label className="block text-xs font-semibold text-[#E4E4EA] mb-1">
           Override Supplier Lead Time (days)
         </label>
         <input id="sim-demand-multiplier" aria-label="Demand surge multiplier percentage"
@@ -98,12 +98,12 @@ export const SimulationControls: React.FC<SimulationControlsProps> = (props) => 
           value={props.leadTimeOverride}
           onChange={(e) => props.onLeadTimeOverrideChange(e.target.value)}
           placeholder="Use avg supplier lead time"
-          className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg"
+          className="w-full px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg"
         />
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">
+        <label className="block text-xs font-semibold text-[#E4E4EA] mb-1">
           Override Safety Stock (optional)
         </label>
         <input id="sim-lead-override" aria-label="Lead time override in days"
@@ -112,12 +112,12 @@ export const SimulationControls: React.FC<SimulationControlsProps> = (props) => 
           value={props.safetyOverride}
           onChange={(e) => props.onSafetyOverrideChange(e.target.value)}
           placeholder="Use medicine safety stock"
-          className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg"
+          className="w-full px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg"
         />
       </div>
 
       <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">
+        <label className="block text-xs font-semibold text-[#E4E4EA] mb-1">
           Shift Batch Expiry Dates (days)
         </label>
         <input id="sim-safety-override" aria-label="Safety stock override"
@@ -126,7 +126,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = (props) => 
           max={365}
           value={props.expiryShift}
           onChange={(e) => props.onExpiryShiftChange(Number(e.target.value))}
-          className="w-full px-3 py-2 text-sm border border-slate-500 rounded-lg"
+          className="w-full px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg"
         />
       </div>
     </div>

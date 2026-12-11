@@ -62,8 +62,8 @@ export const InventoryPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Network Inventory</h1>
-        <p className="text-sm text-slate-600">
+        <h1 className="font-serif text-3xl font-normal text-[#F8F8FA]">Network Inventory</h1>
+        <p className="text-sm text-[#B4B4BE]">
           Real-time usable, reserved, and total stock across all monitored healthcare facilities
         </p>
       </div>
@@ -76,13 +76,13 @@ export const InventoryPage: React.FC = () => {
 
       <Card className="p-4">
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
+          <Search className="w-4 h-4 text-[#B4B4BE] absolute left-3 top-2.5" />
           <input aria-label="Search inventory"
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by facility, medicine, or code..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-[#8E8E9A] rounded-lg"
           />
         </div>
       </Card>
@@ -94,7 +94,7 @@ export const InventoryPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
             <caption className="sr-only">Network inventory by facility and medicine</caption>
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+              <thead className="bg-[#23232A] border-b border-white/10 text-xs font-semibold text-[#B4B4BE] uppercase">
                 <tr>
                   <th scope="col" className="py-3 px-4">Facility</th>
                   <th scope="col" className="py-3 px-4">Medicine</th>
@@ -106,17 +106,17 @@ export const InventoryPage: React.FC = () => {
                   <th scope="col" className="py-3 px-4 text-right">Adjust</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-white/10 text-sm">
                 {filtered.slice(0, 100).map((r) => {
                   const low = r.available_quantity <= r.minimum_safety_stock;
                   return (
-                    <tr key={r.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 text-xs font-medium text-slate-800">
+                    <tr key={r.id} className="hover:bg-[#23232A]">
+                      <td className="py-3 px-4 text-xs font-medium text-[#F8F8FA]">
                         {r.facility_name}
                       </td>
                       <td className="py-3 px-4">
-                        <p className="font-semibold text-slate-900">{r.medicine_name}</p>
-                        <p className="text-xs text-slate-600">{r.medicine_code}</p>
+                        <p className="font-semibold text-[#F8F8FA]">{r.medicine_name}</p>
+                        <p className="text-xs text-[#B4B4BE]">{r.medicine_code}</p>
                       </td>
                       <td className="py-3 px-4 font-mono text-xs">
                         {editingId === r.id ? (
@@ -125,16 +125,16 @@ export const InventoryPage: React.FC = () => {
                             min={0}
                             value={editTotal}
                             onChange={(e) => setEditTotal(Number(e.target.value))}
-                            className="w-20 px-2 py-1 min-h-[32px] border border-slate-500 rounded"
+                            className="w-20 px-2 py-1 min-h-[32px] border border-[#8E8E9A] rounded"
                           />
                         ) : (
                           r.total_quantity
                         )}
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs text-slate-600">
+                      <td className="py-3 px-4 font-mono text-xs text-[#B4B4BE]">
                         {r.reserved_quantity}
                       </td>
-                      <td className="py-3 px-4 font-bold text-slate-900">
+                      <td className="py-3 px-4 font-bold text-[#F8F8FA]">
                         {r.available_quantity} {r.unit}
                       </td>
                       <td className="py-3 px-4 font-mono text-xs">{r.minimum_safety_stock}</td>

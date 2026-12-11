@@ -28,8 +28,8 @@ export const FacilityCards: React.FC<FacilityCardsProps> = ({ facilities, canDel
         <div>
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-brand-700 shrink-0" />
-              <code className="text-xs font-bold text-brand-800 bg-brand-50 px-2 py-0.5 rounded tabular-nums">
+              <Building2 className="w-4 h-4 text-[#C7B8EA] shrink-0" />
+              <code className="text-xs font-bold text-[#C7B8EA] bg-[#2A2438] px-2 py-0.5 rounded tabular-nums">
                 {f.facility_code}
               </code>
             </div>
@@ -37,12 +37,12 @@ export const FacilityCards: React.FC<FacilityCardsProps> = ({ facilities, canDel
               {f.is_active ? 'Active' : 'Inactive'}
             </Badge>
           </div>
-          <h3 className="mt-3 font-semibold text-slate-900">{f.facility_name}</h3>
-          <p className="text-xs text-slate-600 mt-1">{f.facility_type}</p>
-          <p className="text-xs text-slate-600 mt-2">{f.address}</p>
+          <h3 className="mt-3 font-semibold text-[#F8F8FA]">{f.facility_name}</h3>
+          <p className="text-xs text-[#B4B4BE] mt-1">{f.facility_type}</p>
+          <p className="text-xs text-[#B4B4BE] mt-2">{f.address}</p>
         </div>
 
-        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+        <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-[#B4B4BE]">
           <span>
             Capacity: <strong>{f.minimum_storage_capacity.toLocaleString()}</strong>
           </span>
@@ -52,7 +52,7 @@ export const FacilityCards: React.FC<FacilityCardsProps> = ({ facilities, canDel
           {canDelete && (
             <button
               onClick={() => onDeleteRequest(f)}
-              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded text-red-600 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded text-[#FF8A80] hover:text-[#FF8A80] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D]"
               title="Delete facility"
               aria-label={`Delete facility ${f.facility_name}`}
             >

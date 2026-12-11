@@ -20,15 +20,15 @@ interface PurchaseOrdersTableProps {
 /** Active purchase orders table with receive actions. */
 export const PurchaseOrdersTable: React.FC<PurchaseOrdersTableProps> = ({ pos, onReceivePO }) => (
   <Card className="overflow-hidden">
-    <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
-      <h2 className="text-sm font-semibold text-slate-800">
+    <div className="px-5 py-3.5 border-b border-white/10 bg-[#23232A]">
+      <h2 className="text-sm font-semibold text-[#F8F8FA]">
         Active &amp; Confirmed Purchase Orders ({pos.length})
       </h2>
     </div>
     <div className="overflow-x-auto">
       <table className="w-full text-left border-collapse">
         <caption className="sr-only">Purchase orders by facility and medicine</caption>
-        <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+        <thead className="bg-[#23232A] border-b border-white/10 text-xs font-semibold text-[#B4B4BE] uppercase">
           <tr>
             <th scope="col" className="py-3 px-4">PO #</th>
             <th scope="col" className="py-3 px-4">Facility</th>
@@ -40,13 +40,13 @@ export const PurchaseOrdersTable: React.FC<PurchaseOrdersTableProps> = ({ pos, o
             <th scope="col" className="py-3 px-4 text-right">Action</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 text-sm">
+        <tbody className="divide-y divide-white/10 text-sm">
           {pos.map((po) => (
             <tr key={po.id}>
               <td className="py-3 px-4 font-mono text-xs">PO-{po.id}</td>
               <td className="py-3 px-4 text-xs">{po.facility_name}</td>
               <td className="py-3 px-4 font-medium">{po.medicine_name}</td>
-              <td className="py-3 px-4 text-xs text-slate-600">{po.supplier_name}</td>
+              <td className="py-3 px-4 text-xs text-[#B4B4BE]">{po.supplier_name}</td>
               <td className="py-3 px-4 font-semibold">{po.quantity}</td>
               <td className="py-3 px-4 text-xs">{po.expected_delivery_date}</td>
               <td className="py-3 px-4">

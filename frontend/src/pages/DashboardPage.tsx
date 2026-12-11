@@ -77,18 +77,18 @@ export const DashboardPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Central Command Dashboard</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="font-serif text-3xl font-normal text-[#F8F8FA]">Central Command Dashboard</h1>
+          <p className="text-sm text-[#B4B4BE]">
             Network-wide predictive stockout, expiry, and redistribution intelligence
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200/90 bg-white/75 p-2 shadow-sm backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-white/10 bg-[#1B1B1F] p-2 shadow-sm backdrop-blur-md">
           <select
             aria-label="Filter by facility"
             value={selectedFacility}
             onChange={(e) => setSelectedFacility(e.target.value)}
-            className="px-3 py-2 text-sm bg-white border border-slate-500 rounded-xl focus:ring-2 focus:ring-brand-700 outline-none"
+            className="px-3 py-2 text-sm bg-[#1B1B1F] border border-[#8E8E9A] rounded-xl focus:ring-2 focus:ring-[#C7B8EA] outline-none"
           >
             <option value="">All Network Facilities</option>
             {facilities.map((f) => (
@@ -102,7 +102,7 @@ export const DashboardPage: React.FC = () => {
             aria-label="Consumption trend window"
             value={daysFilter}
             onChange={(e) => setDaysFilter(Number(e.target.value))}
-            className="px-3 py-2 text-sm bg-white border border-slate-500 rounded-xl focus:ring-2 focus:ring-brand-700 outline-none"
+            className="px-3 py-2 text-sm bg-[#1B1B1F] border border-[#8E8E9A] rounded-xl focus:ring-2 focus:ring-[#C7B8EA] outline-none"
           >
             <option value={14}>Last 14 Days</option>
             <option value={30}>Last 30 Days</option>
@@ -125,7 +125,7 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {summary?.predictions_warmup_status === 'running' && (
-        <Card className="p-3.5 bg-accent-50 border-accent-200 text-accent-900 text-xs flex items-center justify-between">
+        <Card className="p-3.5 bg-[#22301A] border-[#4A5A38] text-[#C8E2B1] text-xs flex items-center justify-between">
           <span>
             Initial ML demand forecasting is warming up in the background. Click Refresh in a few seconds for complete risk counts.
           </span>

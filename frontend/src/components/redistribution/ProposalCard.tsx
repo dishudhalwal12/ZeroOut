@@ -41,50 +41,50 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({ proposal: p, onCreat
       <div className="space-y-2 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={riskVariant(p.priority)}>{p.priority.toUpperCase()}</Badge>
-          <span className="font-bold text-slate-900">{p.medicine_name}</span>
-          <span className="text-xs text-slate-600">
-            Batch: <code className="bg-slate-100 px-1.5 py-0.5 rounded tabular-nums">{p.batch_number}</code> (Exp: {p.batch_expiry_date})
+          <span className="font-bold text-[#F8F8FA]">{p.medicine_name}</span>
+          <span className="text-xs text-[#B4B4BE]">
+            Batch: <code className="bg-[#242429] px-1.5 py-0.5 rounded tabular-nums">{p.batch_number}</code> (Exp: {p.batch_expiry_date})
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-brand-800">
+        <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-[#C7B8EA]">
           <span>{p.source_facility_name}</span>
-          <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm">
-            <ArrowRight className="w-3.5 h-3.5 text-slate-700" />
+          <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full border border-white/10 bg-[#1B1B1F] shadow-sm">
+            <ArrowRight className="w-3.5 h-3.5 text-[#E4E4EA]" />
           </span>
           <span>{p.destination_facility_name}</span>
           <Badge variant="navy">{p.recommended_quantity} units</Badge>
-          <span className="text-xs text-slate-600">
+          <span className="text-xs text-[#B4B4BE]">
             ({p.distance_km} km · ~{p.estimated_transport_days} days transit)
           </span>
         </div>
 
-        <p className="text-xs text-slate-600">{p.reason}</p>
+        <p className="text-xs text-[#B4B4BE]">{p.reason}</p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
-          <div className="p-2.5 rounded-xl bg-white/70 border border-slate-200">
-            <span className="text-slate-600 block">Donor Stock Impact</span>
-            <span className="font-semibold text-slate-800">
+          <div className="p-2.5 rounded-xl bg-[#1B1B1F] border border-white/10">
+            <span className="text-[#B4B4BE] block">Donor Stock Impact</span>
+            <span className="font-semibold text-[#F8F8FA]">
               {p.donor_stock_before} → {p.donor_stock_after} units
             </span>
-            <span className="text-[11px] text-emerald-700 block">
+            <span className="text-[11px] text-[#C8E2B1] block">
               Safe (&ge; {p.donor_safety_stock} safety stock)
             </span>
           </div>
-          <div className="p-2.5 rounded-xl bg-white/70 border border-slate-200">
-            <span className="text-slate-600 block">Receiver Stock Impact</span>
-            <span className="font-semibold text-slate-800">
+          <div className="p-2.5 rounded-xl bg-[#1B1B1F] border border-white/10">
+            <span className="text-[#B4B4BE] block">Receiver Stock Impact</span>
+            <span className="font-semibold text-[#F8F8FA]">
               {p.receiver_stock_before} → {p.receiver_stock_after} units
             </span>
-            <span className="text-[11px] text-accent-700 block">{p.expected_benefit}</span>
+            <span className="text-[11px] text-[#C8E2B1] block">{p.expected_benefit}</span>
           </div>
-          <div className="p-2.5 rounded-xl bg-white/70 border border-slate-200">
-            <span className="text-slate-600 block">Expiry &amp; Validation</span>
-            <span className="font-semibold text-emerald-700 flex items-center gap-1">
+          <div className="p-2.5 rounded-xl bg-[#1B1B1F] border border-white/10">
+            <span className="text-[#B4B4BE] block">Expiry &amp; Validation</span>
+            <span className="font-semibold text-[#C8E2B1] flex items-center gap-1">
               <CheckCircle className="w-3.5 h-3.5" />
               {p.validation_status}
             </span>
-            <span className="text-[11px] text-slate-600 block">{p.expiry_validation}</span>
+            <span className="text-[11px] text-[#B4B4BE] block">{p.expiry_validation}</span>
           </div>
         </div>
       </div>

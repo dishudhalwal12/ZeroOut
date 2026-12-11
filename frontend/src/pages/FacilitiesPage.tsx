@@ -102,8 +102,8 @@ export const FacilitiesPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Healthcare Facilities Network</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="font-serif text-3xl font-normal text-[#F8F8FA]">Healthcare Facilities Network</h1>
+          <p className="text-sm text-[#B4B4BE]">
             Connected hospitals, regional depots, and primary health centers
           </p>
         </div>
@@ -132,13 +132,13 @@ export const FacilitiesPage: React.FC = () => {
 
       <Card className="p-4">
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-600 absolute left-3 top-2.5" />
+          <Search className="w-4 h-4 text-[#B4B4BE] absolute left-3 top-2.5" />
           <input aria-label="Search facilities"
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search facilities by name, code, or city..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-500 rounded-lg"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-[#8E8E9A] rounded-lg"
           />
         </div>
       </Card>

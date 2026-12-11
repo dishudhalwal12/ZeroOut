@@ -60,8 +60,8 @@ export const AlertsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Alerts &amp; Audit Trail</h1>
-        <p className="text-sm text-slate-600">
+        <h1 className="font-serif text-3xl font-normal text-[#F8F8FA]">Alerts &amp; Audit Trail</h1>
+        <p className="text-sm text-[#B4B4BE]">
           Real-time stockout warnings and immutable system audit log
         </p>
       </div>
@@ -73,8 +73,8 @@ export const AlertsPage: React.FC = () => {
       )}
 
       <Card className="p-5">
-        <h2 className="text-sm font-semibold text-slate-800 mb-3">Active &amp; Recent Alerts</h2>
-        <div className="divide-y divide-slate-200/80">
+        <h2 className="text-sm font-semibold text-[#F8F8FA] mb-3">Active &amp; Recent Alerts</h2>
+        <div className="divide-y divide-white/10">
           {alerts.map((a) => (
             <div
               key={a.id}
@@ -83,9 +83,9 @@ export const AlertsPage: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <Badge variant={riskVariant(a.severity)}>{a.severity}</Badge>
-                  <span className="font-semibold text-sm text-slate-900">{a.title}</span>
+                  <span className="font-semibold text-sm text-[#F8F8FA]">{a.title}</span>
                 </div>
-                <p className="text-xs text-slate-600 mt-1">{a.message}</p>
+                <p className="text-xs text-[#B4B4BE] mt-1">{a.message}</p>
               </div>
               {!a.is_resolved ? (
                 <Button
@@ -107,13 +107,13 @@ export const AlertsPage: React.FC = () => {
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
-          <h2 className="text-sm font-semibold text-slate-800">System Audit Logs</h2>
+        <div className="px-5 py-3.5 border-b border-white/10 bg-[#23232A]">
+          <h2 className="text-sm font-semibold text-[#F8F8FA]">System Audit Logs</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
               <caption className="sr-only">System audit logs</caption>
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+            <thead className="bg-[#23232A] border-b border-white/10 text-xs font-semibold text-[#B4B4BE] uppercase">
               <tr>
                 <th scope="col" className="py-2.5 px-4">Timestamp</th>
                 <th scope="col" className="py-2.5 px-4">Action</th>
@@ -121,15 +121,15 @@ export const AlertsPage: React.FC = () => {
                 <th scope="col" className="py-2.5 px-4">Description</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-white/10 text-xs">
               {logs.map((l) => (
                 <tr key={l.id}>
-                  <td className="py-2.5 px-4 text-slate-600 whitespace-nowrap">
+                  <td className="py-2.5 px-4 text-[#B4B4BE] whitespace-nowrap">
                     {new Date(l.timestamp).toLocaleString()}
                   </td>
-                  <td className="py-2.5 px-4 font-mono font-semibold text-brand-800">{l.action}</td>
-                  <td className="py-2.5 px-4 text-slate-600">{l.entity_type}</td>
-                  <td className="py-2.5 px-4 text-slate-700">{l.description}</td>
+                  <td className="py-2.5 px-4 font-mono font-semibold text-[#C7B8EA]">{l.action}</td>
+                  <td className="py-2.5 px-4 text-[#B4B4BE]">{l.entity_type}</td>
+                  <td className="py-2.5 px-4 text-[#E4E4EA]">{l.description}</td>
                 </tr>
               ))}
             </tbody>

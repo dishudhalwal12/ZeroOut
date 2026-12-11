@@ -15,11 +15,11 @@ interface DemoAccessPanelProps {
 
 /** One-click demo role sign-in (server-gated; roles come from /api/auth/session). */
 export const DemoAccessPanel: React.FC<DemoAccessPanelProps> = ({ demoRoles, scopedDemoOnly, onDemoLogin }) => (
-  <div className="mt-6 pt-5 border-t border-slate-200">
-    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2.5">
+  <div className="mt-6 pt-5 border-t border-white/10">
+    <p className="text-xs font-semibold text-[#B4B4BE] uppercase tracking-wider mb-2.5">
       Demo Role Sign-In (Simulated Network)
     </p>
-    <p className="text-[11px] text-slate-600 mb-2.5">
+    <p className="text-[11px] text-[#B4B4BE] mb-2.5">
       {scopedDemoOnly
         ? 'One-click demo sign-in for the simulated network. Privileged admin roles require credentialed login in production.'
         : 'Local development / demo seed only — server-gated sign-in, no passwords stored in the browser.'}
@@ -30,10 +30,14 @@ export const DemoAccessPanel: React.FC<DemoAccessPanelProps> = ({ demoRoles, sco
           key={role.key}
           type="button"
           onClick={() => onDemoLogin(role.key)}
-          className="text-left px-2.5 py-2 rounded-xl border border-slate-200 bg-white/70 hover:border-brand-700 hover:bg-brand-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+          className={
+            role.key === 'facility_manager'
+              ? 'text-left px-2.5 py-2 rounded-xl border border-transparent bg-[#C8E2B1] hover:bg-[#D6EBC2] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D]'
+              : 'text-left px-2.5 py-2 rounded-xl border border-white/10 bg-[#242429] hover:border-[#C7B8EA] hover:bg-[#2A2438] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C7B8EA] focus-visible:ring-offset-2 ring-offset-[#0B0B0D]'
+          }
         >
-          <span className="block text-xs font-semibold text-slate-800">{role.label}</span>
-          <span className="block text-[10px] text-slate-600 truncate">{role.email}</span>
+          <span className={`block text-xs font-semibold ${role.key === 'facility_manager' ? 'text-[#0D0D10]' : 'text-[#F8F8FA]'}`}>{role.label}</span>
+          <span className={`block text-[10px] truncate ${role.key === 'facility_manager' ? 'text-[#2E3B1C]' : 'text-[#B4B4BE]'}`}>{role.email}</span>
         </button>
       ))}
     </div>

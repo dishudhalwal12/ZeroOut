@@ -21,7 +21,7 @@ interface FacilityFormCardProps {
 /** Inline create-facility form card (all inputs labelled for assistive tech). */
 export const FacilityFormCard: React.FC<FacilityFormCardProps> = ({ form, onFormChange, onSubmit, onCancel }) => (
   <Card className="p-5">
-    <h2 className="text-sm font-semibold text-slate-800 mb-4">Register New Facility</h2>
+    <h2 className="text-sm font-semibold text-[#F8F8FA] mb-4">Register New Facility</h2>
     <form onSubmit={onSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       <input
         required
@@ -29,7 +29,7 @@ export const FacilityFormCard: React.FC<FacilityFormCardProps> = ({ form, onForm
         placeholder="Facility Name"
         value={form.facility_name}
         onChange={(e) => onFormChange({ facility_name: e.target.value })}
-        className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
+        className="px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg"
       />
       <input
         required
@@ -37,7 +37,7 @@ export const FacilityFormCard: React.FC<FacilityFormCardProps> = ({ form, onForm
         placeholder="Code (e.g. FAC-M)"
         value={form.facility_code}
         onChange={(e) => onFormChange({ facility_code: e.target.value })}
-        className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
+        className="px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg"
       />
       <input
         required
@@ -45,7 +45,7 @@ export const FacilityFormCard: React.FC<FacilityFormCardProps> = ({ form, onForm
         placeholder="Type (e.g. District Hospital)"
         value={form.facility_type}
         onChange={(e) => onFormChange({ facility_type: e.target.value })}
-        className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
+        className="px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg"
       />
       <input
         required
@@ -53,7 +53,7 @@ export const FacilityFormCard: React.FC<FacilityFormCardProps> = ({ form, onForm
         placeholder="Address"
         value={form.address}
         onChange={(e) => onFormChange({ address: e.target.value })}
-        className="px-3 py-2 text-sm border border-slate-500 rounded-lg sm:col-span-2"
+        className="px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg sm:col-span-2"
       />
       <input
         type="number"
@@ -63,7 +63,7 @@ export const FacilityFormCard: React.FC<FacilityFormCardProps> = ({ form, onForm
         placeholder="Latitude"
         value={form.latitude}
         onChange={(e) => onFormChange({ latitude: Number(e.target.value) })}
-        className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
+        className="px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg"
       />
       <input
         type="number"
@@ -73,7 +73,7 @@ export const FacilityFormCard: React.FC<FacilityFormCardProps> = ({ form, onForm
         placeholder="Longitude"
         value={form.longitude}
         onChange={(e) => onFormChange({ longitude: Number(e.target.value) })}
-        className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
+        className="px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg"
       />
       <input
         type="number"
@@ -82,7 +82,7 @@ export const FacilityFormCard: React.FC<FacilityFormCardProps> = ({ form, onForm
         placeholder="Storage Capacity"
         value={form.minimum_storage_capacity}
         onChange={(e) => onFormChange({ minimum_storage_capacity: Number(e.target.value) })}
-        className="px-3 py-2 text-sm border border-slate-500 rounded-lg"
+        className="px-3 py-2 text-sm border border-[#8E8E9A] rounded-lg"
       />
       <div className="sm:col-span-2 lg:col-span-3 flex gap-2">
         <Button type="submit">Save Facility</Button>
